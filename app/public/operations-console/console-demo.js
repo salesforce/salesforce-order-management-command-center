@@ -17,10 +17,14 @@
 // The console's sample data (?demo=1): every view's payload, in the shapes the read model (om-core*.js) answers, built
 // with a fixed seed so a reload shows the same org. A new panel needs matching fields here (demoData, demoDash, demoExtra).
 import { STATES } from './console-geo.js';
+import { usMapPlace } from '../shared/data/map-address.js';
 import { buckets } from './console-charts.js';
 
 // What the console has on screen (index.html sets it), so a drawer opened from the stream matches it: the console payload, or
 // null before one has loaded.
+import { currencyReports, maskDashboardMoney } from './data/currency-reports.js';
+import { groupMoney, rankMoney, moneyRates } from '../shared/currency.js';
+import { convertReportingRows } from '../shared/currency-conversion.js';
 export const demoPage = { data: () => null };
 
 export const DEMO_PRODUCTS = [['Trail Runner 2 · Blue 10','NW-4471','NW-4471-BL-10','Footwear'],['Trail Runner 2 · Black 9','NW-4472','NW-4472-BK-09','Footwear'],['Merino Base Layer · M','NW-2210','NW-2210-M','Apparel'],['Down Parka · L','NW-3301','NW-3301-L','Apparel'],['Camp Mug','NW-0914','NW-0914','Gear'],['Headlamp 400','NW-1180','NW-1180','Gear'],['Energy Drink · 12 pack','BV-6010','6010013-12','Beverage'],['Water Bottle 1L','NW-0920','NW-0920','Gear']].map(([Name, ProductCode, StockKeepingUnit, Family], i) => ({ Id: 'DP' + String(i).padStart(13, '0'), Name, ProductCode, StockKeepingUnit, Family, IsActive: true }));
@@ -85,17 +89,35 @@ export function demoData(r = '90d', scope = null) {
   const inRange = (base) => Math.min(50, Math.max(1, Math.round(base * k)));
   const stream = pool.slice(0, Math.min(50, orders));
   const network = [['Reno DC','Warehouse',39.5,-119.8,1000,640,'NV'],['Dallas DC','Warehouse',32.8,-96.8,1200,1080,'TX'],['Columbus DC','Warehouse',39.96,-83,900,610,'OH'],['Atlanta DC','Warehouse',33.75,-84.39,800,560,'GA'],['Edison DC','Warehouse',40.5,-74.4,1000,930,'NJ'],['Seattle store hub','Store',47.6,-122.3,200,90,'WA'],['Chicago store hub','Store',41.88,-87.63,200,150,'IL']].map(([name,type,lat,lon,cap,assigned,state], i) => ({ id: 'L' + i, name, type, lat, lon, cap, assigned, openFOs: Math.round(assigned / 8), city: name.split(' ')[0], state }));
+  const international = [
+    ['CA', 'ON', 34, 'Toronto', 43.65, -79.38], ['CA', 'QC', 18, 'Montréal', 45.5, -73.57],
+    ['MX', 'NLE', 28, 'Monterrey', 25.69, -100.32], ['MX', 'ROO', 14, 'Cancún', 21.16, -86.85],
+    ['DE', 'BY', 24, 'Munich', 48.14, 11.58], ['FR', '75', 20, 'Paris', 48.86, 2.35],
+    ['NL', null, 15, 'Venlo', 51.37, 6.17], ['ES', null, 12, 'Madrid', 40.42, -3.7],
+    ['IT', null, 9, 'Milan', 45.46, 9.19], ['GB', 'LND', 17, 'London', 51.5, -.13],
+    ['BR', 'SP', 11, 'São Paulo', -23.55, -46.63], ['AU', 'NSW', 16, 'Sydney', -33.87, 151.21],
+    ['IN', 'KA', 13, 'Bengaluru', 12.97, 77.59], ['JP', '13', 15, 'Tokyo', 35.68, 139.69],
+  ];
+  international.forEach(([country, state, , city], i) => { const order = pool[i + 1]; if (order) Object.assign(order, { BillingCity: city, BillingState: state, BillingCountry: country }); });
+  const worldDemand = international.map(([country, key, n]) => ({ country, key, n: Math.max(1, Math.round(n * k)) }));
+  network.push(...international.filter((_, i) => [0, 2, 4, 6, 11, 13].includes(i)).map(([country, state, , city, lat, lon], i) =>
+    ({ id: 'DWORLD' + i, name: city + ' DC', type: 'Warehouse', city, state, country, lat, lon, cap: 600, assigned: 270 + i * 30, openFOs: Math.round((8 + i) * k) })));
   const demand = st.map((s, i) => ({ key: s, n: Math.round(90 / (i + 1) + rnd() * 10) })).map((d) => ({ ...d, n: Math.round(d.n * k) })).filter((d) => d.n > 0);
   const nearest = (s) => { const [, la, lo] = STATES[s]; return [...network].sort((a, b) => Math.hypot(a.lat - la, a.lon - lo) - Math.hypot(b.lat - la, b.lon - lo)); };
   const flows = demand.flatMap((d) => { const [a, b] = nearest(d.key); return [{ loc: a.id, state: d.key, n: Math.round(d.n * .75) }, { loc: b.id, state: d.key, n: Math.max(1, Math.round(d.n * .25)) }]; });
-  return { range: r, scope: scopeOut(scope), at: new Date().toISOString(), objects: { OrderSummary: true, FulfillmentOrder: true, ProcessException: true, Location: true, Agent_Proposal__c: true, ReturnOrder: true, Shipment: true, Case: true },
+  const worldFlows = worldDemand.map((d) => ({ loc: network.find((l) => l.country === d.country)?.id || 'DWORLD2', state: d.key, country: d.country, n: d.n }));
+  const unplaced = [{ key: 'ROO', country: 'US', n: Math.max(1, Math.round(3 * k)) }, { key: null, country: null, n: Math.max(1, Math.round(2 * k)) }, { key: 'CA', country: 'Narnia', n: 1 }];
+  const customers = demoCustGeo(demand);
+  customers.states.push(...worldDemand.map((d) => ({ ...d, orders: d.n * 2, spend: d.n * 180 })));
+  customers.cities.push(...international.map(([country, state, n, city]) => ({ country, state, city, n: Math.max(1, Math.round(n * k)), orders: Math.round(n * k * 2), spend: Math.round(n * k * 180), top: [] })));
+  return { currency: {mode: 'single', defaultCurrency: 'USD'}, orgCountry: { code: 'CA', name: 'Canada' }, range: r, scope: scopeOut(scope), at: new Date().toISOString(), objects: { OrderSummary: true, FulfillmentOrder: true, ProcessException: true, Location: true, Agent_Proposal__c: true, ReturnOrder: true, Shipment: true, Case: true },
     cases: { ok: true, data: { paths: ['Order_Summary__r.OriginalOrder.ShippingState', 'Order_Summary__r.BillingState', 'Account.BillingState'], via: Object.fromEntries(Object.entries({ 'Order_Summary__r.OriginalOrder.ShippingState': 41, 'Order_Summary__r.BillingState': 12, 'Account.BillingState': 9, '(no state)': 3 }).map(([p, n]) => [p, Math.round(n * k)])), newest: null,
-      list: [['CA',14],['TX',11],['NY',9],['FL',7],['IL',5],['WA',4],['GA',4],['MA',3],['CO',3],['(blank)',3]].map(([key, n], i) => [key, Math.round(n * k), i]).filter(([, n]) => n > 0).map(([key, n, i]) => ({ key, n, open: Math.ceil(n * (.3 + (i % 3) * .15)), closed: n - Math.ceil(n * (.3 + (i % 3) * .15)), origin: { [['Web','Phone','Email','Chat'][i % 4]]: Math.ceil(n * .6), Email: Math.floor(n * .4) }, type: { [['Delivery','Return','Billing','Product'][i % 4]]: Math.ceil(n * .7), Question: Math.floor(n * .3) } })) } },
+      list: [...worldDemand.slice(0, 6).map((d) => ({ ...d, n: 2, open: 1, closed: 1, origin: { Web: 2 }, type: { Delivery: 2 } })), ...[['CA',14],['TX',11],['NY',9],['FL',7],['IL',5],['WA',4],['GA',4],['MA',3],['CO',3],['(blank)',3]].map(([key, n], i) => [key, Math.round(n * k), i]).filter(([, n]) => n > 0).map(([key, n, i]) => ({ key, n, open: Math.ceil(n * (.3 + (i % 3) * .15)), closed: n - Math.ceil(n * (.3 + (i % 3) * .15)), origin: { [['Web','Phone','Email','Chat'][i % 4]]: Math.ceil(n * .6), Email: Math.floor(n * .4) }, type: { [['Delivery','Return','Billing','Product'][i % 4]]: Math.ceil(n * .7), Question: Math.floor(n * .3) } }))] } },
     kpis: { ok: true, data: { orders, value: Math.round(58210 * k), openExceptions: exOpen, waiting: 9, stuck: 4, paymentHolds: Math.min(exOpen, Math.round(3 * kx)), returns, returnValue: returns * 92 } },
     statusBoard: { ok: true, data: { orders: share([{ key:'Created',n:88 },{ key:'Approved',n:61 },{ key:'Fulfilled',n:139 },{ key:'Cancelled',n:24 }], Math.round(312 * k)), fulfillment: share([{ key:'Allocated',n:52 },{ key:'Pickpack',n:79 },{ key:'Fulfilled',n:131 },{ key:'Cancelled',n:6 }], Math.round(268 * k)) } },
-    network: { ok: true, data: network }, demand: { ok: true, data: demand }, flows: { ok: true, data: flows },
-    customers: { ok: true, data: demoCustGeo(demand) },
-    exByState: { ok: true, data: share([['TX',7],['NY',5],['CA',4],['FL',3],['NJ',3],['IL',2],['GA',2]].map(([key, n]) => ({ key, n })), exOpen).filter((x) => x.n > 0) },
+    network: { ok: true, data: network }, demand: { ok: true, data: [...demand, ...worldDemand, ...unplaced] }, flows: { ok: true, data: [...flows, ...worldFlows] },
+    customers: { ok: true, data: customers },
+    exByState: { ok: true, data: share([...worldDemand.slice(0, 6).map((d) => ({ ...d, n: 1 })), ...[['TX',7],['NY',5],['CA',4],['FL',3],['NJ',3],['IL',2],['GA',2]].map(([key, n]) => ({ key, n }))], exOpen).filter((x) => x.n > 0) },
     exceptions: { ok: true, data: Array.from({ length: exOpen }, (_, i) => ({ Id: 'PE' + i, ProcessExceptionNumber: 'PE-' + String(27300 - i).padStart(8, '0'), Category: cats[i % 4], Status: i % 3 ? 'New' : 'Triaged', Severity: ['High','Medium','Low'][i % 3], Message: ['Allocation failed: no ATP at Dallas DC for NW-4471','Payment capture declined (insufficient funds)','Order stuck in Created > 2h','Invoice ensure-funds failed'][i % 4], OrderSummaryId: pool[i % pool.length].Id, OrderSummary: { OrderNumber: pool[i % pool.length].OrderNumber }, CreatedDate: new Date(now - i * 23 * 60000).toISOString() })) },
     stream: { ok: true, data: stream }, orderPool: pool,
     foStream: { ok: true, data: pool.slice(0, inRange(24)).map((o, i) => ({ Id: 'DFO' + i, FulfillmentOrderNumber: 'FO-' + (8830 - i), Status: ['Allocated','Pickpack','Fulfilled','Fulfilled','Assigned','Rejected'][i % 6], FulfilledFromLocation: { Name: ['Dallas DC','Reno DC','Columbus DC','Store 114 · Austin'][i % 4] }, FulfilledToName: o.Account.Name, FulfilledToCity: ['Seattle','Denver','Chicago','Atlanta','Boston'][i % 5], FulfilledToState: ['WA','CO','IL','GA','MA'][i % 5], OrderSummaryId: o.Id, OrderSummary: { OrderNumber: o.OrderNumber }, LastModifiedDate: new Date(now - i * 11 * 60000).toISOString() })) },
@@ -132,7 +154,7 @@ export function demoDash(p, scope = null) {
   // Match dashboardReads' calendar periods and cap the prior period at the same elapsed time.
   const prevFrom = from && { today: new Date(y, m, now.getDate() - 1), mtd: new Date(y, m - 1, 1), qtd: new Date(y, m - (m % 3) - 3, 1), ytd: new Date(y - 1, 0, 1), '6m': new Date(y, m - 12, now.getDate()), '1y': new Date(y - 2, m, now.getDate()) }[p];
   const prevTo = prevFrom && new Date(Math.min(+prevFrom + (now - from), +from));
-  return { period: p, scope: scopeOut(scope), grain, from: from && from.toISOString(), to: now.toISOString(), prevFrom: prevFrom && prevFrom.toISOString(), prevTo: prevTo && prevTo.toISOString(),
+  return { currency: {mode: 'single', defaultCurrency: 'USD'}, period: p, scope: scopeOut(scope), grain, from: from && from.toISOString(), to: now.toISOString(), prevFrom: prevFrom && prevFrom.toISOString(), prevTo: prevTo && prevTo.toISOString(),
     tiles: { ok: true, data: { orders: o, value: v, returns: r, returnValue: { cur: r.cur * 92, prev: r.prev && r.prev * 92 }, exceptions: pair(scale * 0.06), refunds: pair(scale * 6.1), refundCount: pair(scale * 0.05), fos: pair(scale * 1.2) } },
     ordersSeries: { ok: true, data: series(o.cur) }, returnsSeries: { ok: true, data: series(r.cur) },
     channels: { ok: true, data: channel ? [{ key: channel, n: o.cur }] : share([['Web', .58], ['Mobile app', .24], ['Stores (BOPIS)', .12], ['Marketplace', .06]].map(([key, n]) => ({ key, n })), o.cur) },
@@ -212,6 +234,8 @@ export function demoExtra(o, v, r, scale, from, rnd) {
 export const DEMO_ITEMS = [['p1', 'Trail runner 2', 1, 189], ['p2', 'Packable rain shell', 1, 129], ['p3', 'Merino crew socks', 2, 58], ['p4', 'Trail cap', 1, 29, 1],
   ['p5', 'Summit camp kit', 1, 249], ['p6', 'Trailhead 2 tent', 1, 0, 0, 'p5'], ['p7', 'Fuel canister', 2, 0, 0, 'p5']]; // a bundle: its parts name it (MainOrderItemSummaryId)
 export function demoHistory(id) {
+  const scenario = demoCurrencyScenario(), ledger = scenario && demoCurrencyLedger(new Date(), scenario), order = ledger && ledger.OrderSummary.find((r) => r.Id === id);
+  if (order) return {order, products:ledger.OrderItemSummary.filter((r)=>r.OrderSummaryId===id).map((r)=>({key:r.Id,name:r.Name,qty:1,price:r.TotalPrice,currency:r.CurrencyIsoCode})),events:[{id:order.Id,obj:'OrderSummary',lane:'order',ref:order.OrderNumber,title:'Order placed',status:order.Status,tone:'done',start:order.OrderedDate,end:order.OrderedDate,amount:order.GrandTotalAmount,currency:order.CurrencyIsoCode,products:[],rel:[]},{id:'refund-'+order.Id,obj:null,lane:'money',title:'Refunded',status:'Processed',tone:'done',start:order.OrderedDate,end:order.OrderedDate,amount:-order.GrandTotalAmount/10,currency:order.CurrencyIsoCode,products:[],rel:[]}],at:new Date().toISOString()};
   const src = demoPage.data() || demoData(), o = (src.orderPool || src.stream.data).find((r) => r.Id === id) || src.stream.data[0] || src.orderPool[0];
   const base = new Date(); base.setHours(0, 0, 0, 0); base.setDate(base.getDate() - 8);
   const T = (day, h, m = 0) => new Date(+base + day * 864e5 + (h * 60 + m) * 60e3).toISOString();
@@ -237,9 +261,11 @@ export function demoHistory(id) {
     products: DEMO_ITEMS.map(([key, name, qty, price, canceled = 0]) => ({ key, name, qty, canceled, price })), at: new Date().toISOString() };
 }
 export function demoOrder(id) {
+  const scenario = demoCurrencyScenario(), ledger = scenario && demoCurrencyLedger(new Date(), scenario), order = ledger && ledger.OrderSummary.find((r) => r.Id === id);
+  if (order) return {order, items:ledger.OrderItemSummary.filter((r)=>r.OrderSummaryId===id), fulfillmentOrders:ledger.FulfillmentOrder.filter((r)=>r.OrderSummaryId===id), exceptions:[], returns:ledger.ReturnOrder.filter((r)=>r.OrderSummaryId===id).map((r)=>({...r,lines:[]})), cases:[], recordUrl:null};
   const src = demoPage.data() || demoData();
   const o = (src.orderPool || src.stream.data).find((r) => r.Id === id) || src.stream.data[0] || src.orderPool[0];
-  return { order: { ...o, BillingCity: 'Austin', BillingState: 'TX', BillingEmailAddress: 'avery@example.com' }, items: DEMO_ITEMS.map(([Id, Name, Quantity, TotalPrice, QuantityCanceled = 0, MainOrderItemSummaryId = null]) => ({ Id, Name, Quantity, QuantityCanceled, TotalPrice, TypeCode: 'Product', MainOrderItemSummaryId })),
+  return { order: { BillingCity: 'Austin', BillingState: 'TX', BillingCountry: 'US', ...o, BillingEmailAddress: 'avery@example.com' }, items: DEMO_ITEMS.map(([Id, Name, Quantity, TotalPrice, QuantityCanceled = 0, MainOrderItemSummaryId = null]) => ({ Id, Name, Quantity, QuantityCanceled, TotalPrice, TypeCode: 'Product', MainOrderItemSummaryId })),
     fulfillmentOrders: [{ Id: (src.foStream.data.find((f) => f.OrderSummaryId === o.Id) || src.foStream.data[0]).Id, FulfillmentOrderNumber: 'FO-0' + o.OrderNumber, FulfilledFromLocationId: 'L1', FulfilledFromLocation: { Name: 'Dallas DC' }, FulfilledToCity: 'Austin', FulfilledToState: 'TX', Status: 'Pickpack' }],
     exceptions: src.exceptions.data.filter((e) => e.OrderSummaryId === o.Id), cases: src.caseStream.data.filter((c) => c.OrderSummaryId === o.Id) };
 }
@@ -279,6 +305,11 @@ export function demoCustomers(o, v, from) {
     kind: [{ key: 'Person accounts', n: pn, v: v.cur * .68 }, { key: 'Business accounts', n: n - pn, v: v.cur * .29 }], objects: { ReturnOrder: true, IsPersonAccount: true } } };
 }
 export function demoAccount(id) {
+  const fixture = currencyFixture();
+  if (fixture) {
+    const {ledger,context} = fixture, orders = ledger.OrderSummary.filter((r)=>r.AccountId===id), returns=ledger.ReturnOrder.filter((r)=>r.AccountId===id), spend=groupMoney(orders,context,'GrandTotalAmount');
+    return {account:{Id:id,Name:DEMO_ACCTS[0],IsPersonAccount:true},currency:context,objects:{OrderSummary:true,ReturnOrder:true,Case:true,LoyaltyProgramMember:false},value:{orders:orders.length,spend,aov:{...spend,metric:'averageOrderValue'},first:orders.at(-1)?.OrderedDate,last:orders[0]?.OrderedDate,canceled:0,byStatus:[],last12:{n:orders.length,amount:spend},currencyRanks:rankMoney(ledger.OrderSummary,context,'AccountId','GrandTotalAmount',id),rank:{spend:null,orders:null}},returns:{n:returns.length,amount:groupMoney(returns,context,'GrandTotalAmount'),rate:null,currencyRates:moneyRates(groupMoney(returns,context,'GrandTotalAmount'),spend),perOrder:orders.length?returns.length/orders.length:null,units:returns.length,reasons:[],rank:null,recent:returns},recentOrders:orders,cases:{open:0,closed:0},loyalty:null};
+  }
   // The dashboard can open an account before the console has loaded any sample data.
   const src = demoPage.data() || demoData(), k = Number(String(id).slice(4)) % 5 || 0, now = Date.now();
   const o = src.stream.data.find((x) => x.AccountId === id) || { Account: { Name: DEMO_ACCTS[Number(String(id).slice(4))] || 'Sample customer' } };
@@ -306,6 +337,8 @@ export const DEMO_SVC = DEMO_ACCTS.slice(0, 6).map((name, i) => { const k = i % 
   email: ['avery@example.com', 'orders@northwind.example', 'jordan.diaz@example.com', 'sam.patel@example.com', 'riley@example.com'][k], phone: `(512) 555-01${String(10 + i)}`,
   city: ['Austin', 'Chicago', 'Denver', 'Seattle', 'Atlanta'][k], state: ['TX', 'IL', 'CO', 'WA', 'GA'][k] }; });
 export function demoService(r) {
+  const fixture = currencyFixture();
+  if (fixture) return {range:r,items:fixture.ledger.OrderSummary.slice(0,5).map((o,i)=>({kind:'exception',key:`${o.Id}|Payment`,id:`DPE${String(100+i).padStart(12,'0')}`,number:`PE-${100+i}`,subject:'Review payment status',category:'Payment',priority:'Medium',count:1,at:o.OrderedDate,owner:{name:'Automated Process',person:false},order:{id:o.Id,number:o.OrderNumber},account:{id:o.AccountId,name:o.Account.Name},fromExceptions:[]})),truncated:false,objects:{ProcessException:true,Case:true},errors:[],at:new Date().toISOString()};
   const os = demoData().stream.data.slice(0, 30), now = Date.now(), h = (n) => new Date(now - n * 3600000).toISOString();
   const AP = { name: 'Automated Process', person: false }, person = (i) => ({ name: ['Dana Agent', 'Lee Morgan', 'Priya Shah'][i % 3], person: true });
   const acct = (o) => o.AccountId ? { id: o.AccountId, name: o.Account.Name } : null;
@@ -347,6 +380,11 @@ export function demoChat(id, cust) {
   ] };
 }
 export function demoCustomer(id, focus) {
+  const fixture = currencyFixture();
+  if (fixture) {
+    const {ledger,context} = fixture, orders=ledger.OrderSummary.filter((r)=>r.AccountId===id).map((o)=>({...o,focus:o.Id===focus,shipTo:null,exceptions:[],items:ledger.OrderItemSummary.filter((r)=>r.OrderSummaryId===o.Id).map((r)=>({id:r.Id,name:r.Name,ordered:r.QuantityOrdered,fulfilled:r.QuantityOrdered,canceled:r.QuantityCanceled,returned:r.QuantityReturned,total:r.TotalPrice,currency:r.CurrencyIsoCode})),fulfillmentOrders:[]}));
+    return {account:{Id:id,Name:DEMO_ACCTS[0],IsPersonAccount:true},currency:context,attention:{cases:[],exceptions:[]},orders,cases:[],returns:{list:ledger.ReturnOrder.filter((r)=>r.AccountId===id),refunded:groupMoney(ledger.Refund.filter((r)=>r.AccountId===id),context,'Amount'),credited:groupMoney(ledger.CreditMemo.filter((r)=>r.AccountId===id),context,'TotalAmount')},chats:[],objects:{OrderSummary:true,Case:true,ProcessException:true,ReturnOrder:true,LiveChatTranscript:true,Shipment:false},at:new Date().toISOString()};
+  }
   const c = DEMO_SVC.find((x) => x.accountId === id) || { accountId: id, name: DEMO_ACCTS[Number(id.slice(4)) % DEMO_ACCTS.length] || 'Sample customer', email: null, phone: null, city: null, state: null };
   const now = Date.now(), h = (n) => new Date(now - n * 3600000).toISOString(), q = demoService('all').items.filter((x) => x.account?.id === id);
   const mine = demoData().stream.data.slice(0, 30).filter((o) => o.AccountId === id).slice(0, 10);
@@ -376,6 +414,8 @@ export function demoCustomer(id, focus) {
   };
 }
 export function demoRecord(obj, id) {
+  const fixture = currencyFixture(), record = fixture?.ledger[obj]?.find((r)=>r.Id===id);
+  if(record)return {record,related:{},recordUrl:null};
   const src = demoPage.data() || demoData();
   const key = { Case: 'caseStream', ProcessException: 'exceptions', FulfillmentOrder: 'foStream', Shipment: 'shStream', ReturnOrder: 'roStream' }[obj];
   const r = { ...(src[key].data.find((x) => x.Id === id) || src[key].data[0]) }, byOrder = (k) => src[k].data.filter((x) => x.OrderSummaryId === r.OrderSummaryId);
@@ -388,4 +428,427 @@ export function demoRecord(obj, id) {
     routing: { location: r.FulfilledFromLocation?.Name, why: 'Highest Single Location Score', whyTip: 'The highest scoring single location.', score: 178.1, scoreTip: 'A score that shows how well this location matched the routing rules. Higher scoring locations are prioritized.', filled: '3 of 3',
       rules: [{ label: 'Fulfillment Cost', score: 96 }, { label: 'Nearest Location', score: 52.1 }, { label: 'Node Capacity', score: 30 }, { label: 'Overstocked Inventory', score: 0 }], lines: [{ sku: 'NW-4471', filled: 1, requested: 1 }, { sku: 'NW-2210', filled: 2, requested: 2 }] } }, Shipment: { items: lines }, ReturnOrder: { lines, exceptions: [] } }[obj] || {};
   return { record: r, related };
+}
+
+// Currency scenarios use a small ledger. Filters select real fixture rows before totals are
+// calculated by the same read-model and conversion functions as live mode.
+export const demoCurrencyScenario = () =>
+  typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('demoCurrency') || '';
+function regressionOrderValues(scenario, fallback) {
+  const regressionOrders = {
+    'geographic-precision': Array.from({ length: 3 }, () => [10.01, 'EUR', 0, 0]),
+    'payment-unavailable': [[100, 'USD', 0, 0]],
+    'rounding-precision': Array.from({ length: 3 }, () => [10.03, 'EUR', 0, 0]),
+    'metric-validation': [[100, 'USD', 0, 0], [200, 'USD', 0, 0]],
+    'ranking-breakdown': Array.from({ length: 22 }, (_, index) => [index < 2 ? 100 : 110, index === 0 || (index >= 2 && index < 12) ? 'USD' : 'EUR', 0, 0]),
+    'zero-comparison': [[100, 'USD', 0, 0]],
+    'converted-comparison': [[100, 'USD', 0, 0]],
+  };
+  return regressionOrders[scenario] || fallback;
+}
+function regressionAccounts(orders, scenario) {
+  if (scenario !== 'ranking-breakdown') return;
+  orders.forEach((order, index) => {
+    order.AccountId = 'DACC' + String(index < 2 ? 0 : index).padStart(11, '0');
+    order.Account = { Name: index < 2 ? 'Combined account' : 'Account ' + index, IsPersonAccount: true };
+  });
+}
+function regressionRefunds(refunds, scenario) {
+  if (scenario !== 'metric-validation') return refunds;
+  return [...refunds, { ...refunds[0], Id: 'DRefInvalidRate', CurrencyIsoCode: 'EUR', Status: 'Failed', Amount: 10 }];
+}
+function regressionGeography(orders, scenario) {
+  if (scenario !== 'geographic-precision') return;
+  orders.forEach((order, index) => {
+    order.BillingCity = 'Unmapped City ' + index;
+    order.AccountId = 'DACC' + String(index).padStart(11, '0');
+  });
+}
+function unavailablePaymentRows(rows, scenario) {
+  return scenario === 'payment-unavailable' ? rows.map((row) => ({ ...row, CurrencyIsoCode: 'EUR' })) : rows;
+}
+function demoCurrencyCities(rows, scenario, context, state) {
+  if (scenario !== 'geographic-precision') return rows.length ? [{ state: 'TX', city: 'Austin', n: state.n, orders: state.orders, spend: state.spend, top: [] }] : [];
+  return rows.map((row) => {
+    const converted = convertReportingRows([row], ['GrandTotalAmount'], context.reporting, { exact: true });
+    const spend = { ...groupMoney(converted, context, 'GrandTotalAmount'), converted: true, reportingCurrency: context.reporting.currency, original: groupMoney([row], context, 'GrandTotalAmount') };
+    return { state: 'TX', city: row.BillingCity, n: 1, orders: 1, spend, top: [] };
+  });
+}
+function regressionComparison(prior, scenario) {
+  if (!['zero-comparison', 'converted-comparison'].includes(scenario)) return;
+  prior.forEach((order) => { order.CurrencyIsoCode = 'GBP'; order.GrandTotalAmount = scenario === 'zero-comparison' ? 0 : 80; });
+}
+export function demoCurrencyLedger(reference = new Date(), scenario = 'multi', previousDate = null) {
+  const now = new Date(reference);
+  now.setMilliseconds(0);
+  const iso = now.toISOString();
+  const previous = previousDate || new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 1).toISOString();
+  const values = regressionOrderValues(scenario,
+    scenario === 'empty'
+      ? []
+      : scenario === 'converted-returns'
+        ? [[100, 'USD', 0, 0]]
+      : scenario === 'corporate-only'
+        ? [[100, 'USD', 0, 0], [200, 'USD', 1, 1]]
+      : scenario === 'multi-one'
+        ? [[90, 'EUR', 0, 0]]
+        : scenario === 'single-gbp'
+          ? [
+              [100, null, 0, 0],
+              [200, null, 0, 0],
+            ]
+          : [
+              [100, 'USD', 0, 0],
+              [200, 'USD', 0, 0],
+              [90, 'EUR', 0, 0],
+              [125.25, 'CAD', 1, 1],
+              [1000, 'JPY', 1, 1],
+            ]);
+  if (scenario === 'conversion-filter') { values[2][2] = 1; values[2][3] = 1; }
+  if (scenario === 'unknown') values.push([25, null, 0, 0], [10, 'ZZZ', 0, 0]);
+  const orders = values.map(([amount, currency, store, channel], i) => ({
+    Id: `DEMO${String(100 + i).padStart(11, '0')}`,
+    OrderNumber: String(9000 + i),
+    GrandTotalAmount: amount,
+    ...(currency ? { CurrencyIsoCode: currency } : {}),
+    Status: 'Fulfilled',
+    OrderedDate: iso,
+    CreatedDate: iso,
+    LastModifiedDate: iso,
+    SalesStoreId: DEMO_STORES[store][0],
+    SalesChannelId: DEMO_CHANNELS[channel][0],
+    SalesChannel: { SalesChannelName: DEMO_CHANNELS[channel][1] },
+    AccountId: DEMO_ACCTS.length ? 'DACC00000000000' : null,
+    Account: { Name: DEMO_ACCTS[0], IsPersonAccount: true },
+    BillingState: 'TX',
+    BillingCity: 'Austin',
+    BillingCountry: 'US',
+  }));
+  regressionAccounts(orders, scenario);
+  regressionGeography(orders, scenario);
+  const prior =
+    scenario === 'empty'
+      ? []
+      : orders
+          .filter((r) => r.CurrencyIsoCode === 'USD' || r.CurrencyIsoCode === 'CAD' || scenario === 'single-gbp')
+          .map((r, i) => ({
+            ...r,
+            Id: `DEMO${String(200 + i).padStart(11, '0')}`,
+            GrandTotalAmount: 50,
+            OrderedDate: previous,
+            CreatedDate: previous,
+            LastModifiedDate: previous,
+          }));
+  regressionComparison(prior, scenario);
+  if (['multi', 'unknown', 'limit'].includes(scenario) && orders.length)
+    prior.push({
+      ...orders[0],
+      Id: 'DEMO00000000999',
+      CurrencyIsoCode: 'GBP',
+      GrandTotalAmount: 50,
+      OrderedDate: previous,
+      CreatedDate: previous,
+      LastModifiedDate: previous,
+    });
+  const related = (object, amountField, multiplier = 1) =>
+    [...orders, ...prior].map((o, i) => ({
+      Id: `D${object.slice(0, 3)}${String(100 + i).padStart(11, '0')}`,
+      ...(o.CurrencyIsoCode ? { CurrencyIsoCode: o.CurrencyIsoCode } : {}),
+      [amountField]: o.GrandTotalAmount * multiplier,
+      Amount: o.GrandTotalAmount * multiplier,
+      TotalAmountWithTax: o.GrandTotalAmount * multiplier,
+      Balance: scenario === 'conversion-balances' ? o.GrandTotalAmount * multiplier * 0.25 : 0,
+      GrandTotalAmount: o.GrandTotalAmount * multiplier,
+      ReturnOrderNumber: 'RO-' + o.OrderNumber,
+      Status: object === 'Refund' ? 'Processed' : 'Completed',
+      CreatedDate: o.OrderedDate,
+      OrderSummaryId: o.Id,
+      OrderSummary: o,
+      ReferenceEntityId: o.Id,
+      AccountId: o.AccountId,
+      Account: o.Account,
+      BillingAccountId: o.AccountId,
+      SalesStoreId: o.SalesStoreId,
+      SalesChannelId: o.SalesChannelId,
+    }));
+  const lines = [...orders, ...prior].map((o, i) => ({
+    Id: `DLI${String(100 + i).padStart(12, '0')}`,
+    ...(o.CurrencyIsoCode ? { CurrencyIsoCode: o.CurrencyIsoCode } : {}),
+    OrderSummaryId: o.Id,
+    OrderSummary: o,
+    CreatedDate: o.OrderedDate,
+    SalesStoreId: o.SalesStoreId,
+    SalesChannelId: o.SalesChannelId,
+    Product2Id: DEMO_PRODUCTS[0].Id,
+    Product2: DEMO_PRODUCTS[0],
+    Name: DEMO_PRODUCTS[0].Name,
+    TypeCode: 'Product',
+    Quantity: 1,
+    QuantityOrdered: 1,
+    QuantityCanceled: i === 2 ? 1 : 0,
+    QuantityReturned: i === 3 ? 1 : 0,
+    UnitPrice: o.GrandTotalAmount,
+    TotalPrice: o.GrandTotalAmount,
+    TotalLineAmount: scenario === 'metric-validation' ? null : o.GrandTotalAmount,
+    TotalLineAdjustmentAmount: 0,
+  }));
+  return {
+    FulfillmentOrder: related('FulfillmentOrder', 'GrandTotalAmount').map((r) => ({
+      ...r,
+      Status: 'Fulfilled',
+      FulfillmentOrderNumber: 'FO-' + r.OrderSummary.OrderNumber,
+    })),
+    OrderSummary: [...orders, ...prior],
+    OrderItemSummary: lines,
+    ReturnOrder: related('ReturnOrder', 'GrandTotalAmount', 0.1).map((r) => scenario === 'converted-returns' ? {...r, CurrencyIsoCode:'GBP', GrandTotalAmount:8} : r),
+    CreditMemo: related('CreditMemo', 'TotalAmount', 0.1).map((r, i) =>
+      i === 2 && scenario !== 'corporate-only' && r.CurrencyIsoCode ? { ...r, CurrencyIsoCode: 'CAD' } : r,
+    ),
+    Invoice: related('Invoice', 'TotalAmountWithTax'),
+    Payment: unavailablePaymentRows(related('Payment', 'Amount'), scenario),
+    PaymentAuthorization: related('PaymentAuthorization', 'Amount'),
+    Refund: regressionRefunds(unavailablePaymentRows(related('Refund', 'Amount', 0.1), scenario), scenario),
+  };
+}
+function demoReportingContext(mode, scenario) {
+  const context = {
+    mode: scenario === 'single-gbp' ? 'single' : 'multi',
+    defaultCurrency: scenario === 'single-gbp' ? 'GBP' : null,
+  };
+  if (context.mode === 'multi' && mode !== 'service') {
+    context.reporting = scenario === 'rates-unavailable'
+      ? { status: 'unavailable' }
+      : { status: 'complete', currency: scenario === 'corporate-gbp' ? 'GBP' : 'USD',
+          rates: scenario === 'corporate-gbp'
+            ? { GBP: 1, USD: '1.25', EUR: '1', CAD: '1.5625', JPY: '125' }
+            : { USD: 1, EUR: '0.8', GBP: '0.8', CAD: '1.25', JPY: '100' } };
+  }
+  const overrides = {
+    'geographic-precision': { status: 'complete', currency: 'GBP', rates: { GBP: 1, EUR: '1.2' } },
+    'payment-unavailable': { status: 'complete', currency: 'USD', rates: { USD: 1 } },
+    'rounding-precision': { status: 'complete', currency: 'GBP', rates: { GBP: 1, EUR: '1.2' } },
+    'ranking-breakdown': { status: 'complete', currency: 'GBP', rates: { GBP: 1, USD: 1, EUR: 1 } },
+    'metric-validation': { status: 'complete', currency: 'USD', rates: { USD: 1, CAD: '1.25' } },
+  };
+  if (mode !== 'service' && overrides[scenario]) context.reporting = overrides[scenario];
+  return context;
+}
+export async function demoCurrencyPayload(mode, want, scope = null, scenario = demoCurrencyScenario()) {
+  const payload =
+    mode === 'dashboard' ? demoDash(want, scope) : mode === 'console' ? demoData(want, scope) : demoService(want);
+  const context = demoReportingContext(mode, scenario);
+  if (!scenario) return { ...payload, currency: { mode: 'single', defaultCurrency: 'USD' } };
+  const ledger = demoCurrencyLedger(
+    new Date(payload.to || payload.at),
+    scenario,
+    payload.prevFrom &&
+      new Date((new Date(payload.prevFrom).getTime() + new Date(payload.prevTo).getTime()) / 2).toISOString(),
+  );
+  const matches = (r, where) => {
+    if ((scope?.store && r.SalesStoreId !== scope.store) || (scope?.channel && r.SalesChannelId !== scope.channel))
+      return false;
+    for (const match of where.matchAll(
+      /(OrderSummary\.OrderedDate|OrderedDate|CreatedDate)\s*(>=|<=)\s*([0-9TZ:.+-]+)/g,
+    )) {
+      const value = match[1] === 'OrderSummary.OrderedDate' ? r.OrderSummary?.OrderedDate : r[match[1]];
+      if (
+        !value ||
+        (match[2] === '>=' && new Date(value) < new Date(match[3])) ||
+        (match[2] === '<=' && new Date(value) > new Date(match[3]))
+      )
+        return false;
+    }
+    if (/Balance >/.test(where) && !(r.Balance > 0.01)) return false;
+    if (/Status = 'Processed'/.test(where) && r.Status !== 'Processed') return false;
+    if (/ = (TODAY|LAST_N_DAYS:)/.test(where)) {
+      const days = where.includes('TODAY') ? 1 : Number(where.match(/LAST_N_DAYS:(\d+)/)?.[1] || 365);
+      if (new Date(r.OrderedDate || r.CreatedDate).getTime() < Date.now() - days * 864e5) return false;
+    }
+    return true;
+  };
+  const kit = {
+    moneyRows: async ({ object, where = '' }) => {
+      if (scenario === 'limit')
+        throw Object.assign(
+          new Error('Monetary results unavailable for this range. Choose a shorter date range or narrower filter.'),
+          { kind: 'money-limit' },
+        );
+      return (ledger[object] || []).filter((r) => matches(r, where));
+    },
+  };
+  const reports = currencyReports(kit),
+    sc = { and: () => '' };
+  payload.currency = context;
+  if (mode === 'dashboard') {
+    payload.currencyMoney = await reports.dashboardMoney(context, payload, sc);
+    const current = ledger.OrderSummary.filter((r) =>
+      matches(r, `OrderedDate >= ${payload.from || '1900-01-01T00:00:00.000Z'} AND OrderedDate <= ${payload.to}`),
+    );
+    const previous = payload.prevFrom
+      ? ledger.OrderSummary.filter((r) =>
+          matches(r, `OrderedDate >= ${payload.prevFrom} AND OrderedDate <= ${payload.prevTo}`),
+        )
+      : null;
+    payload.tiles.data.orders = { cur: current.length, prev: previous?.length ?? null };
+    if (payload.customers?.data) {
+      payload.customers.data.count = {
+        cur: new Set(current.map((r) => r.AccountId)).size,
+        prev: previous ? new Set(previous.map((r) => r.AccountId)).size : null,
+      };
+      payload.customers.data.orders = current.length;
+      payload.customers.data.repeat = current.length > 1 ? 1 : 0;
+      payload.customers.data.fresh = previous?.length ? 0 : current.length ? 1 : 0;
+    }
+    const orderIds = new Set(current.map((r) => r.Id)),
+      currentLines = ledger.OrderItemSummary.filter((r) => orderIds.has(r.OrderSummaryId));
+    if (payload.prodTotals?.data)
+      Object.assign(payload.prodTotals.data.cur, {
+        n: new Set(currentLines.map((r) => r.Product2Id)).size,
+        qo: currentLines.reduce((s, r) => s + r.QuantityOrdered, 0),
+        qc: currentLines.reduce((s, r) => s + r.QuantityCanceled, 0),
+        qr: currentLines.reduce((s, r) => s + r.QuantityReturned, 0),
+      });
+    payload.channels.data = DEMO_CHANNELS.map(([id, key]) => ({
+      key,
+      n: current.filter((r) => r.SalesChannelId === id).length,
+    })).filter((r) => r.n);
+    const series = (rows, field) => {
+      const groups = new Map(),
+        pad = (v) => String(v).padStart(2, '0');
+      for (const row of rows) {
+        const date = new Date(row[field]),
+          month = `${date.getFullYear()}-${pad(date.getMonth() + 1)}`,
+          key =
+            payload.grain === 'hour'
+              ? String(date.getHours())
+              : payload.grain === 'day'
+                ? `${month}-${pad(date.getDate())}`
+                : month;
+        groups.set(key, (groups.get(key) || 0) + 1);
+      }
+      return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([key, n]) => ({ key, n }));
+    };
+    const currentReturns = ledger.ReturnOrder.filter((r) =>
+      matches(r, `CreatedDate >= ${payload.from || '1900-01-01T00:00:00.000Z'} AND CreatedDate <= ${payload.to}`),
+    );
+    const previousReturns = payload.prevFrom
+      ? ledger.ReturnOrder.filter((r) =>
+          matches(r, `CreatedDate >= ${payload.prevFrom} AND CreatedDate <= ${payload.prevTo}`),
+        )
+      : null;
+    payload.tiles.data.returns = { cur: currentReturns.length, prev: previousReturns?.length ?? null };
+    payload.tiles.data.refundCount = { cur: currentReturns.length, prev: previousReturns?.length ?? null };
+    payload.ordersSeries.data = series(current, 'OrderedDate');
+    payload.returnsSeries.data = series(currentReturns, 'CreatedDate');
+    const lineTotals = (rows) => ({
+      qo: rows.reduce((s, r) => s + r.QuantityOrdered, 0),
+      qc: rows.reduce((s, r) => s + r.QuantityCanceled, 0),
+      qr: rows.reduce((s, r) => s + r.QuantityReturned, 0),
+      l: rows.length,
+      o: new Set(rows.map((r) => r.OrderSummaryId)).size,
+    });
+    Object.assign(payload.lines.data.cur, lineTotals(currentLines));
+    if (payload.lines.data.prev && previous) {
+      const ids = new Set(previous.map((r) => r.Id));
+      Object.assign(
+        payload.lines.data.prev,
+        lineTotals(ledger.OrderItemSummary.filter((r) => ids.has(r.OrderSummaryId))),
+      );
+    }
+    const units = currentLines.reduce((s, r) => s + r.QuantityOrdered, 0),
+      cancelled = currentLines.reduce((s, r) => s + r.QuantityCanceled, 0),
+      returned = currentLines.reduce((s, r) => s + r.QuantityReturned, 0),
+      floor = Math.max(5, Math.ceil(units * 0.01));
+    const product = {
+      id: DEMO_PRODUCTS[0].Id,
+      key: DEMO_PRODUCTS[0].Name,
+      qo: units,
+      qc: cancelled,
+      qr: returned,
+      amt: null,
+    };
+    payload.prodTop.data = {
+      top: units ? [product] : [],
+      floor,
+      cancelRate:
+        units >= floor && cancelled
+          ? [{ id: product.id, key: product.key, n: cancelled / units, units: cancelled, ordered: units }]
+          : [],
+      returnRate:
+        units >= floor && returned
+          ? [{ id: product.id, key: product.key, n: returned / units, units: returned, ordered: units }]
+          : [],
+      products: units ? 1 : 0,
+      capped: false,
+      revenue: 'TotalLineAmount',
+    };
+    payload.retByProduct.data = units ? [{ key: product.key, returned, ordered: units }] : [];
+    payload.retByChannel.data = DEMO_CHANNELS.map(([id, key]) => {
+      const lines = currentLines.filter((r) => r.SalesChannelId === id);
+      return {
+        key,
+        returned: lines.reduce((s, r) => s + r.QuantityReturned, 0),
+        ordered: lines.reduce((s, r) => s + r.QuantityOrdered, 0),
+      };
+    }).filter((r) => r.ordered);
+  } else if (mode === 'console') {
+    payload.currencyMoney = await reports.mapMoney(
+      context,
+      { '7d': 'LAST_N_DAYS:7', '30d': 'LAST_N_DAYS:30', '90d': 'LAST_N_DAYS:90', today: 'TODAY' }[want] ||
+        'LAST_N_DAYS:365',
+      sc,
+    );
+    const rows = payload.currencyMoney.rows || [];
+    payload.stream.data = rows;
+    payload.orderPool = rows;
+    payload.kpis.data.orders = rows.length;
+    const ids = new Set(rows.map((r) => r.Id));
+    payload.foStream.data = ledger.FulfillmentOrder.filter((r) => ids.has(r.OrderSummaryId));
+    payload.roStream.data = ledger.ReturnOrder.filter((r) => ids.has(r.OrderSummaryId));
+    payload.kpis.data.returns = ledger.ReturnOrder.filter((r) => matches(r, 'CreatedDate != null')).length;
+    payload.statusBoard.data.orders = rows.length ? [{ key: 'Fulfilled', n: rows.length }] : [];
+    payload.demand.data = rows.length ? [{ key: 'TX', n: rows.length }] : [];
+    payload.flows.data = rows.length ? [{ loc: 'L1', state: 'TX', n: rows.length }] : [];
+    payload.kpis.data.value = payload.currencyMoney.orders;
+    payload.kpis.data.returnValue = payload.currencyMoney.returns;
+    delete payload.currencyMoney.rows;
+    delete payload.currencyMoney.reportingRows;
+    if (payload.customers?.data) {
+      const state = {
+        key: 'TX',
+        n: new Set(rows.map((r) => r.AccountId)).size,
+        orders: rows.length,
+        spend: payload.currencyMoney.orders,
+      };
+      payload.customers.data = {
+        states: rows.length ? [state] : [],
+        cities: demoCurrencyCities(rows, scenario, context, state),
+      };
+    }
+  }
+  return mode === 'dashboard' && payload.currencyMoney ? maskDashboardMoney(payload) : payload;
+}
+
+function currencyFixture() {
+  const scenario = demoCurrencyScenario();
+  if (!scenario) return null;
+  return {
+    ledger: demoCurrencyLedger(new Date(), scenario),
+    context: {
+      mode: scenario === 'single-gbp' ? 'single' : 'multi',
+      defaultCurrency: scenario === 'single-gbp' ? 'GBP' : null,
+    },
+  };
+}
+
+export function demoOutside(bucket, data = demoPage.data() || demoData('90d')) {
+  const groups = data.demand.data.filter((d) => usMapPlace(d.key, d.country).bucket === bucket);
+  const orders = data.orderPool || data.stream.data;
+  const all = groups.flatMap((d) => Array.from({ length: d.n }, (_, i) => {
+    const o = orders[i % orders.length];
+    return { deliveryGroupId: 'DG' + bucket + i, id: o.Id, number: o.OrderNumber, status: o.Status,
+      total: o.GrandTotalAmount, city: d.key === 'ROO' ? 'Cancún' : null, state: d.key, country: d.country };
+  }));
+  return { range: data.range, scope: data.scope, country: bucket, rows: all.slice(0, 200), capped: all.length > 200, limit: 200, scanLimit: 2000, scanned: all.length };
 }

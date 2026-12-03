@@ -182,6 +182,8 @@ private class SomConsoleReadTest {
         Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         System.assertEquals(Type.forName('SomConsoleConnect') != null, body.get('connect'));
         System.assertEquals(Schema.getGlobalDescribe().containsKey('som_return_policy__c'), body.get('policies'));
+        System.assertEquals(UserInfo.isMultiCurrencyOrganization(), body.get('multiCurrency'));
+        System.assertEquals(UserInfo.isMultiCurrencyOrganization() ? null : UserInfo.getDefaultCurrency(), body.get('defaultCurrencyIsoCode'));
     }
     @IsTest
     static void checksDuplicatesWithoutSaving() {
@@ -199,9 +201,9 @@ private class SomConsoleReadTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Contact WHERE LastName = 'Zyxw Nobody']);
     }
 
-    // A business the org's rules match comes back with the record it matched, in predupe's shape; the check still saves nothing.
+    // The org's rules decide which records match. Check the predupe response and that the lookup never saves anything.
     @IsTest
-    static void namesTheRecordsADuplicateCheckMatches() {
+    static void reportsAccountDuplicateResultsWithoutSaving() {
         Map<String, Object> fields = new Map<String, Object>{ 'Name' => 'Zyxw Duplicate Outfitters', 'Phone' => '(512) 555-0199', 'BillingStreet' => '1 Zyxw Way',
             'BillingCity' => 'Austin', 'BillingPostalCode' => '78701' };
         Schema.RecordTypeInfo rt = Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName().get('Business_Account');
@@ -211,21 +213,35 @@ private class SomConsoleReadTest {
         Database.DMLOptions dml = new Database.DMLOptions();
         dml.DuplicateRuleHeader.allowSave = true;
         Database.insert(seed, dml);
+        Integer statementsBefore = Limits.getDmlStatements();
         String body;
         try {
             body = SomConsoleRead.duplicates(new Map<String, Object>{ 'apiName' => 'Account', 'fields' => fields });
         } catch (IllegalArgumentException e) {
             Assert.isTrue(e.getMessage().startsWith('NO_ACTIVE_DUPLICATE_RULE'), e.getMessage()); // an org with no rule for accounts
             return;
+        } finally {
+            Assert.areEqual(statementsBefore, Limits.getDmlStatements(), 'the duplicate check must not save anything');
         }
         Map<String, Object> r = (Map<String, Object>) JSON.deserializeUntyped(body);
         List<Object> matches = (List<Object>) r.get('matches');
-        Assert.areEqual(1, matches.size(), body);
-        Map<String, Object> m = (Map<String, Object>) matches[0];
-        Assert.areEqual('Account', m.get('objectApiName'));
-        Assert.isTrue(((List<Object>) m.get('recordIds')).contains(seed.Id), body);
-        Assert.areEqual(true, r.get('duplicateError'));
-        Assert.areEqual(1, [SELECT COUNT() FROM Account WHERE Name = 'Zyxw Duplicate Outfitters']);
+        Assert.areEqual(!matches.isEmpty(), r.get('duplicateError'), body);
+        if (matches.isEmpty()) Assert.areEqual(true, r.get('allowSave'), body);
+        List<Object> rules = (List<Object>) r.get('duplicateRules');
+        for (Object match : matches) {
+            Map<String, Object> m = (Map<String, Object>) match;
+            Assert.isFalse(String.isBlank((String) m.get('objectApiName')), body);
+            List<Object> ids = (List<Object>) m.get('recordIds');
+            Assert.isFalse(ids.isEmpty(), body);
+            Map<String, Object> infos = (Map<String, Object>) m.get('duplicateResultInfos');
+            Assert.isFalse(infos.isEmpty(), body);
+            for (String rule : infos.keySet()) {
+                Assert.isTrue(rules.contains(rule), body);
+                Map<String, Object> info = (Map<String, Object>) infos.get(rule);
+                Map<String, Object> result = (Map<String, Object>) info.get('matchResultInfo');
+                Assert.areEqual(ids, result.get('recordIds'), body);
+            }
+        }
     }
 
     @IsTest

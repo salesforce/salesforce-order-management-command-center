@@ -68,7 +68,7 @@ export function orgReads(k) {
     if (only === 'api') return { at, org: await safe(async () => ({ DailyApiRequests: (await api('/limits')).DailyApiRequests ?? null })) };
     const [org, entitlements, orderSummary, user, permissionSet, jobs] = await Promise.all([
       safe(() => api('/limits')),
-      safe(() => rowsOf('TenantUsageEntitlement', ['MasterLabel', 'Setting', 'Frequency', 'CurrentAmountAllowed', 'AmountUsed', 'UsageDate'], null, 'MasterLabel')),
+      safe(() => rowsOf('TenantUsageEntitlement', ['MasterLabel', 'Setting', 'Frequency', 'CurrentAmountAllowed', 'AmountUsed', 'UsageDate'], null)),
       safe(async () => (await has('OrderSummary')) ? { count: (await soql('SELECT COUNT(Id) c FROM OrderSummary'))[0]?.c ?? 0 } : null),
       safe(() => rowsOf('UserLicense', ['Name', 'Status', 'TotalLicenses', 'UsedLicenses'], { field: 'TotalLicenses', test: '> 0' }, 'Name')),
       safe(() => rowsOf('PermissionSetLicense', ['MasterLabel', 'TotalLicenses', 'UsedLicenses', 'ExpirationDate'], { field: 'TotalLicenses', test: '> 0' }, 'MasterLabel')),

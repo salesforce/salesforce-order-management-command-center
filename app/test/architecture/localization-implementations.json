@@ -1,0 +1,153 @@
+{
+  "console-banner.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "ad3681367b64a6fd24f6aed2f30e4e119eb05b1142c1220081a5dc51b64fb045",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-charts.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "cb0935ce46fa33a8d4030173f3755d7977729b365dad7375187c80b069fbac8b",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-dash-view.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "e8d86ff220539a361c1a981ade21318bbe10f194d7ada2ca5114870c377021f4",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-drawers.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "bdfbe9f8475aa1799fc90adcae20226c0deaf1399aef7489c46ecd6ec053fee4",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-geo.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "5521696f75c9a115b862c34de97c2dd31403bd7dab407283ce7b429f4cfe9421",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-kit.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "e93f8d6f6d4dbd782ab4e6ae1ccecdb145e1115a1fbdaad473a57fa8e46161dc",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-labels.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "8f8d7e88ad07fc1e6c0fd47f9bf404cb3e66e9d2ff49d8d364611a665a944cb1",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-limits-ref.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "f35295522bf35cb0cfdf089f81f617d15c546c730b9e1e1f2cabd6de893cc2da",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-limits-view.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "b7011f1fc9c338e3561df32657ba055b386511781b46761b655540de121d0b2e",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/localization-regressions.test.mjs",
+      "operations-console/unit/localization-contracts.test.mjs",
+      "operations-console/ui/localization-review.test.mjs"
+    ]
+  },
+  "console-limits.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "f9900fa36689e4bd2640e4c271b1454f7fb0172804997a2d31d7204a8c03e55b",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/localization-regressions.test.mjs",
+      "operations-console/unit/localization-contracts.test.mjs"
+    ]
+  },
+  "console-map-view.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "561c79e1eb4df126600a82a83ac58aa31770657a4a328be121dc8c2b0accda07",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs"
+    ]
+  },
+  "console-panels.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "61a45b680d7268492132451db7dbb3b9a4808b85daefc0ca32d0e9d707302d9c",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/unit/panel-title.test.mjs",
+      "operations-console/ui/localization-review.test.mjs"
+    ]
+  },
+  "console-service-view.js": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "aae7081cd2cfd793692767fbe7f867cfe65a59474ce544331109048cea8a1146",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/localization-regressions.test.mjs",
+      "operations-console/ui/localization-review.test.mjs"
+    ]
+  },
+  "index.html": {
+    "authorization": "User-approved Command Console localization plan (2026-12-01)",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
+    "sha256": "a9ef1e6e3061bc3fd8b9915bc9089e55c065f5776b4fd3ca83fd1611c2108c42",
+    "tests": [
+      "operations-console/unit/i18n.test.mjs",
+      "shared/unit/user-settings.test.mjs",
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/unit/localization-preferences.test.mjs",
+      "operations-console/ui/localization-review.test.mjs"
+    ]
+  }
+}

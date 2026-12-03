@@ -269,6 +269,8 @@ test('the relay answers only the reads the page makes, each as a GET under the o
   const url = (p) => `${BASE}${p}`, call = (args) => checkCall(TOOL, { method: 'GET', queryParams: {}, ...args });
   assert.equal(call({ url: url('/query'), queryParams: { q: 'SELECT Id FROM Case' } }), '/query?q=SELECT+Id+FROM+Case');
   assert.equal(call({ url: url('/sobjects/FulfillmentOrder/describe') }), '/sobjects/FulfillmentOrder/describe');
+  assert.equal(call({ url: url('/connect/organization') }), '/connect/organization');
+  assert.throws(() => call({ url: url('/connect/organization'), queryParams: { write: 'true' } }));
   assert.equal(call({ url: url('/limits') }), '/limits'); // the Limits view's reads
   assert.equal(call({ url: url('/tooling/query'), queryParams: { q: 'SELECT Id FROM ApexClass LIMIT 1' } }), '/tooling/query?q=SELECT+Id+FROM+ApexClass+LIMIT+1');
   const doc = JSON.stringify({ query: 'query{uiapi{aggregate{Case{edges{node{aggregate{Id{count{value}}}}}}}}}' });

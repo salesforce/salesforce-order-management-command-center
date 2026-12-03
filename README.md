@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/salesforce/order-management-operations-console/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/salesforce/order-management-operations-console/actions/workflows/test.yml?query=branch%3Amain)
 
-A read-only operations console for Salesforce **Order Management**. It shows live orders, fulfillment, exceptions, returns, payments and cases, with a US fulfillment map and a period dashboard. It has no npm dependencies and no build step.
+A read-only operations console for Salesforce **Order Management**. It shows live orders, fulfillment, exceptions, returns, payments and cases, with a world fulfillment map and a period dashboard. It has no npm dependencies and no build step.
 
 It is built for the people who run an Order Management org day to day. An operations or fulfillment lead watches the Operations Console during the day: KPI tiles, a live map of where demand comes from and which locations ship it, the exception queue and an activity stream, with any order, fulfillment order, shipment or return a click away. A commerce or merchandising manager uses the Dashboard to compare a period with the one before it: channel mix, average basket, cancellations, top customers and returners, and why products come back. Finance follows payments from authorization to refund, and an admin or developer sees in **Data map** exactly which SOQL is behind every panel. It only reads, so it changes nothing in the org it connects to, and it runs on your machine with the sf CLI or as a static page that signs in with OAuth.
 
@@ -175,3 +175,11 @@ read [AGENTS.md](AGENTS.md) and the console rules in [CLAUDE.md](CLAUDE.md). Rep
 ## Credits
 
 The US map outline (`app/public/operations-console/geo.js`) is built from [world-atlas](https://github.com/topojson/world-atlas) (ISC) `countries-50m.json`, made with [Natural Earth](https://www.naturalearthdata.com/) (public domain). Third-party copyright and license notices are in [NOTICE](NOTICE).
+
+The Operations Console world map supports country-level destinations globally and
+region-level destinations in US, CA, MX, BR, GB, DE, FR, AU, IN and JP. Its offline
+world geography is generated from Natural Earth v5.1.2 (public domain); see
+[NOTICE](NOTICE) and the [regeneration instructions](CONTRIBUTING.md#world-map-data).
+Use World, Americas, Europe and APAC to navigate, or Reset/0 to fit current data.
+The Demand legend's unplaced-address buttons open delivery groups with blank
+addresses or unrecognized US states. Unknown country text remains diagnostic.

@@ -1,5 +1,8 @@
 {
-  "packageDirectories": [{ "path": "force-app", "default": true }],
+  "packageDirectories": [
+    { "path": "force-app", "default": true },
+    { "path": "optional/connect", "default": false }
+  ],
   "name": "om-console-app",
   "sourceApiVersion": "68.0"
 }

@@ -14,24 +14,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { msg, htmlMsg, localized, locale, english } from './console-i18n.js';
+
 // Salesforce Order Management Operations Console's drawers: an order (Details, Activity and Timeline), the record drawers (Case, Process Exception, Fulfillment
 // Order, Shipment, Return Order and the rest), and a customer's value. Page state is S (console-state.js); the console's
 // other functions come in on `page`.
-import { $, money, esc, drawerItems, num, ago, keepFocus, pct, focusSel, NATIVE } from './console-kit.js';
+import { $, money, moneyDifference, esc, drawerItems, num, ago, keepFocus, pct, focusSel, NATIVE } from './console-kit.js';
 import { DEMO } from '../shared/transport/om-mode.js';
-import { demoOrder, demoHistory, demoRecord, demoAccount } from './console-demo.js';
+import { demoOrder, demoHistory, demoRecord, demoAccount, demoOutside } from './console-demo.js';
 import { S } from './console-state.js';
+import { scopeQuery } from './console-labels.js';
 import { na } from './console-charts.js';
 
 // A fulfillment order's drawer, as Agentforce gets it: its number, status and location, then its routing explanation (routingView's
 // facts), the location that won and why, the rules that decided it and what it could fill. Never the ship-to.
-export const routingFacts = (r, x) => {
+export const routingFacts = (r, x) => english(() => {
   const head = `Open in the drawer: fulfillment order ${r.FulfillmentOrderNumber || r.Id} (Id ${r.Id}), ${r.Status || 'no status'}${r.FulfilledFromLocation?.Name ? `, at ${r.FulfilledFromLocation.Name}` : ''}`;
   if (!x) return [head, 'Its routing: Order Management gave no routing explanation for it'];
   const why = x.whyTip || x.why, rules = (x.rules || []).slice(0, 6).map((y) => `${y.label} ${num(y.score)}${y.isOverride ? ' (override)' : ''}`), lines = (x.lines || []).slice(0, 8).map((y) => `${y.sku} ${y.filled} of ${y.requested}`);
   return [head, `Its routing: ${x.location || 'its location'} won${why ? ` (${String(why).replace(/\.$/, '')})` : ''}${x.score != null ? `, score ${num(x.score)}` : ''}${x.filled ? `, filled ${x.filled}` : ''}`,
     rules.length && `Its routing rules: ${rules.join(', ')}`, lines.length && `Its routing by item: ${lines.join(', ')}`].filter(Boolean);
-};
+});
 
 // page: the console's functions and constants this part uses.
 export function createDrawers(page) {
@@ -44,12 +47,12 @@ export function createDrawers(page) {
   const isStale = (mine) => mine !== drawerSeq;
   const stepOf = (s) => /cancel/i.test(s) ? -1 : /fulfilled|shipped|delivered|closed|complete/i.test(s) && !/partial/i.test(s) ? 3 : /fulfil|pick|pack|alloc|assign|partial|waiting/i.test(s) ? 2 : /approved|activated/i.test(s) ? 1 : 0;
   function salesforceLink(url) {
-    return url ? `<p style="margin-top:var(--sp-10)"><a href="${esc(url)}" target="_blank" rel="noopener">Open in Salesforce ↗</a></p>` : '';
+    return url ? `<p style="margin-top:var(--sp-10)"><a href="${esc(url)}" target="_blank" rel="noopener">${htmlMsg("drawers.open_in_salesforce")}</a></p>` : '';
   }
   function drawerTable(rows, head = '') { return `<table>${head}<tbody>${rows}</tbody></table>`; }
   function drawerError(d, e) {
     d.classList.remove('wide');
-    d.innerHTML = `<div class="perr">${esc(e.message)}</div><button id="closeDrawer">Close</button>`;
+    d.innerHTML = `<div class="perr">${esc(e.message)}</div><button id="closeDrawer">${htmlMsg("drawers.close")}</button>`;
     setDrawerFacts([]);
   }
   function factList(facts, attrs = '') {
@@ -59,15 +62,15 @@ export function createDrawers(page) {
   }
   function orderDetails(o) {
     const os = o.order;
-    const items = o.items.length ? '<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Canceled</th><th class="num">Total</th></tr></thead><tbody>' + drawerItems(o.items) + '</tbody></table>' : '<div class="muted">None</div>';
+    const items = o.items.length ? `<table><thead><tr><th>${htmlMsg("drawers.item")}</th><th class="num">${htmlMsg("drawers.qty")}</th><th class="num">Canceled</th><th class="num">${htmlMsg("drawers.total")}</th></tr></thead><tbody>` + drawerItems(o.items) + '</tbody></table>' : `<div class="muted">${htmlMsg("drawers.none")}</div>`;
     const cases = o.cases ? '<h3>Cases</h3>' + caseRows(o.cases) : '';
     return `
       ${orderSteps(os.Status || '')}
-      <div class="facts"><div><span>Total</span>${money(os.GrandTotalAmount)}</div><div><span>Ordered</span>${os.OrderedDate ? new Date(os.OrderedDate).toLocaleString() : '—'}</div><div><span>Channel</span>${esc(os.SalesChannel?.SalesChannelName || '—')}</div>
-        <div><span>Customer</span>${acctLink(os.AccountId, os.Account?.Name)}</div><div><span>Email</span>${esc(os.BillingEmailAddress || '—')}</div><div><span>Bill to</span>${esc([os.BillingCity, os.BillingState].filter(Boolean).join(', ') || '—')}</div></div>
-      <h3>Line items</h3>${items}
+      <div class="facts"><div><span>${htmlMsg("drawers.total")}</span>${money(os.GrandTotalAmount, os.CurrencyIsoCode)}</div><div><span>${htmlMsg("drawers.ordered")}</span>${os.OrderedDate ? new Date(os.OrderedDate).toLocaleString(locale()) : '—'}</div><div><span>${htmlMsg("drawers.channel")}</span>${esc(os.SalesChannel?.SalesChannelName || '—')}</div>
+        <div><span>${htmlMsg("drawers.customer")}</span>${acctLink(os.AccountId, os.Account?.Name)}</div><div><span>${htmlMsg("drawers.email")}</span>${esc(os.BillingEmailAddress || '—')}</div><div><span>${htmlMsg("drawers.bill_to")}</span>${esc([os.BillingCity, os.BillingState, os.BillingCountry].filter(Boolean).join(', ') || '—')}</div></div>
+      <h3>${htmlMsg("drawers.line_items")}</h3>${items}
       ${orderFulfillments(o.fulfillmentOrders)}
-      <h3>Process exceptions</h3>${exItems(o.exceptions)}
+      <h3>${htmlMsg("drawers.process_exceptions")}</h3>${exItems(o.exceptions)}
       ${cases}
       ${orderReturns(o.returns)}
       ${salesforceLink(o.recordUrl)}`;
@@ -84,38 +87,38 @@ export function createDrawers(page) {
   }
   function orderFulfillments(list) {
     const rows = list.map((f) => {
-      const to = f.FulfilledToState ? ` → ${esc([f.FulfilledToCity, f.FulfilledToState].filter(Boolean).join(', '))}` : '';
-      const focus = f.FulfilledFromLocationId ? `<button class="linkbtn" data-loc="${esc(f.FulfilledFromLocationId)}">Focus on map</button>` : '';
+      const to = f.FulfilledToState || f.FulfilledToCountry ? ` → ${esc([f.FulfilledToCity, f.FulfilledToState, f.FulfilledToCountry].filter(Boolean).join(', '))}` : '';
+      const focus = f.FulfilledFromLocationId ? `<button class="linkbtn" data-loc="${esc(f.FulfilledFromLocationId)}">${htmlMsg("drawers.focus_on_map")}</button>` : '';
       return `<tr ${recAttr('FulfillmentOrder', f.Id)}><td><b>${esc(f.FulfillmentOrderNumber)}</b><div class="muted">${esc(f.FulfilledFromLocation?.Name || '')}${to}</div></td><td><span class="pill"><s style="background:${statusColor(f.Status)}"></s>${esc(f.Status)}</span></td><td class="num">${focus}</td></tr>`;
     }).join('');
-    const body = list.length ? drawerTable(rows) : '<div class="muted">Not routed yet</div>';
-    return '<h3>Fulfillment orders</h3>' + body;
+    const body = list.length ? drawerTable(rows) : `<div class="muted">${htmlMsg("drawers.not_routed_yet")}</div>`;
+    return `<h3>${htmlMsg("drawers.fulfillment_orders")}</h3>` + body;
   }
   function orderReturnLine(l) {
     const reason = l.ReasonForReturn ? ` — ${esc(l.ReasonForReturn)}` : '';
     return `${num(l.QuantityReturned)} × ${esc(l.Product2?.Name || 'item')}${reason}`;
   }
   function orderReturnRow(r) {
-    const lines = r.lines.map(orderReturnLine).join('<br>') || 'No product lines';
-    return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b>${esc(r.ReturnOrderNumber)}</b><div class="muted">${lines}</div></td><td><span class="pill"><s style="background:${statusColor(r.Status)}"></s>${esc(r.Status)}</span></td><td class="num">${money(r.GrandTotalAmount)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
+    const lines = r.lines.map(orderReturnLine).join('<br>') || msg("drawers.no_product_lines");
+    return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b>${esc(r.ReturnOrderNumber)}</b><div class="muted">${lines}</div></td><td><span class="pill"><s style="background:${statusColor(r.Status)}"></s>${esc(r.Status)}</span></td><td class="num">${money(r.GrandTotalAmount, r.CurrencyIsoCode)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
   }
   function orderReturns(list) {
     if (!list) return '';
-    const body = list.length ? drawerTable(list.map(orderReturnRow).join('')) : '<div class="muted">No returns on this order.</div>';
-    return '<h3>Returns</h3>' + body;
+    const body = list.length ? drawerTable(list.map(orderReturnRow).join('')) : `<div class="muted">${htmlMsg("drawers.no_returns_on_this_order")}</div>`;
+    return `<h3>${htmlMsg("drawers.returns")}</h3>` + body;
   }
   async function openOrder(id) {
     const mine = ++drawerSeq;
     dCur = { obj: 'OrderSummary', id }; setDrawerFacts([]);
     const d = $('#drawer'); d.classList.remove('hide'); $('#scrim').classList.remove('hide'); enterLayer(d);
-    d.innerHTML = '<div class="muted">Loading…</div>';
+    d.innerHTML = `<div class="muted">${htmlMsg("drawers.loading")}</div>`;
     try {
       const o = DEMO ? demoOrder(id) : await j(`/api/order/${encodeURIComponent(id)}`);
       if (isStale(mine)) return;
       const os = o.order;
       oDetails = orderDetails(o);
       d.innerHTML = `${dHead('Order Summary', os.OrderNumber, os.Status)}
-      <div class="seg-ctl otabs" id="oTabs" role="tablist" aria-label="Order view">${[['details', 'Details'], ['activity', 'Activity'], ['timeline', 'Timeline']].map(([v, l]) => `<button role="tab" data-v="${v}">${l}</button>`).join('')}</div>
+      <div class="seg-ctl otabs" id="oTabs" role="tablist" aria-label="${htmlMsg("drawers.order_view")}">${[['details', msg("drawers.details")], ['activity', msg("drawers.activity")], ['timeline', msg("drawers.timeline")]].map(([v, l]) => `<button role="tab" data-v="${v}">${l}</button>`).join('')}</div>
       <div id="oBody"></div>`;
       d.querySelectorAll('#oTabs button').forEach((b) => b.onclick = () => showOrderView(id, b.dataset.v));
       showOrderView(id, S.oView);
@@ -125,21 +128,56 @@ export function createDrawers(page) {
     }
     $('#closeDrawer').onclick = closeDrawer;
   }
+  function unplacedOrderRow(r) {
+    const order = r.id ? `<button data-outside-order="${esc(r.id)}">${esc(r.number || r.id)}</button>` : '—';
+    const destination = [r.city, r.state, r.country].filter(Boolean).join(', ') || msg("drawers.blank_address");
+    return `<tr><td>${order}</td><td>${esc(r.status || '—')}</td><td>${esc(destination)}</td></tr>`;
+  }
+  function unplacedResults(result, bucket, label) {
+    const reason = bucket === 'blank' ? msg("drawers.no_state_or_country") : msg("drawers.an_unrecognized_us_state");
+    const partial = result.capped ? `<div class="pcap">${htmlMsg("drawers.partial_results_the_scan_or_display_limit_was")}</div>` : '';
+    const rows = result.rows.map(unplacedOrderRow).join('');
+    const table = result.rows.length ? drawerTable(rows, `<thead><tr><th>${htmlMsg("drawers.order")}</th><th>${htmlMsg("drawers.status")}</th><th>${htmlMsg("drawers.destination")}</th></tr></thead>`) : `<div class="empty">${htmlMsg("drawers.no_matching_delivery_groups_in_this_range_and")}</div>`;
+    return `${dHead(msg("drawers.unplaced_orders"), label, '')}<p>${htmlMsg("drawers.delivery_groups_with_multiple_groups_may_belong_to", { v1: reason })}</p>
+        ${partial}
+        ${table}`;
+  }
+
+  async function openOutside(bucket) {
+    if (!['blank', 'unknown'].includes(bucket)) return;
+    const mine = ++drawerSeq;
+    dCur = null; dStack = []; setDrawerFacts([]);
+    const d = $('#drawer'); d.classList.remove('hide', 'wide'); $('#scrim').classList.remove('hide'); enterLayer(d);
+    const label = bucket === 'blank' ? msg("drawers.blank_address") : msg("drawers.us_state_not_recognized");
+    d.innerHTML = `<div class="muted">${htmlMsg("drawers.loading_delivery_groups")}</div><button id="closeDrawer">${htmlMsg("drawers.close")}</button>`;
+    $('#closeDrawer').onclick = closeDrawer;
+    try {
+      const range = S.data?.range || S.range, scope = S.data?.scope || { store: S.store, channel: S.channel };
+      const result = await (DEMO ? demoOutside(bucket) : j(`/api/console/outside?range=${encodeURIComponent(range)}&country=${bucket}${scopeQuery(scope)}`));
+      if (isStale(mine)) return;
+      d.innerHTML = unplacedResults(result, bucket, label);
+      d.querySelectorAll('[data-outside-order]').forEach((b) => b.onclick = () => openOrder(b.dataset.outsideOrder));
+    } catch (e) {
+      if (isStale(mine)) return;
+      drawerError(d, e);
+    }
+    $('#closeDrawer').onclick = closeDrawer;
+  }
   function closeDrawer() { drawerSeq++; $('#drawer').classList.add('hide'); $('#drawer').classList.remove('wide'); $('#scrim').classList.add('hide'); dStack = []; dCur = null; S.oView = 'details'; setDrawerFacts([]); leaveLayer($('#drawer')); }
 
   // ---------- order history: Activity and Timeline ----------
   // Read-only views of /api/order/:id/history, loaded the first time either tab opens for an order. Colour encodes the kind of
   // record; products are marked by initials so they stay readable on top of it. Back from a drilled record returns to the same view.
-  const HX_LANES = [['order', 'Order', 'var(--signal)'], ['change', 'Changes', 'var(--d5)'], ['fo', 'Fulfillment', 'var(--d1)'], ['exc', 'Exceptions', 'var(--st-warn)'],
-    ['ship', 'Shipments', 'var(--d6)'], ['money', 'Money', 'var(--d3)'], ['case', 'Cases', 'var(--d2)'], ['ret', 'Returns', 'var(--d4)']];
-  const hxLane = Object.fromEntries(HX_LANES.map(([k, label, c]) => [k, { label, c }]));
+  const HX_LANES = localized([['order', "@i18n:drawers.order", 'var(--signal)'], ['change', "@i18n:drawers.changes", 'var(--d5)'], ['fo', "@i18n:drawers.fulfillment", 'var(--d1)'], ['exc', "@i18n:common.exceptions", 'var(--st-warn)'],
+    ['ship', "@i18n:drawers.shipments", 'var(--d6)'], ['money', "@i18n:drawers.money", 'var(--d3)'], ['case', "@i18n:common.cases", 'var(--d2)'], ['ret', "@i18n:drawers.returns", 'var(--d4)']]);
+  const hxLane = Object.fromEntries(HX_LANES.map(([k, _label, c]) => [k, { get label() { return HX_LANES.find((row) => row[0] === k)[1]; }, c }]));
   S.oView = 'details'; let oDetails = '', hx = null, hxProd = null, hxSel = null, hxZoom = 'all';
   const hxIni = (name) => (String(name).match(/[A-Za-z0-9]+/g) || ['?']).filter((w) => !/^(the|and|of|a)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const hxDur = (ms) => ms < 3600e3 ? `${Math.max(1, Math.round(ms / 60e3))} min` : ms < 48 * 3600e3 ? `${+(ms / 3600e3).toFixed(ms < 36e6 ? 1 : 0)} h` : `${Math.round(ms / 864e5)} days`;
-  const hxTime = (d) => new Date(d).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  const hxDay = (d, long = true) => long ? new Date(d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : `${new Date(d).toLocaleDateString(undefined, { weekday: 'short' })} ${new Date(d).getDate()}`;
+  const hxTime = (d) => new Date(d).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+  const hxDay = (d, long = true) => long ? new Date(d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }) : `${new Date(d).toLocaleDateString(locale(), { weekday: 'short' })} ${new Date(d).getDate()}`;
   const hxDayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth() + 1}-${x.getDate()}`; };
-  const hxSigned = (v) => v == null ? '' : v < 0 ? `−${money(-v)}` : money(v);
+  const hxSigned = (v, currency) => v == null ? '' : v < 0 ? `−${money(-v, currency)}` : money(v, currency);
   const hxStart = (e) => +new Date(e.start);
   // Open records run to now; finished ones to their end; points (money, the order itself) have no length.
   const hxEnd = (e) => e.end ? +new Date(e.end) : e.tone === 'open' || e.tone === 'warn' ? Math.max(Date.now(), hxStart(e)) : hxStart(e);
@@ -156,7 +194,7 @@ export function createDrawers(page) {
     const titleQty = p.qty > 1 ? ` × ${p.qty}` : '', qty = p.qty > 1 ? `<small>${num(p.qty)}</small>` : '';
     return `<span class="hx-ini${active}" title="${esc(x.name)}${titleQty}">${initials}${qty}</span>`;
   }
-  const hxTook = (e) => e.end && +new Date(e.end) > hxStart(e) ? `took ${hxDur(+new Date(e.end) - hxStart(e))}` : !e.end && (e.tone === 'open' || e.tone === 'warn') ? `open for ${hxDur(Date.now() - hxStart(e))}` : '';
+  const hxTook = (e) => e.end && +new Date(e.end) > hxStart(e) ? `took ${hxDur(+new Date(e.end) - hxStart(e))}` : !e.end && (e.tone === 'open' || e.tone === 'warn') ? msg("drawers.open_for", { v0: hxDur(Date.now() - hxStart(e)) }) : '';
 
   async function showOrderView(id, view) {
     const mine = drawerSeq;
@@ -166,7 +204,7 @@ export function createDrawers(page) {
     d.querySelectorAll('#oTabs button').forEach((b) => { b.classList.toggle('on', b.dataset.v === view); b.setAttribute('aria-selected', b.dataset.v === view); });
     if (view === 'details') { body.onclick = body.onkeydown = null; body.innerHTML = oDetails; wireDrawer(d); return; }
     if (hx?.id !== id) {
-      body.innerHTML = '<div class="muted hx-empty">Putting the order history together…</div>';
+      body.innerHTML = `<div class="muted hx-empty">${htmlMsg("drawers.putting_the_order_history_together")}</div>`;
       try {
         const data = DEMO ? demoHistory(id) : await j(`/api/order/${encodeURIComponent(id)}/history`);
         if (isStale(mine) || S.oView !== view || dCur?.id !== id || !$('#oBody')) return;
@@ -183,7 +221,7 @@ export function createDrawers(page) {
   function renderHx() { keepFocus(paintHx); }
   function paintHx() {
     const body = $('#oBody'), h = hx.data;
-    if (!h.events.length) { body.innerHTML = '<div class="muted hx-empty">No records on this order yet.</div>'; return; }
+    if (!h.events.length) { body.innerHTML = `<div class="muted hx-empty">${htmlMsg("drawers.no_records_on_this_order_yet")}</div>`; return; }
     body.innerHTML = hxBar(h) + (S.oView === 'activity' ? hxActivity(h) : hxTimeline(h));
     body.onkeydown = hxKeydown;
     body.onclick = hxClick;
@@ -219,8 +257,8 @@ export function createDrawers(page) {
   function hxBar(h) {
     const ev = h.events, a = Math.min(...ev.map(hxStart)), b = Math.max(...ev.map(hxEnd)), open = ev.filter((e) => !e.end && (e.tone === 'open' || e.tone === 'warn')).length;
     return `<div class="hx-bar">
-    <p class="hx-span"><b>${num(ev.length)}</b> records over <b>${b > a ? hxDur(b - a) : 'one moment'}</b>${open ? `, <b>${num(open)}</b> still open` : ', all closed'}</p>
-    <div class="hx-pf" role="group" aria-label="Show one product"><button data-p="" class="${hxProd ? '' : 'on'}" aria-pressed="${!hxProd}">All products</button>${h.products.map((p) => `<button data-p="${esc(p.key)}" class="${hxProd === p.key ? 'on' : ''}${p.qty && p.canceled >= p.qty ? ' gone' : ''}" aria-pressed="${hxProd === p.key}" title="${p.qty && p.canceled >= p.qty ? 'Cancelled' : money(p.price)}"><span class="hx-ini">${esc(hxIni(p.name))}</span>${esc(p.name)}${p.qty > 1 ? ` <span class="muted">× ${num(p.qty)}</span>` : ''}</button>`).join('')}</div>
+    <p class="hx-span"><b>${num(ev.length)}</b> ${htmlMsg("drawers.records_over")} <b>${b > a ? hxDur(b - a) : msg("drawers.one_moment")}</b>${open ? `, <b>${num(open)}</b> ${htmlMsg("drawers.still_open")}` : msg("drawers.all_closed")}</p>
+    <div class="hx-pf" role="group" aria-label="${htmlMsg("drawers.show_one_product")}"><button data-p="" class="${hxProd ? '' : 'on'}" aria-pressed="${!hxProd}">${htmlMsg("drawers.all_products")}</button>${h.products.map((p) => `<button data-p="${esc(p.key)}" class="${hxProd === p.key ? 'on' : ''}${p.qty && p.canceled >= p.qty ? ' gone' : ''}" aria-pressed="${hxProd === p.key}" title="${p.qty && p.canceled >= p.qty ? 'Cancelled' : money(p.price, p.currency)}"><span class="hx-ini">${esc(hxIni(p.name))}</span>${esc(p.name)}${p.qty > 1 ? ` <span class="muted">× ${num(p.qty)}</span>` : ''}</button>`).join('')}</div>
   </div>`;
   }
   function hxActivity(h) {
@@ -241,7 +279,7 @@ export function createDrawers(page) {
       <div class="hx-main"><div class="hx-t">${esc(e.title)}${e.ref ? ` <span class="hx-ref">${esc(e.ref)}</span>` : ''}</div>
         <div class="hx-sub"><span class="hx-kind">${L.label}</span>${e.status ? pill(e.status) : ''}${e.sub ? `<span>${esc(e.sub)}</span>` : ''}${took ? `<span class="${/^open/.test(took) ? 'hx-open' : ''}">${took}</span>` : ''}</div>
         ${e.products.length ? `<div class="hx-chips">${hxChips(e.products, true)}</div>` : ''}</div>
-      <div class="hx-amt${e.amount < 0 ? ' neg' : ''}">${hxSigned(e.amount)}</div></li>`;
+      <div class="hx-amt${e.amount < 0 ? ' neg' : ''}">${hxSigned(e.amount, e.currency)}</div></li>`;
   }
   function hxWindow(h) {
     const ev = hxZoom === 'all' ? h.events : h.events.filter((e) => hxDayKey(e.start) === hxZoom);
@@ -271,9 +309,9 @@ export function createDrawers(page) {
     const days = [...new Map(h.events.map((e) => [hxDayKey(e.start), e.start])).entries()];
     const layout = { X, minW, gap, sel, lit, grid };
     const lanes = HX_LANES.filter(([k]) => vis.some((e) => e.lane === k)).map((lane) => hxTimelineLane(lane, vis, layout)).join('');
-    const zoom = [['all', 'Whole order'], ...days.slice(0, 8).map(([k, d]) => [k, hxDay(d, false)])].map(([k, l]) => `<button data-z="${esc(k)}" class="${hxZoom === k ? 'on' : ''}">${esc(l)}</button>`).join('');
-    return `<div class="hx-tools"><div class="seg-ctl" role="group" aria-label="Zoom">${zoom}</div>
-      <span class="muted">Select a record to see what it touched</span></div>
+    const zoom = [['all', msg("drawers.whole_order")], ...days.slice(0, 8).map(([k, d]) => [k, hxDay(d, false)])].map(([k, l]) => `<button data-z="${esc(k)}" class="${hxZoom === k ? 'on' : ''}">${esc(l)}</button>`).join('');
+    return `<div class="hx-tools"><div class="seg-ctl" role="group" aria-label="${htmlMsg("drawers.zoom")}">${zoom}</div>
+      <span class="muted">${htmlMsg("drawers.select_a_record_to_see_what_it_touched")}</span></div>
     <div class="hx-tl${sel ? ' picking' : ''}"><div class="hx-axis"><div></div><div class="hx-track">${ticks.map(([t, l]) => `<span style="left:${X(t)}%">${esc(l)}</span>`).join('')}</div></div>${lanes}</div>
     ${sel ? hxDetail(sel, h) : ''}`;
   }
@@ -294,7 +332,7 @@ export function createDrawers(page) {
         <i class="hx-dur" style="left:${ds}%;width:${dw}%"></i>
         <span class="hx-b1"><b>${esc(e.ref || label)}</b>${e.status ? `<span class="hx-st"><s style="background:${statusColor(e.status)}"></s>${esc(e.status)}</span>` : ''}</span>
         <span class="hx-b2">${esc(e.title)}</span>
-        <span class="hx-b3">${hxChips(e.products, false)}${e.amount != null ? `<em${e.amount < 0 ? ' class="neg"' : ''}>${hxSigned(e.amount)}</em>` : ''}</span></button>`;
+        <span class="hx-b3">${hxChips(e.products, false)}${e.amount != null ? `<em${e.amount < 0 ? ' class="neg"' : ''}>${hxSigned(e.amount, e.currency)}</em>` : ''}</span></button>`;
   }
   function hxTimelineLane([k, label, c], vis, layout) {
     const ends = [], { grid } = layout;
@@ -305,21 +343,21 @@ export function createDrawers(page) {
     if (!products.length) return '';
     const rows = products.map((p) => {
       const x = hxProduct(p.key) || {}, qty = p.qty != null ? `× ${num(p.qty)}` : '';
-      return `<tr style="cursor:default"><td><span class="hx-ini">${esc(hxIni(x.name || '?'))}</span> ${esc(x.name || 'Item')}</td><td class="num">${qty}</td><td class="num">${money(x.price)}</td></tr>`;
+      return `<tr style="cursor:default"><td><span class="hx-ini">${esc(hxIni(x.name || '?'))}</span> ${esc(x.name || msg("drawers.item"))}</td><td class="num">${qty}</td><td class="num">${money(x.price, x.currency)}</td></tr>`;
     }).join('');
-    return '<h3>Products</h3>' + drawerTable(rows);
+    return `<h3>${htmlMsg("drawers.products")}</h3>` + drawerTable(rows);
   }
   function hxDetail(e, h) {
     const L = hxLane[e.lane] || hxLane.order, took = hxTook(e), rel = e.rel.map((r) => h.events.find((x) => x.id === r)).filter(Boolean);
-    const facts = [['Started', `${hxDay(e.start, false)}, ${hxTime(e.start)}`], ['Finished', e.end && hxEnd(e) > hxStart(e) ? `${hxDay(e.end, false)}, ${hxTime(e.end)}` : !e.end && took ? 'Still open' : ''],
-      [/^open/.test(took) ? 'Open for' : 'Took', took.replace(/^(took|open for) /, '')], ['Amount', hxSigned(e.amount)], ['Note', e.sub]].filter(([, v]) => v);
-    const noun = e.obj === 'OrderSummary' ? 'order details' : REC[e.obj]?.noun.toLowerCase();
+    const facts = [[msg("drawers.started"), `${hxDay(e.start, false)}, ${hxTime(e.start)}`], [msg("drawers.finished"), e.end && hxEnd(e) > hxStart(e) ? `${hxDay(e.end, false)}, ${hxTime(e.end)}` : !e.end && took ? msg("drawers.still_open_2") : ''],
+      [/^open/.test(took) ? msg("drawers.open_for_2") : msg("drawers.took"), took.replace(/^(took|open for) /, '')], [msg("drawers.amount"), hxSigned(e.amount, e.currency)], [msg("drawers.note"), e.sub]].filter(([, v]) => v);
+    const noun = e.obj === 'OrderSummary' ? msg("drawers.order_details") : REC[e.obj]?.noun.toLowerCase();
     return `<div class="hx-det" style="--c:${L.c}">
     <div class="hx-dh"><div><span class="muted">${L.label}</span><b>${esc(e.ref || e.title)}</b>${e.status ? pill(e.status) : ''}<div class="hx-dt">${esc(e.title)}</div></div>
-      <div class="hx-da">${noun ? `<button class="linkbtn" data-open="${esc(e.obj)}:${esc(e.id)}">Open ${esc(noun)}</button>` : ''}<button class="linkbtn" data-unsel aria-label="Clear selection">✕</button></div></div>
+      <div class="hx-da">${noun ? `<button class="linkbtn" data-open="${esc(e.obj)}:${esc(e.id)}">${htmlMsg("drawers.open", { v2: noun })}</button>` : ''}<button class="linkbtn" data-unsel aria-label="${htmlMsg("drawers.clear_selection")}">✕</button></div></div>
     <div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join('')}</div>
     ${hxDetailProducts(e.products)}
-    ${rel.length ? `<h3>Related</h3><div class="hx-rel">${rel.map((r) => `<button data-sel="${esc(r.id)}" style="--c:${(hxLane[r.lane] || L).c}"><s></s><b>${esc(r.ref || r.title)}</b> ${esc(r.title)}</button>`).join('')}</div>` : ''}
+    ${rel.length ? `<h3>${htmlMsg("drawers.related")}</h3><div class="hx-rel">${rel.map((r) => `<button data-sel="${esc(r.id)}" style="--c:${(hxLane[r.lane] || L).c}"><s></s><b>${esc(r.ref || r.title)}</b> ${esc(r.title)}</button>`).join('')}</div>` : ''}
   </div>`;
   }
 
@@ -334,55 +372,55 @@ export function createDrawers(page) {
   function drill(obj, id) { if (dCur) { dStack.push(dCur); } openAny(obj, id); }
   function back() { const p = dStack.pop(); if (p) openAny(p.obj, p.id); }
   const recAttr = (obj, id) => id ? `data-rec="${obj}:${esc(id)}" tabindex="0"` : 'style="cursor:default"';
-  const dHead = (noun, number, status) => `<div class="hd"><div>${dStack.length ? '<button class="linkbtn" id="dBack" style="margin-bottom:var(--sp-3)">← Back</button>' : ''}<div class="muted">${esc(noun)}</div><b>${esc(number || '—')}</b>${status ? ` <span class="pill" style="vertical-align:4px"><s style="background:${statusColor(status)}"></s>${esc(status)}</span>` : ''}</div><button id="closeDrawer" aria-label="Close">✕</button></div>`;
-  const when = (d) => d ? new Date(d).toLocaleString() : '';
-  const exItems = (list) => list?.length ? list.map((e) => `<div class="item" role="button" ${recAttr('ProcessException', e.Id)}><i class="edge ${esc(e.Severity)}"></i><span class="sev ${esc(e.Severity)}">${esc(e.Severity || '—')}</span><div><div class="t">${esc(e.Category || 'Exception')}${e.ProcessExceptionNumber ? ` <span class="muted">· ${esc(e.ProcessExceptionNumber)}</span>` : ''}</div><div class="s">${esc(e.Message || '')}</div></div><span class="pill">${esc(e.Status)}</span></div>`).join('') : '<div class="muted">None</div>';
-  const caseRows = (list) => list.length ? `<table><tbody>${list.map((c) => `<tr ${recAttr('Case', c.Id)}><td><b>${esc(c.CaseNumber)}</b><div class="muted">${esc(c.Subject || '')}</div></td><td>${pill(c.Status)}</td><td class="muted">${esc(c.Priority || '')}</td><td class="muted">${ago(c.CreatedDate)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">No cases on this order.</div>';
-  const prodCell = (l) => `${esc(l.Product2?.Name || 'Item')}${l.Product2?.ProductCode ? `<div class="muted mono">${esc(l.Product2.ProductCode)}</div>` : ''}`;
+  const dHead = (noun, number, status) => `<div class="hd"><div>${dStack.length ? `<button class="linkbtn" id="dBack" style="margin-bottom:var(--sp-3)">${htmlMsg("drawers.back")}</button>` : ''}<div class="muted">${esc(noun)}</div><b>${esc(number || '—')}</b>${status ? ` <span class="pill" style="vertical-align:4px"><s style="background:${statusColor(status)}"></s>${esc(status)}</span>` : ''}</div><button id="closeDrawer" aria-label="${htmlMsg("drawers.close")}">✕</button></div>`;
+  const when = (d) => d ? new Date(d).toLocaleString(locale()) : '';
+  const exItems = (list) => list?.length ? list.map((e) => `<div class="item" role="button" ${recAttr('ProcessException', e.Id)}><i class="edge ${esc(e.Severity)}"></i><span class="sev ${esc(e.Severity)}">${esc(e.Severity || '—')}</span><div><div class="t">${esc(e.Category || msg("drawers.exception"))}${e.ProcessExceptionNumber ? ` <span class="muted">· ${esc(e.ProcessExceptionNumber)}</span>` : ''}</div><div class="s">${esc(e.Message || '')}</div></div><span class="pill">${esc(e.Status)}</span></div>`).join('') : `<div class="muted">${htmlMsg("drawers.none")}</div>`;
+  const caseRows = (list) => list.length ? `<table><tbody>${list.map((c) => `<tr ${recAttr('Case', c.Id)}><td><b>${esc(c.CaseNumber)}</b><div class="muted">${esc(c.Subject || '')}</div></td><td>${pill(c.Status)}</td><td class="muted">${esc(c.Priority || '')}</td><td class="muted">${ago(c.CreatedDate)}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.no_cases_on_this_order")}</div>`;
+  const prodCell = (l) => `${esc(l.Product2?.Name || msg("drawers.item"))}${l.Product2?.ProductCode ? `<div class="muted mono">${esc(l.Product2.ProductCode)}</div>` : ''}`;
   // Fact values are plain text and get escaped; H() marks one that is already markup (money, place, links).
   const H = (html) => html ? { html } : null, factVal = (v) => v?.html ?? esc(v);
   // A customer name that opens their customer-value drawer.
-  const acctLink = (id, name) => id ? `<button class="acct" data-acct="${esc(id)}" title="Customer value">${esc(name || 'Customer')} →</button>` : esc(name || '—');
+  const acctLink = (id, name) => id ? `<button class="acct" data-acct="${esc(id)}" title="${htmlMsg("drawers.customer_value")}">${esc(name || msg("drawers.customer"))} →</button>` : esc(name || '—');
   const orderLink = (r) => r.OrderSummaryId ? ['Order Summary', 'OrderSummary', r.OrderSummaryId, r.OrderSummary?.OrderNumber, r.OrderSummary?.Status] : null;
   // Routing explanation: the winning reason and score, each rule's share of it, and how much of each line this location could fill.
   const routingView = (x) => {
-    const facts = [['Location', x.location], ['Reason', x.whyTip || x.why], ['Score', x.score != null && num(x.score)], ['Units filled', x.filled]].filter(([, v]) => v);
+    const facts = [[msg("drawers.location"), x.location], [msg("drawers.reason"), x.whyTip || x.why], [msg("drawers.score"), x.score != null && num(x.score)], [msg("drawers.units_filled"), x.filled]].filter(([, v]) => v);
     const top = Math.max(...x.rules.map((r) => Number(r.score) || 0), 1);
     return `${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join('')}</div>` : ''}
-    ${x.rules.length ? `<table><thead><tr><th>Rule</th><th class="num">Score</th></tr></thead><tbody>${x.rules.map((r) => `<tr style="cursor:default"><td>${esc(r.label)}${r.isOverride ? ' <span class="pill">override</span>' : ''}<div style="height:3px;margin-top:var(--sp-2);border-radius:var(--radius-xs);background:var(--signal);opacity:.7;width:${Math.max(0, (Number(r.score) || 0) / top * 100)}%"></div></td><td class="num">${num(r.score)}</td></tr>`).join('')}</tbody></table>` : ''}
-    ${x.lines.length ? `<table><thead><tr><th>SKU</th><th class="num">Filled</th><th class="num">Requested</th></tr></thead><tbody>${x.lines.map((l) => `<tr style="cursor:default"><td class="mono">${esc(l.sku)}</td><td class="num">${num(l.filled)}</td><td class="num">${num(l.requested)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${x.rules.length ? `<table><thead><tr><th>${htmlMsg("drawers.rule")}</th><th class="num">${htmlMsg("drawers.score")}</th></tr></thead><tbody>${x.rules.map((r) => `<tr style="cursor:default"><td>${esc(r.label)}${r.isOverride ? ` <span class="pill">${htmlMsg("drawers.override")}</span>` : ''}<div style="height:3px;margin-top:var(--sp-2);border-radius:var(--radius-xs);background:var(--signal);opacity:.7;width:${Math.max(0, (Number(r.score) || 0) / top * 100)}%"></div></td><td class="num">${num(r.score)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${x.lines.length ? `<table><thead><tr><th>SKU</th><th class="num">${htmlMsg("drawers.filled")}</th><th class="num">${htmlMsg("drawers.requested")}</th></tr></thead><tbody>${x.lines.map((l) => `<tr style="cursor:default"><td class="mono">${esc(l.sku)}</td><td class="num">${num(l.filled)}</td><td class="num">${num(l.requested)}</td></tr>`).join('')}</tbody></table>` : ''}
     ${x.scoreTip ? `<div class="muted" style="font-size:var(--fs-xs);margin-top:var(--sp-3)">${esc(x.scoreTip)}</div>` : ''}`;
   };
-  const REC = {
-    Case: { noun: 'Case', num: (r) => r.CaseNumber,
-      facts: (r) => [['Priority', r.Priority], ['Type', r.Type], ['Origin', r.Origin], ['Reason', r.Reason], ['Customer', r.Account?.Name && H(acctLink(r.AccountId, r.Account.Name))], ['Contact', r.Contact?.Name || r.SuppliedEmail], ['Owner', r.Owner?.Name], ['Opened', when(r.CreatedDate)], ['Closed', when(r.ClosedDate)]],
-      text: (r) => [['Subject', r.Subject], ['Description', r.Description]],
+  const REC = localized({
+    Case: { noun: "@i18n:common.case", num: (r) => r.CaseNumber,
+      facts: (r) => [[msg("drawers.priority"), r.Priority], [msg("drawers.type"), r.Type], [msg("drawers.origin"), r.Origin], [msg("drawers.reason"), r.Reason], [msg("drawers.customer"), r.Account?.Name && H(acctLink(r.AccountId, r.Account.Name))], [msg("drawers.contact"), r.Contact?.Name || r.SuppliedEmail], [msg("drawers.owner"), r.Owner?.Name], [msg("drawers.opened"), when(r.CreatedDate)], [msg("drawers.closed"), when(r.ClosedDate)]],
+      text: (r) => [[msg("drawers.subject"), r.Subject], [msg("drawers.description"), r.Description]],
       links: (r) => [orderLink(r)],
-      related: { exceptions: ['Process exceptions', exItems] } },
-    ProcessException: { noun: 'Process Exception', num: (r) => r.ProcessExceptionNumber,
-      facts: (r) => [['Category', r.Category], ['Severity', r.Severity], ['Priority', r.Priority], ['Attached to', [r.AttachedTo?.Type, r.AttachedTo?.Name].filter(Boolean).join(' · ')], ['Owner', r.Owner?.Name], ['External ref', r.ExternalReference], ['Raised', when(r.CreatedDate)], ['Updated', when(r.LastModifiedDate)]],
-      text: (r) => [['Message', r.Message], ['Description', r.Description]],
+      related: { exceptions: ["@i18n:drawers.process_exceptions", exItems] } },
+    ProcessException: { noun: "@i18n:drawers.process_exception", num: (r) => r.ProcessExceptionNumber,
+      facts: (r) => [[msg("drawers.category"), r.Category], [msg("drawers.severity"), r.Severity], [msg("drawers.priority"), r.Priority], [msg("drawers.attached_to"), [r.AttachedTo?.Type, r.AttachedTo?.Name].filter(Boolean).join(' · ')], [msg("drawers.owner"), r.Owner?.Name], [msg("drawers.external_ref"), r.ExternalReference], [msg("drawers.raised"), when(r.CreatedDate)], [msg("drawers.updated"), when(r.LastModifiedDate)]],
+      text: (r) => [[msg("drawers.message"), r.Message], [msg("drawers.description"), r.Description]],
       links: (r) => [orderLink(r), r.CaseId && ['Case', 'Case', r.CaseId, r.Case?.CaseNumber, r.Case?.Status, r.Case?.Subject],
         REC[r.AttachedTo?.Type] && r.AttachedToId !== r.OrderSummaryId && [REC[r.AttachedTo.Type].noun, r.AttachedTo.Type, r.AttachedToId, r.AttachedTo.Name]] },
     FulfillmentOrder: { noun: 'Fulfillment Order', num: (r) => r.FulfillmentOrderNumber,
-      facts: (r) => [['Type', r.Type], ['From', r.FulfilledFromLocation?.Name], ['Ship to', H(place(r.FulfilledToName, r.FulfilledToCity, r.FulfilledToState))], ['Delivery', r.DeliveryMethod?.Name], ['Total', r.GrandTotalAmount != null && H(money(r.GrandTotalAmount))], ['Created', when(r.CreatedDate)]],
+      facts: (r) => [[msg("drawers.type"), r.Type], [msg("drawers.from"), r.FulfilledFromLocation?.Name], [msg("drawers.ship_to"), H(place(r.FulfilledToName, r.FulfilledToCity, r.FulfilledToState))], [msg("drawers.delivery"), r.DeliveryMethod?.Name], [msg("drawers.total"), r.GrandTotalAmount != null && H(money(r.GrandTotalAmount, r.CurrencyIsoCode))], ['Created', when(r.CreatedDate)]],
       links: (r) => [orderLink(r)],
-      extra: (r) => r.FulfilledFromLocationId ? `<p><button class="linkbtn" data-loc="${esc(r.FulfilledFromLocationId)}">Focus ${esc(r.FulfilledFromLocation?.Name || 'location')} on map</button></p>` : '',
-      related: { routing: ['Why this location', routingView],
-        lines: ['Line items', (l) => l.length ? `<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Ordered</th><th class="num">Total</th></tr></thead><tbody>${l.map((i) => `<tr style="cursor:default"><td>${prodCell(i)}</td><td class="num">${num(i.Quantity)}</td><td class="num">${num(i.OriginalQuantity)}</td><td class="num">${money(i.TotalPrice)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">None</div>'],
-        shipments: ['Shipments', (l) => l.length ? `<table><tbody>${l.map((h) => `<tr ${recAttr('Shipment', h.Id)}><td><b>${esc(h.ShipmentNumber)}</b><div class="muted">${esc([h.Provider, h.TrackingNumber].filter(Boolean).join(' · '))}</div></td><td>${pill(h.Status)}</td><td class="muted">${h.ActualDeliveryDate ? `Delivered ${shortDate(h.ActualDeliveryDate)}` : h.ExpectedDeliveryDate ? `ETA ${shortDate(h.ExpectedDeliveryDate)}` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">Not shipped yet</div>'],
-        exceptions: ['Process exceptions', exItems] } },
-    Shipment: { noun: 'Shipment', num: (r) => r.ShipmentNumber,
-      facts: (r) => [['Carrier', r.Provider], ['Tracking', r.TrackingNumber && H(/^https:\/\//i.test(r.TrackingUrl || '') ? `<a href="${esc(r.TrackingUrl)}" target="_blank" rel="noopener">${esc(r.TrackingNumber)} ↗</a>` : `<span class="mono">${esc(r.TrackingNumber)}</span>`)], ['Ship to', H(place(r.ShipToName, r.ShipToCity, r.ShipToState))], ['ETA', when(r.ExpectedDeliveryDate)], ['Delivered', when(r.ActualDeliveryDate)], ['Created', when(r.CreatedDate)]],
+      extra: (r) => r.FulfilledFromLocationId ? `<p><button class="linkbtn" data-loc="${esc(r.FulfilledFromLocationId)}">${htmlMsg("drawers.focus_on_map_2", { v1: r.FulfilledFromLocation?.Name || 'location' })}</button></p>` : '',
+      related: { routing: ["@i18n:drawers.why_this_location", routingView],
+        lines: ["@i18n:drawers.line_items", (l) => l.length ? `<table><thead><tr><th>${htmlMsg("drawers.item")}</th><th class="num">${htmlMsg("drawers.qty")}</th><th class="num">${htmlMsg("drawers.ordered")}</th><th class="num">${htmlMsg("drawers.total")}</th></tr></thead><tbody>${l.map((i) => `<tr style="cursor:default"><td>${prodCell(i)}</td><td class="num">${num(i.Quantity)}</td><td class="num">${num(i.OriginalQuantity)}</td><td class="num">${money(i.TotalPrice, i.CurrencyIsoCode)}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.none")}</div>`],
+        shipments: ["@i18n:drawers.shipments", (l) => l.length ? `<table><tbody>${l.map((h) => `<tr ${recAttr('Shipment', h.Id)}><td><b>${esc(h.ShipmentNumber)}</b><div class="muted">${esc([h.Provider, h.TrackingNumber].filter(Boolean).join(' · '))}</div></td><td>${pill(h.Status)}</td><td class="muted">${h.ActualDeliveryDate ? msg("drawers.delivered", { v0: shortDate(h.ActualDeliveryDate) }) : h.ExpectedDeliveryDate ? `ETA ${shortDate(h.ExpectedDeliveryDate)}` : ''}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.not_shipped_yet")}</div>`],
+        exceptions: ["@i18n:drawers.process_exceptions", exItems] } },
+    Shipment: { noun: "@i18n:display.shipment", num: (r) => r.ShipmentNumber,
+      facts: (r) => [[msg("drawers.carrier"), r.Provider], [msg("drawers.tracking"), r.TrackingNumber && H(/^https:\/\//i.test(r.TrackingUrl || '') ? `<a href="${esc(r.TrackingUrl)}" target="_blank" rel="noopener">${esc(r.TrackingNumber)} ↗</a>` : `<span class="mono">${esc(r.TrackingNumber)}</span>`)], [msg("drawers.ship_to"), H(place(r.ShipToName, r.ShipToCity, r.ShipToState))], ['ETA', when(r.ExpectedDeliveryDate)], [msg("drawers.delivered_2"), when(r.ActualDeliveryDate)], ['Created', when(r.CreatedDate)]],
       links: (r) => [orderLink(r), r.FulfillmentOrderId && ['Fulfillment Order', 'FulfillmentOrder', r.FulfillmentOrderId, r.FulfillmentOrder?.FulfillmentOrderNumber, r.FulfillmentOrder?.Status]],
-      related: { items: ['Items', (l) => l.length ? `<table><thead><tr><th>Item</th><th class="num">Qty</th></tr></thead><tbody>${l.map((i) => `<tr style="cursor:default"><td>${prodCell(i)}</td><td class="num">${num(i.Quantity)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">None</div>'] } },
-    ReturnOrder: { noun: 'Return Order', num: (r) => r.ReturnOrderNumber,
-      facts: (r) => [['Customer', r.Account?.Name && H(acctLink(r.AccountId, r.Account.Name))], ['Value', r.GrandTotalAmount != null && H(money(r.GrandTotalAmount))], ['Created', when(r.CreatedDate)], ['Updated', when(r.LastModifiedDate)]],
-      text: (r) => [['Description', r.Description]],
+      related: { items: ["@i18n:drawers.items", (l) => l.length ? `<table><thead><tr><th>${htmlMsg("drawers.item")}</th><th class="num">${htmlMsg("drawers.qty")}</th></tr></thead><tbody>${l.map((i) => `<tr style="cursor:default"><td>${prodCell(i)}</td><td class="num">${num(i.Quantity)}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.none")}</div>`] } },
+    ReturnOrder: { noun: "@i18n:display.return_order", num: (r) => r.ReturnOrderNumber,
+      facts: (r) => [[msg("drawers.customer"), r.Account?.Name && H(acctLink(r.AccountId, r.Account.Name))], [msg("drawers.value"), r.GrandTotalAmount != null && H(money(r.GrandTotalAmount, r.CurrencyIsoCode))], ['Created', when(r.CreatedDate)], [msg("drawers.updated"), when(r.LastModifiedDate)]],
+      text: (r) => [[msg("drawers.description"), r.Description]],
       links: (r) => [orderLink(r)],
-      related: { lines: ['Return lines', (l) => { l = l.filter((i) => !i.TypeCode || i.TypeCode === 'Product'); return l.length ? `<table><thead><tr><th>Item</th><th class="num">Returned</th><th>Reason</th></tr></thead><tbody>${l.map((i) => `<tr style="cursor:default"><td>${prodCell(i)}</td><td class="num">${num(i.QuantityReturned ?? i.QuantityExpected)}</td><td class="muted">${esc(i.ReasonForReturn || '')}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">No product lines</div>'; }],
-        exceptions: ['Process exceptions', exItems] } },
-  };
+      related: { lines: ["@i18n:drawers.return_lines", (l) => { l = l.filter((i) => !i.TypeCode || i.TypeCode === 'Product'); return l.length ? `<table><thead><tr><th>${htmlMsg("drawers.item")}</th><th class="num">${htmlMsg("drawers.returned")}</th><th>${htmlMsg("drawers.reason")}</th></tr></thead><tbody>${l.map((i) => `<tr style="cursor:default"><td>${prodCell(i)}</td><td class="num">${num(i.QuantityReturned ?? i.QuantityExpected)}</td><td class="muted">${esc(i.ReasonForReturn || '')}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.no_product_lines")}</div>`; }],
+        exceptions: ["@i18n:drawers.process_exceptions", exItems] } },
+  });
 
   function recordLinks(links) {
     if (!links.length) return '';
@@ -390,7 +428,7 @@ export function createDrawers(page) {
       const text = sub ? `<div class="muted">${esc(sub)}</div>` : '';
       return `<tr ${recAttr(obj, id)}><td><div class="muted">${esc(noun)}</div><b>${esc(number || id)}</b>${text}</td><td class="num">${status ? pill(status) : ''}</td></tr>`;
     }).join('');
-    return '<h3>Linked records</h3>' + drawerTable(rows);
+    return `<h3>${htmlMsg("drawers.linked_records")}</h3>` + drawerTable(rows);
   }
   function recordDetails(v, r, related, recordUrl) {
     const facts = v.facts(r).filter(([, x]) => x), links = (v.links?.(r) || []).filter(Boolean);
@@ -409,7 +447,7 @@ export function createDrawers(page) {
     const mine = ++drawerSeq;
     dCur = { obj, id };
     const d = $('#drawer'); d.classList.remove('hide', 'wide'); $('#scrim').classList.remove('hide'); enterLayer(d);
-    d.innerHTML = '<div class="muted">Loading…</div>';
+    d.innerHTML = `<div class="muted">${htmlMsg("drawers.loading")}</div>`;
     try {
       const { record: r, related = {}, recordUrl } = DEMO ? demoRecord(obj, id) : await j(`/api/record/${obj}/${encodeURIComponent(id)}`);
       if (isStale(mine)) return;
@@ -428,22 +466,22 @@ export function createDrawers(page) {
   const rankTxt = (r, who) => r ? `#${r.capped ? '2000+' : num(r.pos)} of ${num(r.of)} ${who}` : '—';
   const topPct = (r) => r && !r.capped ? Math.max(1, Math.ceil(r.pos / r.of * 100)) : null;
   function returnBadges(rp, rt) {
-    if ((rp != null && rp <= 10) || rt?.rate >= .25) return [['warn', rp != null && rp <= 10 ? `Top ${rp}% returner` : `Returns ${pct(rt.rate)} of spend`]];
+    if ((rp != null && rp <= 10) || rt?.rate >= .25) return [['warn', rp != null && rp <= 10 ? msg("drawers.top_returner", { v0: rp }) : msg("drawers.returns_of_spend", { v0: pct(rt.rate) })]];
     return [];
   }
   function lastOrderBadges(last) {
     if (!last) return [];
     const days = (Date.now() - new Date(last)) / 864e5;
-    if (days > 365) return [['warn', 'Lapsed · no order in 12 months']];
-    if (days > 180) return [['warn', 'Cooling · no order in 6 months']];
-    return [['', 'Active']];
+    if (days > 365) return [['warn', msg("drawers.lapsed_no_order_in_12_months")]];
+    if (days > 180) return [['warn', msg("drawers.cooling_no_order_in_6_months")]];
+    return [['', msg("drawers.active")]];
   }
   function valueBadges(a) {
     const v = a.value, rt = a.returns, out = [], sp = topPct(v?.rank.spend), op = topPct(v?.rank.orders), rp = topPct(rt?.rank);
-    if (sp != null && sp <= 10) out.push(['good', `Top ${sp}% by spend`]);
-    if (op != null && op <= 10) out.push(['good', `Top ${op}% by orders`]);
+    if (sp != null && sp <= 10) out.push(['good', msg("drawers.top_by_spend", { v0: sp })]);
+    if (op != null && op <= 10) out.push(['good', msg("drawers.top_by_orders", { v0: op })]);
     out.push(...returnBadges(rp, rt));
-    if (v?.orders && rt && !rt.n) out.push(['good', 'Never returned']);
+    if (v?.orders && rt && !rt.n) out.push(['good', msg("drawers.never_returned")]);
     out.push(...lastOrderBadges(v?.last));
     const tier = a.loyalty?.members?.flatMap((m) => m.tiers)[0];
     if (tier) out.push(['good', `${tier.LoyaltyTier?.Name || tier.Name} tier`]);
@@ -451,76 +489,78 @@ export function createDrawers(page) {
   }
   const rankRow = (label, r, who, warn) => `<tr style="cursor:default"><td>${label}<div class="rankbar ${warn ? 'warn' : ''}"><i style="width:${r ? Math.max(2, (1 - (r.pos - 1) / r.of) * 100) : 0}%"></i></div></td><td class="num">${rankTxt(r, who)}</td><td class="num muted">${topPct(r) != null ? `top ${topPct(r)}%` : ''}</td></tr>`;
   function loyaltyView(l, objects) {
-    if (!objects.LoyaltyProgramMember) return '<div class="muted">Loyalty Management isn\'t enabled in this org.</div>';
+    if (!objects.LoyaltyProgramMember) return `<div class="muted">${htmlMsg("drawers.loyalty_management_isn_t_enabled_in_this_org")}</div>`;
     if (l?.error) return `<div class="perr">${esc(l.error)}</div>`;
-    if (!l?.members.length) return '<div class="muted">Not a loyalty member.</div>';
-    return l.members.map((m) => `<div class="facts">${[['Program', m.Program?.Name], ['Member #', m.MembershipNumber], ['Status', m.MemberStatus], ['Tier', m.tiers.map((t) => t.LoyaltyTier?.Name || t.Name).join(', ')], ['Enrolled', m.EnrollmentDate && new Date(m.EnrollmentDate).toLocaleDateString()], ['Type', m.MemberType]].filter(([, x]) => x).map(([k, x]) => `<div><span>${k}</span>${esc(x)}</div>`).join('')}</div>
-    ${m.points.length ? `<table><thead><tr><th>Currency</th><th class="num">Balance</th><th class="num">Earned</th><th class="num">Redeemed</th></tr></thead><tbody>${m.points.map((p) => `<tr style="cursor:default"><td>${esc(p.Name)}</td><td class="num"><b>${num(p.PointsBalance)}</b></td><td class="num">${num(p.TotalPointsAccrued)}</td><td class="num">${num(p.TotalPointsRedeemed)}</td></tr>`).join('')}</tbody></table>` : ''}`).join('');
+    if (!l?.members.length) return `<div class="muted">${htmlMsg("drawers.not_a_loyalty_member")}</div>`;
+    return l.members.map((m) => `<div class="facts">${[[msg("drawers.program"), m.Program?.Name], [msg("drawers.member"), m.MembershipNumber], [msg("drawers.status"), m.MemberStatus], [msg("drawers.tier"), m.tiers.map((t) => t.LoyaltyTier?.Name || t.Name).join(', ')], [msg("drawers.enrolled"), m.EnrollmentDate && new Date(m.EnrollmentDate).toLocaleDateString(locale())], [msg("drawers.type"), m.MemberType]].filter(([, x]) => x).map(([k, x]) => `<div><span>${k}</span>${esc(x)}</div>`).join('')}</div>
+    ${m.points.length ? `<table><thead><tr><th>${htmlMsg("drawers.currency")}</th><th class="num">${htmlMsg("drawers.balance")}</th><th class="num">${htmlMsg("drawers.earned")}</th><th class="num">${htmlMsg("drawers.redeemed")}</th></tr></thead><tbody>${m.points.map((p) => `<tr style="cursor:default"><td>${esc(p.Name)}</td><td class="num"><b>${num(p.PointsBalance)}</b></td><td class="num">${num(p.TotalPointsAccrued)}</td><td class="num">${num(p.TotalPointsRedeemed)}</td></tr>`).join('')}</tbody></table>` : ''}`).join('');
   }
   function returnRate(rt) {
-    if (rt.rate != null) return `${pct(rt.rate)} <span class="muted">of spend</span>`;
-    if (rt.perOrder != null) return `${pct(rt.perOrder)} of orders`;
+    if (rt.currencyRates) return rt.currencyRates.status === 'complete' ? rt.currencyRates.groups.map((r)=>`${esc(r.currency)}: ${r.rate == null ? msg("drawers.no_comparison_available") : pct(r.rate) + msg("drawers.of_spend")}`).join('<br>') : msg("drawers.no_comparison_available");
+    if (rt.rate != null) return `${pct(rt.rate)} <span class="muted">${htmlMsg("drawers.of_spend_2")}</span>`;
+    if (rt.perOrder != null) return msg("drawers.of_orders", { v0: pct(rt.perOrder) });
     return '—';
   }
   function returnKpis(v, rt) {
     const amount = rt?.amount != null ? ` <span class="muted">· ${money(rt.amount)}</span>` : '';
     return [
-      rt && ['Returns', H(`${num(rt.n)}${amount}`)],
-      rt && ['Return rate', H(returnRate(rt))],
-      v && rt?.amount != null && ['Net of returns', H(money(v.spend - rt.amount))],
-      rt?.units != null && ['Units returned', num(rt.units)],
+      rt && [msg("drawers.returns"), H(`${num(rt.n)}${amount}`)],
+      rt && [msg("drawers.return_rate"), H(returnRate(rt))],
+      v && rt?.amount != null && [msg("drawers.net_of_returns"), H(money(moneyDifference(v.spend, rt.amount)))],
+      rt?.units != null && [msg("drawers.units_returned"), num(rt.units)],
     ].filter(Boolean);
   }
   function accountKpis(a) {
     const v = a.value, rt = a.returns;
     return [
-      v && ['Lifetime spend', H(money(v.spend))], v && ['Orders', num(v.orders)], v && ['Avg order', H(money(v.aov))],
-      v?.last12 && ['Last 12 months', H(`${money(v.last12.amount)} <span class="muted">· ${num(v.last12.n)} orders</span>`)],
+      v && [msg("drawers.lifetime_spend"), H(money(v.spend))], v && [msg("drawers.orders"), num(v.orders)], v && [msg("drawers.avg_order"), H(money(v.aov))],
+      v?.last12 && [msg("drawers.last_12_months"), H(`${money(v.last12.amount)} <span class="muted">${htmlMsg("drawers.orders_2", { v1: num(v.last12.n) })}</span>`)],
       ...returnKpis(v, rt),
-      v && ['Last order', v.last ? `${shortDate(v.last)} · ${ago(v.last)}` : '—'], v && ['First order', v.first ? new Date(v.first).toLocaleDateString() : '—'],
-      v && ['Canceled orders', num(v.canceled)], a.cases && ['Cases', `${num(a.cases.open)} open · ${num(a.cases.closed)} closed`],
+      v && [msg("drawers.last_order"), v.last ? `${shortDate(v.last)} · ${ago(v.last)}` : '—'], v && [msg("drawers.first_order"), v.first ? new Date(v.first).toLocaleDateString(locale()) : '—'],
+      v && [msg("drawers.canceled_orders"), num(v.canceled)], a.cases && ['Cases', `${num(a.cases.open)} open · ${num(a.cases.closed)} closed`],
     ].filter(Boolean);
   }
   function accountComparison(v, rt) {
     if (!v) return '';
-    const returns = rt ? rankRow('By number of returns', rt.rank, 'returners', true) : '';
-    const empty = rt && !rt.n ? '<div class="muted" style="font-size:var(--fs-xs);margin-top:var(--sp-3)">No returns, so not ranked among returners.</div>' : '';
-    return `<h3>Compared with other customers <span class="muted">last 12 months</span></h3><table><tbody>${rankRow('By spend', v.rank.spend, 'shoppers')}${rankRow('By number of orders', v.rank.orders, 'shoppers')}${returns}</tbody></table>${empty}`;
+    const spend = v.currencyRanks ? v.currencyRanks.status === 'complete' && v.currencyRanks.groups.length ? v.currencyRanks.groups.map((r)=>rankRow(msg("drawers.by_spend", { v0: esc(r.currency) }), r, 'shoppers')).join('') : `<tr><td>${htmlMsg("drawers.by_spend_2")}</td><td>${htmlMsg("drawers.no_comparison_available")}</td></tr>` : rankRow(msg("drawers.by_spend_2"), v.rank.spend, 'shoppers');
+    const returns = rt ? rankRow(msg("drawers.by_number_of_returns"), rt.rank, 'returners', true) : '';
+    const empty = rt && !rt.n ? `<div class="muted" style="font-size:var(--fs-xs);margin-top:var(--sp-3)">${htmlMsg("drawers.no_returns_so_not_ranked_among_returners")}</div>` : '';
+    return `<h3>${htmlMsg("drawers.compared_with_other_customers")} <span class="muted">${htmlMsg("drawers.last_12_months_2")}</span></h3><table><tbody>${spend}${rankRow(msg("drawers.by_number_of_orders"), v.rank.orders, 'shoppers')}${returns}</tbody></table>${empty}`;
   }
   function accountOrders(list) {
     if (!list) return '';
-    const rows = list.map((o) => `<tr ${recAttr('OrderSummary', o.Id)}><td><b>${esc(o.OrderNumber)}</b><div class="muted">${esc(o.SalesChannel?.SalesChannelName || '')}</div></td><td>${pill(o.Status)}</td><td class="num">${money(o.GrandTotalAmount)}</td><td class="muted">${ago(o.OrderedDate || o.CreatedDate)}</td></tr>`).join('');
-    const body = list.length ? drawerTable(rows) : '<div class="muted">No orders.</div>';
-    return '<h3>Recent orders</h3>' + body;
+    const rows = list.map((o) => `<tr ${recAttr('OrderSummary', o.Id)}><td><b>${esc(o.OrderNumber)}</b><div class="muted">${esc(o.SalesChannel?.SalesChannelName || '')}</div></td><td>${pill(o.Status)}</td><td class="num">${money(o.GrandTotalAmount, o.CurrencyIsoCode)}</td><td class="muted">${ago(o.OrderedDate || o.CreatedDate)}</td></tr>`).join('');
+    const body = list.length ? drawerTable(rows) : `<div class="muted">${htmlMsg("drawers.no_orders")}</div>`;
+    return `<h3>${htmlMsg("drawers.recent_orders")}</h3>` + body;
   }
   function accountReturns(rt) {
     if (!rt?.recent?.length) return '';
     const rows = rt.recent.map((r) => {
-      const order = r.OrderSummary?.OrderNumber ? `Order ${esc(r.OrderSummary.OrderNumber)}` : '';
-      return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b>${esc(r.ReturnOrderNumber)}</b><div class="muted">${order}</div></td><td>${pill(r.Status)}</td><td class="num">${money(r.GrandTotalAmount)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
+      const order = r.OrderSummary?.OrderNumber ? msg("drawers.order_2", { v0: esc(r.OrderSummary.OrderNumber) }) : '';
+      return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b>${esc(r.ReturnOrderNumber)}</b><div class="muted">${order}</div></td><td>${pill(r.Status)}</td><td class="num">${money(r.GrandTotalAmount, r.CurrencyIsoCode)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
     }).join('');
-    return '<h3>Recent returns</h3>' + drawerTable(rows);
+    return `<h3>${htmlMsg("drawers.recent_returns")}</h3>` + drawerTable(rows);
   }
   function accountInfo(ac) {
-    return [['Type', ac.IsPersonAccount ? 'Person account' : ac.Type], ['Rating', ac.Rating], ['Industry', ac.Industry], ['Email', ac.PersonEmail], ['Phone', ac.Phone || ac.PersonMobilePhone],
-        ['Bill to', [ac.BillingCity, ac.BillingState].filter(Boolean).join(', ')], ['Annual revenue', ac.AnnualRevenue != null && H(money(ac.AnnualRevenue))], ['Owner', ac.Owner?.Name], ['Created', ac.CreatedDate && new Date(ac.CreatedDate).toLocaleDateString()]].filter(([, x]) => x);
+    return [[msg("drawers.type"), ac.IsPersonAccount ? msg("drawers.person_account") : ac.Type], [msg("drawers.rating"), ac.Rating], [msg("drawers.industry"), ac.Industry], [msg("drawers.email"), ac.PersonEmail], [msg("drawers.phone"), ac.Phone || ac.PersonMobilePhone],
+        [msg("drawers.bill_to"), [ac.BillingCity, ac.BillingState].filter(Boolean).join(', ')], [msg("drawers.annual_revenue"), ac.AnnualRevenue != null && H(money(ac.AnnualRevenue, ac.CurrencyIsoCode))], [msg("drawers.owner"), ac.Owner?.Name], ['Created', ac.CreatedDate && new Date(ac.CreatedDate).toLocaleDateString(locale())]].filter(([, x]) => x);
   }
   function returnReasons(rt) {
     if (!rt?.reasons?.length) return '';
     const rows = rt.reasons.slice(0, 6).map((r) => `<tr style="cursor:default"><td>${esc(r.key)}</td><td class="num">${num(r.n)}</td><td class="num">${num(r.units)}</td></tr>`).join('');
-    return '<h3>Why they return</h3>' + drawerTable(rows, '<thead><tr><th>Reason</th><th class="num">Lines</th><th class="num">Units</th></tr></thead>');
+    return `<h3>${htmlMsg("drawers.why_they_return")}</h3>` + drawerTable(rows, `<thead><tr><th>${htmlMsg("drawers.reason")}</th><th class="num">${htmlMsg("drawers.lines")}</th><th class="num">${htmlMsg("drawers.units")}</th></tr></thead>`);
   }
   function accountDetails(a) {
     const ac = a.account, v = a.value, rt = a.returns;
     const kpis = accountKpis(a), info = accountInfo(ac);
     const unavailable = !a.objects.OrderSummary ? `<div class="muted" style="margin-top:var(--sp-7)">${na('OrderSummary')}</div>` : '';
     const account = info.length ? '<h3>Account</h3>' + factList(info, ' style="margin-top:0"') : '';
-    return `${dHead('Customer', ac.Name)}
+    return `${dHead(msg("drawers.customer"), ac.Name)}
       ${valueBadges(a)}
       ${unavailable}
       ${factList(kpis)}
       ${accountComparison(v, rt)}
-      <h3>Loyalty</h3>${loyaltyView(a.loyalty, a.objects)}
+      <h3>${htmlMsg("drawers.loyalty")}</h3>${loyaltyView(a.loyalty, a.objects)}
       ${returnReasons(rt)}
       ${accountOrders(a.recentOrders)}
       ${accountReturns(rt)}
@@ -531,7 +571,7 @@ export function createDrawers(page) {
     const mine = ++drawerSeq;
     dCur = { obj: 'Account', id }; setDrawerFacts([]);
     const d = $('#drawer'); d.classList.remove('hide', 'wide'); $('#scrim').classList.remove('hide'); enterLayer(d);
-    d.innerHTML = '<div class="muted">Working out customer value…</div>';
+    d.innerHTML = `<div class="muted">${htmlMsg("drawers.working_out_customer_value")}</div>`;
     try {
       const a = DEMO ? demoAccount(id) : await j(`/api/account/${encodeURIComponent(id)}`);
       if (isStale(mine)) return;
@@ -622,5 +662,5 @@ export function createDrawers(page) {
   }
   document.addEventListener('keydown', shortcuts);
 
-  return { STEPS, stepOf, openOrder, closeDrawer, openAny, recAttr, caseRows, acctLink, openRecord, closeModal, enterLayer, drawerFacts: () => drawerFacts };
+  return { STEPS, stepOf, openOrder, openOutside, closeDrawer, openAny, recAttr, caseRows, acctLink, openRecord, closeModal, enterLayer, drawerFacts: () => drawerFacts };
 }

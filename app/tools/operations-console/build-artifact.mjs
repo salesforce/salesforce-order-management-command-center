@@ -81,6 +81,12 @@ export function bundleModule(name, src) {
     imports.push([dep, list.split(',').map((x) => x.trim().split(/\s+as\s+/)[0]).filter(Boolean)]);
     return `const {${list.replace(/\s+as\s+/g, ': ')}} = await __omcImport('${dep}');`;
   });
+  body = body.replace(/^import\s+([A-Za-z_$][\w$]*)\s+from\s*(['"])(\.{1,2}\/[\w./-]+\.js)\2;?[ \t]*$/gm, (_, localName, q, spec) => {
+    const dep = moduleName(name, spec);
+    deps.add(dep); imports.push([dep, ['default']]);
+    return `const { default: ${localName} } = await __omcImport('${dep}');`;
+  });
+  body = body.replace(/^export default (?=\{)/gm, () => { exports.push('default: __default'); return 'const __default = '; });
   body = body.replace(/^export\s+((?:async\s+)?function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm, (m, kind, id, at, all) => {
     const rest = all.slice(at + m.length).split(/\r?\n/)[0];
     if (/^(const|let|var)$/.test(kind) && topLevelComma(rest)) fail(`${name}: one name per export, please: ${m}${rest}`);
@@ -102,7 +108,7 @@ export function bundleModule(name, src) {
   const left = body.match(/^\s*(import|export)\b.*$/m);
   if (left) fail(`${name}: unsupported ${left[1]} form: ${left[0].trim()}`);
   if (/\bimport\.meta\b/.test(body)) fail(`${name}: import.meta has no meaning inside the one-page edit view`);
-  return { code: `__omcDef('${name}', async () => {\n'use strict';\n${body}\nreturn { ${exports.join(', ')} };\n});`, deps: [...deps], exports, imports };
+  return { code: `__omcDef('${name}', async () => {\n'use strict';\n${body}\nreturn { ${exports.join(', ')} };\n});`, deps: [...deps], exports: exports.map((key) => key.startsWith('default:') ? 'default' : key), imports };
 }
 
 // Replaces, and insists the pattern was there, so a console change can't quietly produce a broken page.

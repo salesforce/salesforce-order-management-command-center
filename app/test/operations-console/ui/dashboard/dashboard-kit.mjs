@@ -23,7 +23,7 @@ import { csvText } from "../../../../public/operations-console/console-csv.js";
 import { UI, T0, WIDE, openSession, until } from "../../../../tools/browser-kit.mjs";
 
 export const n = (v) => v == null ? '—' : Number(v).toLocaleString('en-US');
-export const usd = (v) => v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+export const usd = (v) => v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'symbol' }).replace(/\u00a0/g, ' ');
 export const pct = (v) => `${Math.round(v * 100)}%`;
 export const rate = (a, b) => !b || a == null ? '—' : `${(a / b * 100).toFixed(a / b < .1 ? 1 : 0)}%`;
 export const hours = (h) => h == null ? '—' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${h.toFixed(h < 10 ? 1 : 0)} h` : `${(h / 24).toFixed(h < 240 ? 1 : 0)} d`;
@@ -144,6 +144,7 @@ export async function chart(page, selector, rows, unit) {
 }
 
 export async function checkCsv(page, id, period, rows) {
+  if (['pBasket','pCust','pTopSpend','pTopOrders','pTopRet','pProdSum','pProdTop','pProdRev','pProdFamily','pMoney','pUnpaid','pUnrefunded','pRetOut','pPolAdjust'].includes(id)) rows = rows.map((r,i) => [...r,i === 0 ? 'currency' : 'USD']);
   const pending = page.waitForEvent('download');
   await page.locator(`[data-csv="${id}"]`).click();
   const download = await pending;

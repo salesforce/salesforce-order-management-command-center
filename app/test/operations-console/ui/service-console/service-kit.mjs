@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { UI, T0, WIDE, openSession, until } from "../../../../tools/browser-kit.mjs";
 export const AVERY = 'DACC00000000000', BUSINESS = 'DACC00000000001';
 export const n = (v) => Number(v).toLocaleString('en-US');
-export const usd = (v) => v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+export const usd = (v) => v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'symbol' }).replace(/\u00a0/g, ' ');
 export const text = async (page, selector = '#service') => (await page.locator(selector).innerText()).replace(/\s+/g, ' ').trim();
 export const sample = (page, name, ...args) => page.evaluate(async ({ name, args }) => (await import(new URL('operations-console/console-demo.js', document.baseURI).href))[name](...args), { name, args });
 export const queueKeys = (page) => page.locator('#queue [data-q]').evaluateAll((es) => es.map((e) => e.dataset.q));

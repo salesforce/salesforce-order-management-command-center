@@ -19,15 +19,14 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { moduleDependencies } from "../support/module-graph.mjs";
 import { PUBLIC_SOURCES, resolvePath } from "../../public/source-layout.js";
+import { dependencyProblem } from '../../tools/shared/check-import-boundaries.mjs';
 
 const root = new URL("../../public/", import.meta.url);
-const owner = (file) => file.split('/')[0];
 export function boundaryProblems(from, dependencies) {
   return dependencies.flatMap((spec) => {
-    if (!spec.startsWith('.')) return [`${from}: external/Node dependency ${spec}`];
-    const target = resolvePath(from, spec), a = owner(from), b = owner(target);
-    if (!['shared', a].includes(b)) return [`${from}: forbidden ${a} -> ${target}`];
-    return [];
+    const target = spec.startsWith('.') ? 'app/public/' + resolvePath(from, spec) : spec;
+    const problem = dependencyProblem('app/public/' + from, target);
+    return problem ? [`${from}: ${problem}: ${target}`] : [];
   });
 }
 

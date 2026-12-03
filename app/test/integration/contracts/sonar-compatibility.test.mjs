@@ -19,6 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { controlSpaces, likeEsc } from '../../../public/shared/data/om-core-util.js';
+import { locale, language } from '../../../public/operations-console/console-i18n.js';
 import { buckets } from '../../../public/operations-console/console-charts.js';
 
 const patches = JSON.parse(fs.readFileSync(new URL('../../architecture/sonar-compatibility-patches.json', import.meta.url)));
@@ -31,7 +32,7 @@ function calendarFunction(text, name, next) {
   const start = text.indexOf('function ' + name + '('), end = text.indexOf(next, start);
   assert.ok(start >= 0 && end > start);
   const label = (d) => new Date(d).toISOString();
-  return new Function('day', 'time', 'hxDay', 'hxTime', text.slice(start, end) + '\nreturn ' + name)(label, label, label, label);
+  return new Function('day', 'time', 'hxDay', 'hxTime', 'locale', 'language', text.slice(start, end) + '\nreturn ' + name)(label, label, label, label, locale, language);
 }
 const charts = source('operations-console/console-charts.js');
 const originalBuckets = calendarFunction(previous('console-charts.js', charts), 'buckets', 'export const niceMax');

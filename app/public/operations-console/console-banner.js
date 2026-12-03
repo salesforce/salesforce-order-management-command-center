@@ -14,6 +14,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { msg } from './console-i18n.js';
+
 // The console's load banner and tab title: what a failed load says, and when it's a sign-in problem instead.
 
 export const BASE_TITLE = 'Salesforce Order Management Operations Console';
@@ -23,5 +25,5 @@ export const isAuthFailure = (e) => e?.status === 401 || e?.orgBlocked === true;
 export const tabTitle = (live, mode, n) => (live && mode === 'console' && Number.isFinite(n) && n > 0 ? `(${n}) ${BASE_TITLE}` : BASE_TITLE);
 // Amber while a payload is still on screen (`note` is failNote()'s sentence, `at` that payload's time), red when the view has nothing yet.
 export const loadProblem = (view, note, message, loaded, at) => (loaded
-  ? { kind: 'stale', head: note, text: `${at ? `Data from ${at}. ` : ''}${message}` }
-  : { kind: 'err', head: `Couldn't load ${view}.`, text: message });
+  ? { kind: 'stale', head: note, text: `${at ? msg("banner.data_from", { v0: at }) : ''}${message}` }
+  : { kind: 'err', head: msg("banner.couldn_t_load", { v0: view }), text: message });

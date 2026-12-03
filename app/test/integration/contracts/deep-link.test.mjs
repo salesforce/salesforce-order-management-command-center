@@ -27,5 +27,9 @@ test('the page opens an order from ?order= and picks the tab from ?view=', () =>
   assert.match(fn, /#gate'\)\.classList\.contains\('hide'\)/);
   // Every connected path in boot() opens the linked order after loading.
   const boot = html.match(/async function boot\(\) \{[\s\S]*?\n\}/)[0];
-  assert.equal((boot.match(/openFromUrl/g) || []).length, 4); // demo, in-org, hosted, local
+  assert.equal((boot.match(/connected\(s\)/g) || []).length, 3); // in-org, hosted, local
+  assert.match(boot, /load\(\)\.finally\(openFromUrl\)/); // demo
+  const connected = html.match(/async function connected\(s\) \{[\s\S]*?\n\}/)[0];
+  assert.match(connected, /load\(\)\.finally\(openConnectedOrder\)/);
+  assert.match(connected, /const openConnectedOrder = \(\) => \{ if \(!signal\.aborted\) openFromUrl\(\); \}/);
 });

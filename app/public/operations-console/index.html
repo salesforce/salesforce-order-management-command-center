@@ -19,10 +19,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Salesforce Order Management Operations Console</title>
+<title data-i18n="page.salesforce_order_management_operations_console">Salesforce Order Management Operations Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" rel="stylesheet">
-<script src="geo.js"></script>
+<script src="world.js"></script>
 <script src="cities.js"></script>
 <script>
 // Theme before first paint: no data-theme is Standard. Unknown values and storage errors fall back to Standard.
@@ -131,9 +131,16 @@ kbd{font:var(--fw-semibold) var(--fs-2xs)/1 var(--font);border:1px solid var(--l
 .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line2)}
 .kpi .l{color:var(--muted);font-size:var(--label-size);text-transform:uppercase;letter-spacing:var(--label-track);display:flex;gap:var(--sp-3);align-items:center}
 .kpi .v{font-size:var(--fs-kpi);font-weight:var(--fw-display);font-stretch:var(--stretch-figure);line-height:var(--lh-tight);margin-top:var(--sp-2)}
+.kpi .v.currency-values{font-size:var(--fs-2xl);line-height:var(--lh-body)}
+.kpi .currency-values{display:grid;gap:var(--sp-1)}
+.kpi .d.currency-values,.kpi .s.currency-values{white-space:normal;overflow:visible;text-overflow:clip;line-height:var(--lh-body)}
 .kpi .s{color:var(--muted);font-size:var(--fs-sm);margin-top:var(--sp-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi.warn::before{background:var(--amber)} .kpi.bad::before{background:var(--red)} .kpi.agent::before{background:var(--agent)} .kpi.good::before{background:var(--signal)}
 .kpi .ic{font-size:var(--fs-2xs)}
+
+.linkbtn.currency-info{border:0;background:transparent;color:var(--ink2);display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:var(--sp-10);height:var(--sp-10);padding:0;margin-inline-start:var(--sp-2)}
+.currency-info svg{width:var(--sp-8);height:var(--sp-8)}
+.tip.currency-tooltip{position:fixed;z-index:var(--z-full);pointer-events:auto;white-space:normal;max-width:calc(100vw - var(--sp-9));width:calc(var(--sp-11) * 9)}
 
 /* Grid */
 .grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(360px,1fr);grid-template-rows:minmax(460px,1.35fr) minmax(250px,1fr);gap:var(--sp-6);padding:var(--sp-6) var(--sp-9) var(--sp-9);min-height:0}
@@ -155,6 +162,9 @@ body.banner-docked #orgName,body.banner-docked #orgDot{display:none}
 .net{display:grid;grid-template-columns:minmax(0,1fr) 210px;min-height:0;flex:1}
 .mapwrap{position:relative;min-height:0}
 .map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.map-presets{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-7);padding:var(--sp-4) var(--sp-7);border-bottom:1px solid var(--line)}
+.map-presets .chips{flex-wrap:wrap}
+.map-presets .chips+.chips{border-inline-start:1px solid var(--line);padding-inline-start:var(--sp-7)}
 .map.panning{cursor:grabbing}
 .map.panning *{cursor:grabbing!important}
 .land,.land-glow,.inset,.flow,.pmark{vector-effect:non-scaling-stroke}
@@ -203,7 +213,7 @@ body.banner-docked #orgName,body.banner-docked #orgDot{display:none}
 .legend .crow .bar{margin-top:var(--sp-2)}
 .bub.approx{stroke-dasharray:3 2;stroke:var(--ink2)}
 .legend .lt{padding:0 var(--sp-7) var(--sp-3);font-size:var(--fs-2xs);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
-.legend .row{display:grid;grid-template-columns:28px 1fr 34px;gap:var(--sp-4);align-items:center;padding:var(--sp-2) var(--sp-7);font-size:var(--fs-md);cursor:default;border-radius:var(--radius-sm)}
+.legend .row{display:grid;grid-template-columns:minmax(max-content,auto) 1fr var(--sp-11);gap:var(--sp-4);align-items:center;padding:var(--sp-2) var(--sp-7);font-size:var(--fs-md);cursor:default;border-radius:var(--radius-sm)}
 .legend .row:hover{background:var(--panel2)}
 .bar{height:var(--chart-bar);background:var(--chart-track);border-radius:var(--chart-bar-radius);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:0 var(--chart-bar-radius) var(--chart-bar-radius) 0}
@@ -653,55 +663,55 @@ tr.fresh{animation:fresh 2.5s ease-out}
 </style>
 </head>
 <body>
-<a class="skip" id="skip" href="#app">Skip to content</a>
+<a class="skip" id="skip" href="#app" data-i18n="page.skip_to_content">Skip to content</a>
 
 <main id="gate" class="gate hide">
   <div class="card">
     <div class="mark"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true"><circle cx="8.5" cy="10.5" r="3.6"/><circle cx="13" cy="8.6" r="4.1"/><circle cx="17.4" cy="11.2" r="3.5"/><circle cx="6.2" cy="14.2" r="3"/><circle cx="11.3" cy="15" r="3.3"/><circle cx="16.3" cy="14.8" r="3.1"/></svg></div>
-    <h1>Connect your Order Management org</h1>
-    <div class="theme-ctl" id="gateTheme"><button class="theme-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Theme" title="Theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><div class="theme-menu hide" role="menu" aria-label="Theme"><button role="menuitemradio" data-theme-v="standard">Standard</button><button role="menuitemradio" data-theme-v="slds-light">Salesforce Light</button><button role="menuitemradio" data-theme-v="slds-dark">Salesforce Dark</button></div></div>
-    <p class="cli-only">Sign in with Salesforce. Your login opens in your default browser; this page updates once you're connected.</p>
-    <p class="browser-only hide">Sign in with Salesforce. You'll go to your org's login page and come straight back here.</p>
+    <h1 data-i18n="page.connect_your_order_management_org">Connect your Order Management org</h1>
+    <div class="theme-ctl" id="gateTheme"><button class="theme-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Theme" title="Theme" data-i18n-attr="aria-label:page.theme;title:page.theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><div class="theme-menu hide" role="menu" aria-label="Theme" data-i18n-attr="aria-label:page.theme"><button role="menuitemradio" data-theme-v="standard" data-i18n="page.standard">Standard</button><button role="menuitemradio" data-theme-v="slds-light" data-i18n="page.salesforce_light">Salesforce Light</button><button role="menuitemradio" data-theme-v="slds-dark" data-i18n="page.salesforce_dark">Salesforce Dark</button></div></div>
+    <p class="cli-only" data-i18n="page.sign_in_with_salesforce_your_login_opens_in">Sign in with Salesforce. Your login opens in your default browser; this page updates once you're connected.</p>
+    <p class="browser-only hide" data-i18n="page.sign_in_with_salesforce_you_ll_go_to">Sign in with Salesforce. You'll go to your org's login page and come straight back here.</p>
     <div class="opts browser-only hide">
-      <div class="custom"><input id="bDomain" placeholder="https://yourdomain.my.salesforce.com" aria-label="My Domain URL"><button data-env="borg">Sign in</button></div>
-      <input id="bClient" placeholder="Consumer key of your org's External Client App" aria-label="Consumer key">
+      <div class="custom"><input id="bDomain" placeholder="https://yourdomain.my.salesforce.com" aria-label="My Domain URL" data-i18n-attr="placeholder:page.https_yourdomain_my_salesforce_com;aria-label:page.my_domain_url"><button data-env="borg" data-i18n="page.sign_in">Sign in</button></div>
+      <input id="bClient" placeholder="Consumer key of your org's External Client App" aria-label="Consumer key" data-i18n-attr="placeholder:page.consumer_key_of_your_org_s_external_client;aria-label:page.consumer_key">
     </div>
     <div class="opts cli-only">
-      <button data-env="production"><span>Production / Developer org<br><small>login.salesforce.com</small></span><span>→</span></button>
-      <button data-env="sandbox"><span>Sandbox<br><small>test.salesforce.com</small></span><span>→</span></button>
-      <div class="custom"><input id="customUrl" placeholder="https://yourdomain.my.salesforce.com" aria-label="My Domain URL"><button data-env="custom">Sign in</button></div>
+      <button data-env="production"><span><span data-i18n="page.production_developer_org">Production / Developer org</span><br><small data-i18n="page.login_salesforce_com">login.salesforce.com</small></span><span>→</span></button>
+      <button data-env="sandbox"><span><span data-i18n="page.sandbox">Sandbox</span><br><small data-i18n="page.test_salesforce_com">test.salesforce.com</small></span><span>→</span></button>
+      <div class="custom"><input id="customUrl" placeholder="https://yourdomain.my.salesforce.com" aria-label="My Domain URL" data-i18n-attr="placeholder:page.https_yourdomain_my_salesforce_com;aria-label:page.my_domain_url"><button data-env="custom" data-i18n="page.sign_in">Sign in</button></div>
     </div>
-    <div id="gateWait" class="wait hide">Waiting for you to finish signing in in the browser…</div>
+    <div id="gateWait" class="wait hide" data-i18n="page.waiting_for_you_to_finish_signing_in_in">Waiting for you to finish signing in in the browser…</div>
     <div id="gateErr" class="err hide"></div>
     <div class="note browser-only hide">
-      Signs in with OAuth (PKCE) straight from this page. The token stays in this browser tab and is only sent to your org. Read-only.
-      Your org needs an External Client App (PKCE) and a CORS entry for this site.
-      <br><a href="?demo=1" style="color:var(--signal)">Preview with sample data</a>
+      <span data-i18n="page.signs_in_with_oauth_pkce_straight_from_this">Signs in with OAuth (PKCE) straight from this page. The token stays in this browser tab and is only sent to your org. Read-only.
+      Your org needs an External Client App (PKCE) and a CORS entry for this site.</span>
+      <br><a href="?demo=1" style="color:var(--signal)" data-i18n="page.preview_with_sample_data">Preview with sample data</a>
     </div>
     <div class="note cli-only">
-      Uses its own sf CLI alias <b id="aliasName">om-console</b> and never changes your default org.
-      <br><a href="?demo=1" style="color:var(--signal)">Preview with sample data</a>
+      <span data-i18n="page.uses_its_own_sf_cli_alias">Uses its own sf CLI alias</span> <b id="aliasName" data-i18n="page.om_console">om-console</b> <span data-i18n="page.and_never_changes_your_default_org">and never changes your default org.</span>
+      <br><a href="?demo=1" style="color:var(--signal)" data-i18n="page.preview_with_sample_data">Preview with sample data</a>
     </div>
   </div>
 </main>
 
 <div id="app" class="app hide">
   <header class="top">
-    <div class="brand"><div class="mark" style="width:28px;height:28px"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff" aria-hidden="true"><circle cx="8.5" cy="10.5" r="3.6"/><circle cx="13" cy="8.6" r="4.1"/><circle cx="17.4" cy="11.2" r="3.5"/><circle cx="6.2" cy="14.2" r="3"/><circle cx="11.3" cy="15" r="3.3"/><circle cx="16.3" cy="14.8" r="3.1"/></svg></div><h1>Salesforce Order Management Operations Console</h1></div>
-    <div class="seg-ctl" id="mode" role="group" aria-label="View" title="Switch view (V)"><button data-m="console" class="on">Operations Console</button><button data-m="dashboard">Dashboard</button><button data-m="service">Service Console</button><button data-m="limits">Limits</button></div>
-    <button id="live" class="live paused" title="Turn automatic refresh on or off (Space)"><i></i><span>Paused</span></button>
-    <div class="seg-ctl" id="range" role="group" aria-label="Time range">
-      <button data-v="today">Today</button><button data-v="7d">7 days</button><button data-v="30d">30 days</button><button data-v="90d" class="on">90 days</button><button data-v="6m">6 months</button><button data-v="1y">1 year</button><button data-v="all" class="hide">All open</button>
+    <div class="brand"><div class="mark" style="width:28px;height:28px"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff" aria-hidden="true"><circle cx="8.5" cy="10.5" r="3.6"/><circle cx="13" cy="8.6" r="4.1"/><circle cx="17.4" cy="11.2" r="3.5"/><circle cx="6.2" cy="14.2" r="3"/><circle cx="11.3" cy="15" r="3.3"/><circle cx="16.3" cy="14.8" r="3.1"/></svg></div><h1 data-i18n="page.salesforce_order_management_operations_console">Salesforce Order Management Operations Console</h1></div>
+    <div class="seg-ctl" id="mode" role="group" aria-label="View" title="Switch view (V)" data-i18n-attr="aria-label:page.view;title:page.switch_view_v"><button data-m="console" class="on" data-i18n="page.operations_console">Operations Console</button><button data-m="dashboard" data-i18n="page.dashboard">Dashboard</button><button data-m="service" data-i18n="page.service_console">Service Console</button><button data-m="limits" data-i18n="page.limits">Limits</button></div>
+    <button id="live" class="live paused" title="Turn automatic refresh on or off (Space)" data-i18n-attr="title:page.turn_automatic_refresh_on_or_off_space"><i></i><span data-i18n="page.paused">Paused</span></button>
+    <div class="seg-ctl" id="range" role="group" aria-label="Time range" data-i18n-attr="aria-label:page.time_range">
+      <button data-v="today" data-i18n="page.today">Today</button><button data-v="7d" data-i18n="page.7_days">7 days</button><button data-v="30d" data-i18n="page.30_days">30 days</button><button data-v="90d" class="on" data-i18n="page.90_days">90 days</button><button data-v="6m" data-i18n="page.6_months">6 months</button><button data-v="1y" data-i18n="page.1_year">1 year</button><button data-v="all" class="hide" data-i18n="page.all_open">All open</button>
     </div>
-    <div class="seg-ctl hide" id="period" role="group" aria-label="Dashboard period">
-      <button data-v="today">Today</button><button data-v="mtd" class="on">MTD</button><button data-v="qtd">QTD</button><button data-v="ytd">YTD</button><button data-v="6m">6 months</button><button data-v="1y">1 year</button><button data-v="all">All time</button>
+    <div class="seg-ctl hide" id="period" role="group" aria-label="Dashboard period" data-i18n-attr="aria-label:page.dashboard_period">
+      <button data-v="today" data-i18n="page.today">Today</button><button data-v="mtd" class="on" data-i18n="page.mtd">MTD</button><button data-v="qtd" data-i18n="page.qtd">QTD</button><button data-v="ytd" data-i18n="page.ytd">YTD</button><button data-v="6m" data-i18n="page.6_months">6 months</button><button data-v="1y" data-i18n="page.1_year">1 year</button><button data-v="all" data-i18n="page.all_time">All time</button>
     </div>
-    <div class="scope-ctl hide" id="scope" role="group" aria-label="Filters">
-      <label id="fStoreL">Store <select id="fStore"><option value="">All stores</option></select></label>
-      <label id="fChannelL">Sales channel <select id="fChannel"><option value="">All channels</option></select></label>
+    <div class="scope-ctl hide" id="scope" role="group" aria-label="Filters" data-i18n-attr="aria-label:page.filters">
+      <label id="fStoreL"><span data-i18n="page.store">Store</span> <select id="fStore"><option value="" data-i18n="page.all_stores">All stores</option></select></label>
+      <label id="fChannelL"><span data-i18n="page.sales_channel">Sales channel</span> <select id="fChannel"><option value="" data-i18n="page.all_channels">All channels</option></select></label>
     </div>
-    <i class="spin" role="status" aria-label="Refreshing"></i><span id="updated" class="muted" style="font-size:var(--fs-md)"></span>
-    <div class="org"><div class="theme-ctl" id="theme"><button class="theme-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Theme" title="Theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><div class="theme-menu hide" role="menu" aria-label="Theme"><button role="menuitemradio" data-theme-v="standard">Standard</button><button role="menuitemradio" data-theme-v="slds-light">Salesforce Light</button><button role="menuitemradio" data-theme-v="slds-dark">Salesforce Dark</button></div></div><i id="orgDot" class="dot"></i><span id="orgName"></span><label class="every">Auto-refresh <select id="every" aria-label="How often this view asks the org; Off keeps it passive"><option value="off">Off</option><option value="300">5m</option><option value="900">15m</option><option value="1800">30m</option><option value="3600">1h</option></select></label><button id="refresh">Refresh</button><button id="logout">Disconnect</button></div>
+    <i class="spin" role="status" aria-label="Refreshing" data-i18n-attr="aria-label:page.refreshing"></i><span id="updated" class="muted" style="font-size:var(--fs-md)"></span>
+    <div class="org"><div class="theme-ctl" id="theme"><button class="theme-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Theme" title="Theme" data-i18n-attr="aria-label:page.theme;title:page.theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><div class="theme-menu hide" role="menu" aria-label="Theme" data-i18n-attr="aria-label:page.theme"><button role="menuitemradio" data-theme-v="standard" data-i18n="page.standard">Standard</button><button role="menuitemradio" data-theme-v="slds-light" data-i18n="page.salesforce_light">Salesforce Light</button><button role="menuitemradio" data-theme-v="slds-dark" data-i18n="page.salesforce_dark">Salesforce Dark</button></div></div><i id="orgDot" class="dot"></i><span id="orgName"></span><label class="every"><span data-i18n="page.auto_refresh">Auto-refresh</span> <select id="every" aria-label="How often this view asks the org; Off keeps it passive" data-i18n-attr="aria-label:page.how_often_this_view_asks_the_org_off"><option value="off" data-i18n="page.off">Off</option><option value="300">5m</option><option value="900">15m</option><option value="1800">30m</option><option value="3600">1h</option></select></label><button id="refresh" data-i18n="page.refresh">Refresh</button><button id="logout" data-i18n="page.disconnect">Disconnect</button></div>
   </header>
   <main id="content">
   <div class="banner hide" id="banner"></div>
@@ -709,72 +719,85 @@ tr.fresh{animation:fresh 2.5s ease-out}
   <div class="kpis" id="kpis"></div>
   <div class="grid">
     <div class="zone">
-      <h2>Fulfillment network <span class="sub" id="netSub"></span>
-        <span class="right"><span class="chips" id="layers" role="group" aria-label="Map layer"></span><label class="tog"><input type="checkbox" id="flowsOn" checked> Flows</label></span></h2>
+      <h2><span data-i18n="page.fulfillment_network">Operations map</span> <span class="sub" id="netSub"></span>
+        <span class="right"><span class="chips" id="layers" role="group" aria-label="Map layer" data-i18n-attr="aria-label:page.map_layer"></span><label class="tog"><input type="checkbox" id="flowsOn" checked> <span data-i18n="page.flows">Flows</span></label></span></h2>
+      <div class="map-presets" id="mapPresets" role="group" aria-label="Map view" data-i18n-attr="aria-label:page.map_view">
+        <div class="chips">
+          <button class="chip hide" data-region="org" title="Zoom to the org country" data-i18n-attr="title:page.zoom_to_org_country" aria-pressed="false"></button>
+          <button class="chip" data-region="world" aria-pressed="false" data-i18n="page.world">World</button>
+          <button class="chip" data-region="fit" aria-pressed="false" data-i18n="page.fit_to_data">Fit to data</button>
+        </div>
+        <div class="chips" role="group" aria-label="Regional presets" data-i18n-attr="aria-label:page.regional_presets">
+          <button class="chip" data-region="americas" aria-pressed="false" data-i18n="page.americas">Americas</button><button class="chip" data-region="europe" aria-pressed="false" data-i18n="page.europe">Europe</button><button class="chip" data-region="apac" aria-pressed="false" data-i18n="page.apac">APAC</button>
+        </div>
+      </div>
       <div class="net">
         <div class="mapwrap" id="mapwrap">
-          <svg class="map" id="map" viewBox="0 0 975 610" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Fulfillment network map: each location is a button"></svg>
-          <div class="zoom" id="zoom" role="group" aria-label="Map zoom"><button data-z="in" title="Zoom in (+)" aria-label="Zoom in">+</button><button data-z="out" title="Zoom out (−)" aria-label="Zoom out">−</button><button data-z="reset" title="Reset zoom (0)" aria-label="Reset zoom">⟲</button><button data-z="full" title="Full screen (F)" aria-label="Full screen" aria-pressed="false">⛶</button></div>
+          <svg class="map" id="map" viewBox="0 0 1600 800" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Operations map: each location is a button" data-i18n-attr="aria-label:page.fulfillment_network_map_each_location_is_a_button"></svg>
+          <div class="zoom" id="zoom" role="group" aria-label="Map zoom" data-i18n-attr="aria-label:page.map_zoom"><button data-z="in" title="Zoom in (+)" aria-label="Zoom in" data-i18n-attr="title:page.zoom_in;aria-label:page.zoom_in_2">+</button><button data-z="out" title="Zoom out (−)" aria-label="Zoom out" data-i18n-attr="title:page.zoom_out;aria-label:page.zoom_out_2">−</button><button data-z="reset" title="Reset zoom (0)" aria-label="Reset zoom" data-i18n-attr="title:page.reset_zoom_0;aria-label:page.reset_zoom">⟲</button><button data-z="full" title="Full screen (F)" aria-label="Full screen" aria-pressed="false" data-i18n-attr="title:page.full_screen_f;aria-label:page.full_screen_2">⛶</button></div>
           <div class="tip hide" id="tip"></div>
           <div class="focus hide" id="focus"></div>
-          <div class="psearch hide" id="psearch"><input id="pq" type="search" placeholder="Find a product: name, code or SKU" autocomplete="off" spellcheck="false" aria-label="Search products" aria-controls="pres"><div class="pres hide" id="pres" role="listbox" aria-label="Products"></div></div>
+          <div class="psearch hide" id="psearch"><input id="pq" type="search" placeholder="Find a product: name, code or SKU" autocomplete="off" spellcheck="false" aria-label="Search products" aria-controls="pres" data-i18n-attr="placeholder:page.find_a_product_name_code_or_sku;aria-label:page.search_products"><div class="pres hide" id="pres" role="listbox" aria-label="Products" data-i18n-attr="aria-label:page.products"></div></div>
         </div>
         <div class="legend" id="legend"></div>
       </div>
-      <div class="maphint">Hover a state · click a location to focus · <kbd>Tab</kbd> to locations and states · scroll or <kbd>+</kbd>/<kbd>−</kbd> to zoom, drag to pan · <kbd>F</kbd> full screen · <kbd>Space</kbd> auto-refresh</div>
+      <div class="maphint"><span data-i18n="page.hover_a_region_click_a_location_to_focus">Hover a region · click a location to focus ·</span> <kbd data-i18n="page.tab">Tab</kbd> <span data-i18n="page.to_locations_and_regions_scroll_or">to locations and regions · scroll or</span> <kbd>+</kbd>/<kbd>−</kbd> <span data-i18n="page.to_zoom_drag_to_pan">to zoom, drag to pan ·</span> <kbd>F</kbd> <span data-i18n="page.full_screen">full screen ·</span> <kbd data-i18n="page.space">Space</kbd> <span data-i18n="page.auto_refresh_2">auto-refresh</span></div>
     </div>
-    <div class="zone"><h2>Exception queue <span class="sub" id="exSub"></span></h2><div class="tabs" id="exTabs"></div><div class="body" id="exList"></div></div>
-    <div class="zone"><h2>Activity stream <span class="sub" id="stSub">newest activity first</span></h2><div class="tabs" id="stTabs"></div><div class="body" id="stream"></div></div>
-    <div class="zone"><h2>Status board <span class="sub" id="sbSub"></span></h2><div class="body" id="board"></div></div>
+    <div class="zone"><h2><span data-i18n="page.exception_queue">Exception queue</span> <span class="sub" id="exSub"></span></h2><div class="tabs" id="exTabs"></div><div class="body" id="exList"></div></div>
+    <div class="zone"><h2><span data-i18n="page.activity_stream">Activity stream</span> <span class="sub" id="stSub" data-i18n="page.newest_activity_first">newest activity first</span></h2><div class="tabs" id="stTabs"></div><div class="body" id="stream"></div></div>
+    <div class="zone"><h2><span data-i18n="page.status_board">Status board</span> <span class="sub" id="sbSub"></span></h2><div class="body" id="board"></div></div>
   </div>
   <div class="dash hide" id="dash">
-    <div class="dhead"><div><h1 id="dTitle"></h1><div class="sub" id="dSub"></div></div><div class="right"><button id="dataMapBtn" title="Every query behind this page">Data map</button></div></div>
+    <div class="dhead"><div><h1 id="dTitle"></h1><div class="sub" id="dSub"></div></div><div class="right"><button id="dataMapBtn" title="Every query behind this page" data-i18n="page.data_map" data-i18n-attr="title:page.every_query_behind_this_page">Data map</button></div></div>
     <div class="notice hide" id="dNotice"></div>
     <div class="kpis" id="dTiles"></div>
-    <div class="dtabs" id="dTabs" role="tablist" aria-label="Dashboard domain"></div>
+    <div class="dtabs" id="dTabs" role="tablist" aria-label="Dashboard domain" data-i18n-attr="aria-label:page.dashboard_domain"></div>
     <div class="dgrid" id="dGrid"></div>
   </div>
   <div class="svc hide" id="service">
-    <div class="zone"><h2>Team queue <span class="sub" id="qSub"></span></h2><div class="tabs" id="qTabs"></div><div class="body" id="queue" role="listbox" tabindex="0" aria-label="Team queue"></div></div>
+    <div class="zone"><h2><span data-i18n="page.team_queue">Team queue</span> <span class="sub" id="qSub"></span></h2><div class="tabs" id="qTabs"></div><div class="body" id="queue" role="listbox" tabindex="0" aria-label="Team queue" data-i18n-attr="aria-label:page.team_queue"></div></div>
     <div class="zone">
-      <div class="srch"><input id="svcSearch" type="search" placeholder="Find a customer: name, email, phone or order number" autocomplete="off" spellcheck="false" aria-label="Find a customer" aria-controls="svcResults"><kbd>/</kbd><div class="svcres hide" id="svcResults" role="listbox" aria-label="Customer search results"></div></div>
+      <div class="srch"><input id="svcSearch" type="search" placeholder="Find a customer: name, email, phone or order number" autocomplete="off" spellcheck="false" aria-label="Find a customer" aria-controls="svcResults" data-i18n-attr="placeholder:page.find_a_customer_name_email_phone_or_order;aria-label:page.find_a_customer"><kbd>/</kbd><div class="svcres hide" id="svcResults" role="listbox" aria-label="Customer search results" data-i18n-attr="aria-label:page.customer_search_results"></div></div>
       <div class="body c360" id="c360"></div>
     </div>
   </div>
   <div class="lim hide" id="limits">
     <div class="lhead">
-      <div class="lh-live"><span class="ldot" id="lDot"></span><b>LIVE</b><span class="muted" id="lState"></span></div>
-      <div class="lh-c" title="Every API request the org has counted today, from all users and integrations, against the daily allowance. It resets about every 24 hours."><div class="l">Org API calls today</div><div class="odo" id="lOdo" role="img"></div><div class="s" id="lOdoSub"></div></div>
-      <div class="lh-c" title="Calls this console made in the last 60 seconds (Operations Console, Dashboard, Service Console and this tab's own checks), with an arrow against the minute before. 'Rest of org' is an estimate: the org's daily API counter moved by more than this console's own calls, so someone or something else made the difference. Naming who needs Event Monitoring."><div class="l">Calls per minute</div><div class="lh-v" id="lRate">—</div><div class="s" id="lRateSub"></div></div>
+      <div class="lh-live"><span class="ldot" id="lDot"></span><b data-i18n="page.live_2">LIVE</b><span class="muted" id="lState"></span></div>
+      <div class="lh-c" title="Every API request the org has counted today, from all users and integrations, against the daily allowance. It resets about every 24 hours." data-i18n-attr="title:page.every_api_request_the_org_has_counted_today"><div class="l" data-i18n="page.org_api_calls_today">Org API calls today</div><div class="odo" id="lOdo" role="img"></div><div class="s" id="lOdoSub"></div></div>
+      <div class="lh-c" title="Calls this console made in the last 60 seconds (Operations Console, Dashboard, Service Console and this tab's own checks), with an arrow against the minute before. 'Rest of org' is an estimate: the org's daily API counter moved by more than this console's own calls, so someone or something else made the difference. Naming who needs Event Monitoring." data-i18n-attr="title:page.calls_this_console_made_in_the_last_60"><div class="l" data-i18n="page.calls_per_minute">Calls per minute</div><div class="lh-v" id="lRate">—</div><div class="s" id="lRateSub"></div></div>
       <div class="lh-c lh-cost"><span class="lcost" id="lCost"></span></div>
     </div>
     <div class="lalerts" id="lAlerts" role="status" aria-live="polite"></div>
     <div class="lrow">
-      <section class="zone"><h2>Request flow <span class="sub">every call, as it happens</span><span class="right lkeys" id="lKeys"></span></h2><div class="lbody"><svg id="lFlow" viewBox="0 0 720 280" role="img" aria-label="Requests flowing from the console tabs through Apex REST and UI API to the org"></svg></div></section>
-      <section class="zone"><h2>Last <span id="lChartWin">15 minutes</span> <span class="sub" id="lChartSub">calls per 10 s</span><span class="right lkeys"><select id="lWin" aria-label="Chart window"><option value="300">5m</option><option value="900">15m</option><option value="3600">1h</option></select><span class="lk own"><i></i>This console</span><span class="lk rest"><i></i>Rest of org</span></span></h2><div class="lbody"><svg id="lChart" viewBox="0 0 600 176" role="img" aria-label="Calls over the chart window"></svg><svg id="lDay" viewBox="0 0 600 52" role="img" aria-label="Today so far and the projection to midnight"></svg><div class="lsub" id="lDaySub"></div></div></section>
+      <section class="zone"><h2><span data-i18n="page.request_flow">Request flow</span> <span class="sub" data-i18n="page.every_call_as_it_happens">every call, as it happens</span><span class="right lkeys" id="lKeys"></span></h2><div class="lbody"><svg id="lFlow" viewBox="0 0 720 280" role="img" aria-label="Requests flowing from the console tabs through Apex REST and UI API to the org" data-i18n-attr="aria-label:page.requests_flowing_from_the_console_tabs_through_apex"></svg></div></section>
+      <section class="zone"><h2><span data-i18n="page.last">Last</span> <span id="lChartWin" data-i18n="page.15_minutes">15 minutes</span> <span class="sub" id="lChartSub" data-i18n="page.calls_per_10_s">calls per 10 s</span><span class="right lkeys"><select id="lWin" aria-label="Chart window" data-i18n-attr="aria-label:page.chart_window"><option value="300">5m</option><option value="900">15m</option><option value="3600">1h</option></select><span class="lk own"><i></i><span data-i18n="page.this_console">This console</span></span><span class="lk rest"><i></i><span data-i18n="page.rest_of_org">Rest of org</span></span></span></h2><div class="lbody"><svg id="lChart" viewBox="0 0 600 176" role="img" aria-label="Calls over the chart window" data-i18n-attr="aria-label:page.calls_over_the_chart_window"></svg><svg id="lDay" viewBox="0 0 600 52" role="img" aria-label="Today so far and the projection to midnight" data-i18n-attr="aria-label:page.today_so_far_and_the_projection_to_midnight"></svg><div class="lsub" id="lDaySub"></div></div></section>
     </div>
     <div class="lgauges" id="lGauges"></div>
     <div class="lrow">
-      <section class="zone"><h2>Live call ledger <span class="sub">newest first · Apex rows against the 50,000 cap</span></h2><div class="lbody lledger" id="lLedger"></div></section>
-      <section class="zone"><h2>Session <span class="sub">since the meter started</span></h2><div class="lbody" id="lStats"></div></section>
+      <section class="zone"><h2><span data-i18n="page.live_call_ledger">Live call ledger</span> <span class="sub" data-i18n="page.newest_first_apex_rows_against_the_50_000">newest first · Apex rows against the 50,000 cap</span></h2><div class="lbody lledger" id="lLedger"></div></section>
+      <section class="zone"><h2><span data-i18n="page.session">Session</span> <span class="sub" data-i18n="page.since_the_meter_started">since the meter started</span></h2><div class="lbody" id="lStats"></div></section>
     </div>
-    <details class="zone lref" id="lRef"><summary>Reference: closest to the limit, and every limit, licence and entitlement</summary>
-      <div class="lrefb"><div><h3>Closest to the limit</h3><div id="lTop"></div><div class="lsub" id="lJobs"></div><h3 style="margin-top:var(--sp-7)">What this user can read</h3><div id="lAccess"></div></div>
-      <div><div class="lsrch"><input id="lSearch" type="search" placeholder="Search limits" autocomplete="off" spellcheck="false" aria-label="Search limits"><button id="lCsv" class="linkbtn">CSV</button></div><div class="lall" id="lAll"></div></div></div></details>
+    <details class="zone lref" id="lRef"><summary data-i18n="page.reference_closest_to_the_limit_and_every_limit">Reference: closest to the limit, and every limit, licence and entitlement</summary>
+      <div class="lrefb"><div><h3 data-i18n="page.closest_to_the_limit">Closest to the limit</h3><div id="lTop"></div><div class="lsub" id="lJobs"></div><h3 style="margin-top:var(--sp-7)" data-i18n="page.what_this_user_can_read">What this user can read</h3><div id="lAccess"></div></div>
+      <div><div class="lsrch"><input id="lSearch" type="search" placeholder="Search limits" autocomplete="off" spellcheck="false" aria-label="Search limits" data-i18n-attr="placeholder:page.search_limits;aria-label:page.search_limits"><button id="lCsv" class="linkbtn" data-i18n="page.csv">CSV</button></div><div class="lall" id="lAll"></div></div></div></details>
   </div>
   </main>
 </div>
 
 <div id="scrim" class="scrim hide"></div>
-<div id="drawer" class="drawer hide" role="dialog" aria-label="Record details"></div>
-<div id="modal" class="modal hide" role="dialog" aria-modal="true" aria-label="Data map"></div>
+<div id="drawer" class="drawer hide" role="dialog" aria-label="Record details" data-i18n-attr="aria-label:page.record_details"></div>
+<div id="modal" class="modal hide" role="dialog" aria-modal="true" aria-label="Data map" data-i18n-attr="aria-label:page.data_map"></div>
 <div id="dtip" class="tip dtip hide"></div>
 <div id="dlive" class="sr-only" aria-live="polite"></div>
 
 <script type="module">
+import { msg, htmlMsg, localized, locale, preferences, loadUserLanguage, setLanguage, translateDom, language, localizedContext, englishText, agentText, agentPrompts } from './console-i18n.js';
+
 import { DEMO, PLATFORM, BROWSER } from './om-mode.js';
 import { $, esc, money, num, drawerItems, pct, ago, NATIVE, tipAt, pressed, focusSel, keepFocus } from './console-kit.js';
 import { RANGE_LABEL, PERIOD_LABEL, WIDER, PRIOR_LABEL, shownKey, failNote, scopeQuery, scopeText, scopeNames } from './console-labels.js';
+import { placeLabel } from './console-places.js';
 import { conic, P48, PAK, PHI, proj, STATES, BY_NAME, toAbbr, ringArc, LAYERS, RAMP, rampAt } from './console-geo.js';
 import { J_TTL, J_MAX, J_ROUTES, jCheck, makeJCache } from './console-jcache.js';
 import { CSV_FORMULA, CSV_NUMBER, csvCell, csvText } from './console-csv.js';
@@ -782,19 +805,20 @@ import { LIM_WARN, LIM_ROWS, LIM_SRC, LIM_SRC_NAME, LIM_GW_NAME, LIM_G2O, LIM_SY
 import { BASE_TITLE, isAuthFailure, tabTitle, loadProblem } from './console-banner.js';
 import { AGENT, csvStore, askStore, panel, agentRows, agentPanelFacts } from './console-panels.js';
 import { hbars, dur, pct1, ratio, mdelta, stats, na, buckets, niceMax, columns } from './console-charts.js';
-import { DEMO_PRODUCTS, demoFilters, demoCustGeo, demoPolicies, demoData, demoInventory, demoDash, demoAgent, demoExtra, DEMO_ITEMS, demoHistory, demoOrder, demoProducts, DEMO_ACCTS, demoCustomers, demoAccount, DEMO_SVC, demoService, demoSearch, demoChat, demoCustomer, demoRecord, demoPage } from './console-demo.js';
+import { DEMO_PRODUCTS, demoFilters, demoCustGeo, demoPolicies, demoData, demoInventory, demoDash, demoAgent, demoExtra, DEMO_ITEMS, demoHistory, demoOrder, demoProducts, DEMO_ACCTS, demoCustomers, demoAccount, DEMO_SVC, demoService, demoSearch, demoChat, demoCustomer, demoRecord, demoPage, demoCurrencyPayload } from './console-demo.js';
 import { createLimitsView } from './console-limits-view.js';
 import { S } from './console-state.js';
 import { createServiceView } from './console-service-view.js';
 import { createDrawers } from './console-drawers.js';
 import { createDashView } from './console-dash-view.js';
 import { createMapView } from './console-map-view.js';
+await setLanguage(preferences(new URLSearchParams(location.search), null, navigator.language));
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 let loadSeq = 0, pollTimer = null, missed = false;
 S.data = null; S.range = '90d'; S.exFilter = 'All'; S.seen = new Set(); S.streamTab = 'orders'; S.live = false; // auto-refresh is opt-in: each poll costs dozens of API calls on the org's daily limit
 S.layer = 'demand'; S.focusKey = null; S.geo = null;
 demoPage.data = () => S.data; // the sample drawers follow what the console shows
-const DOMAINS = [['orders', 'Orders'], ['customers', 'Customers'], ['fulfillment', 'Fulfillment'], ['payments', 'Payments'], ['service', 'Service'], ['returns', 'Returns'], ['products', 'Products'], ['policies', 'Policies']];
+const DOMAINS = localized([['orders', "@i18n:page.orders_2"], ['customers', "@i18n:page.customers_2"], ['fulfillment', "@i18n:page.fulfillment_2"], ['payments', "@i18n:page.payments"], ['service', "@i18n:page.service"], ['returns', "@i18n:page.returns"], ['products', "@i18n:page.products"], ['policies', "@i18n:page.policies"]]);
 const MODES = ['console', 'dashboard', 'service', 'limits'], SF_ID = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
 S.mode = MODES.find((m) => m !== 'console' && location.hash.startsWith('#' + m)) || (new URLSearchParams(location.search).get('mode') === 'limits' ? 'limits' : 'console'); S.dash = null; let period = 'mtd';
 // The Store and Sales channel filters, shared by the Operations Console and the Dashboard: the pick (WebStore and SalesChannel Ids,
@@ -826,8 +850,14 @@ async function jFetch(url, opts) {
   if (BROWSER) { try { return await (await browserAuth()).route(url, opts); } catch (e) { throw Object.assign(e, { status: e.code }); } }
   const r = await fetch(url, opts); const b = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(b.error || r.statusText), { status: r.status, kind: b.kind, orgBlocked: b.orgBlocked === true }); return b;
 }
+let currencyEpoch = 0;
+let orgCountryRequest = null;
 const jc = makeJCache(jFetch);
-function j(url, opts) { return jc(url, opts); }
+function j(url, opts) {
+  const epoch = currencyEpoch;
+  if (opts === undefined && /^\/api\/(console(?=\?|$)|dashboard|order\/|account\/|record\/|service\/customer\/)/.test(url)) url += `${url.includes('?') ? '&' : '?'}money=record`;
+  return jc(url, opts).then((result) => { if (epoch === currencyEpoch && result?.currency) S.currency = result.currency; return result; });
+}
 
 // ---------- Agentforce ----------
 // The panel lives in agent-panel.js. Fields are record Ids and view state; facts are what's on screen, with no names,
@@ -845,11 +875,11 @@ const plural = (n, one, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`
 const topCounts = (list, n = 6) => list.filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, n).map((x) => `${x.key} ${num(x.n)}`).join(', ');
 function serviceContext() {
   const c = S.custId && S.cust ? S.cust : null, o = agentOrder(c);
-  if (!c) return { view: 'service', customer: null, fields: {}, label: S.svc ? 'Service queue' : '' };
+  if (!c) return { view: 'service', customer: null, fields: {}, label: S.svc ? msg('context.serviceQueue') : '' };
   const orders = c.orders || [], cases = o ? c.attention.cases.filter((x) => sameId(x.order?.id, o.Id)) : [], exs = o?.exceptions || [];
   const facts = [`Customer has ${c.orders ? plural(orders.length, 'order') : 'unavailable orders'}, ${plural(c.attention.cases.length, 'open case')} and ${plural(c.attention.exceptions.length, 'open exception')}`];
   if (o) {
-    facts.push(`Selected order ${o.OrderNumber} (Id ${o.Id}): ${o.Status}, ${money(o.GrandTotalAmount)}, ordered ${shortDate(o.OrderedDate || o.CreatedDate)}${o.SalesChannel?.SalesChannelName ? `, channel ${o.SalesChannel.SalesChannelName}` : ''}`);
+    facts.push(`Selected order ${o.OrderNumber} (Id ${o.Id}): ${o.Status}, ${money(o.GrandTotalAmount, o.CurrencyIsoCode)}, ordered ${shortDate(o.OrderedDate || o.CreatedDate)}${o.SalesChannel?.SalesChannelName ? `, channel ${o.SalesChannel.SalesChannelName}` : ''}`);
     (o.fulfillmentOrders || []).slice(0, 5).forEach((f) => {
       const idle = f.LastModifiedDate ? Math.floor((Date.now() - new Date(f.LastModifiedDate)) / 864e5) : null;
       facts.push(`Fulfillment order ${f.FulfillmentOrderNumber || f.Id}: ${f.Status} from ${f.FulfilledFromLocation?.Name || 'no location'}${idle != null ? `, last changed ${plural(idle, 'day')} ago` : ''}${f.shipments?.length ? `, ${plural(f.shipments.length, 'shipment')} (${f.shipments.map((x) => x.Status).filter(Boolean).join(', ')})` : ''}`);
@@ -868,7 +898,8 @@ function serviceContext() {
 function dashboardContext() {
   const t = (S.dash && dp(S.dash.tiles)) || {}, ask = S.agentAsk?.tab === S.dtab ? S.agentAsk : null;
   const tile = (l, x, f = num) => x && `${l}: ${f(x.cur)}${x.prev != null ? ` (previous period ${f(x.prev)})` : ''}`;
-  const facts = [`Period: ${periodText()}, tab ${S.dtab}`, tile('Orders', t.orders), tile('Order value', t.value, money), tile('Returns', t.returns), tile('Refunds issued', t.refunds, money), tile('Process exceptions', t.exceptions)];
+  const cm = S.dash?.currencyMoney;
+  const facts = [`Period: ${periodText()}, tab ${S.dtab}`, tile('Orders', t.orders), cm ? `Order value: ${money(cm.tiles.orders)}` : tile('Order value', t.value, money), tile('Returns', t.returns), cm ? `Refunds issued: ${money(cm.tiles.refunds)}` : tile('Refunds issued', t.refunds, money), tile('Process exceptions', t.exceptions)];
   facts.push(...agentPanelFacts(ask ? [ask.id] : [...document.querySelectorAll('#dGrid [data-ask]')].map((b) => b.dataset.ask), ask?.id));
   return { view: 'dashboard', label: [periodText(), scopeText(S.dash?.scope, S.scopes), DOMAINS.find(([k]) => k === S.dtab)?.[1] || S.dtab, ask?.panel].filter(Boolean).join(' · '), facts: facts.filter(Boolean),
     fields: { tab: S.dtab, period: shownPeriod(), ...scopeFields(S.dash), ...(ask ? { panel: ask.panel, object: ask.object } : {}) } };
@@ -876,20 +907,21 @@ function dashboardContext() {
 function consoleContext() {
   const k = S.data?.kpis?.ok ? S.data.kpis.data : {}, ex = rows(S.data?.exceptions), sb = S.data?.statusBoard?.ok ? S.data.statusBoard.data : {};
   const focus = S.geo?.clusters.find((c) => c.key === S.focusKey), locs = rows(S.data?.network);
+  const focusLabel = language() === 'en' ? englishText(focus?.label) : focus?.label;
   const byCat = {}; ex.forEach((e) => { const c = e.Category || 'Uncategorized'; byCat[c] = (byCat[c] || 0) + 1; });
   const pairs = (o) => Object.entries(o || {}).map(([key, n]) => ({ key, n }));
   const facts = [
     S.data && `${rangeText()}: ${num(k.orders)} orders worth ${money(k.value)}, ${num(k.openExceptions)} open exceptions, ${num(k.paymentHolds)} payment holds${k.returns != null ? `, ${num(k.returns)} returns` : ''}; ${num(k.stuck)} fulfillment orders stuck over 2 hours right now`,
     ...productFacts(), // ahead of the location rows, which the fact limit drops first
     ex.length && `The ${plural(ex.length, 'exception')} listed on screen, by category: ${topCounts(pairs(byCat))}`,
-    S.geo && `Open exceptions by ship-to state: ${topCounts(pairs(S.geo.risk.by), 8) || 'none'}`,
+    S.geo && `Open exceptions by bill-to region: ${topCounts(pairs(S.geo.risk.by).map(({ key, n }) => ({ key: placeLabel(key), n })), 8) || 'none'}`,
     sb.orders?.length && `Order statuses: ${topCounts(sb.orders, 8)}`,
     sb.fulfillment?.length && `Fulfillment order statuses: ${topCounts(sb.fulfillment, 8)}`,
     ...[...locs].sort((a, b) => (b.openFOs || 0) - (a.openFOs || 0)).slice(0, 8).map((l) => `Location ${l.name} (${[l.type, l.city, l.state].filter(Boolean).join(', ')}): ${plural(l.openFOs || 0, 'open fulfillment order')}${l.cap ? `, ${Math.round(((l.assigned || 0) / l.cap) * 100)}% of capacity` : ''}`),
-    focus && `Selected on the map: ${focus.label}, ${plural(focus.open, 'open fulfillment order')}${focus.load != null ? `, ${Math.round(focus.load * 100)}% of capacity` : ''}`,
+    focus && `Selected on the map: ${focusLabel}, ${plural(focus.open, 'open fulfillment order')}${focus.load != null ? `, ${Math.round(focus.load * 100)}% of capacity` : ''}`,
   ];
-  return { view: 'console', label: [rangeText(), scopeText(S.data?.scope, S.scopes), `${S.layer} map`, focus?.label, S.data && plural(locs.length, 'location')].filter(Boolean).join(' · '), facts: facts.filter(Boolean),
-    fields: { range: shownRange(), layer: S.layer, location: focus?.label, ...scopeFields(S.data) } };
+  return { view: 'console', label: [rangeText(), scopeText(S.data?.scope, S.scopes), `${S.layer} map`, focusLabel, S.data && plural(locs.length, 'location')].filter(Boolean).join(' · '), facts: facts.filter(Boolean),
+    fields: { range: shownRange(), layer: S.layer, location: focusLabel, ...scopeFields(S.data) } };
 }
 // The product on the map's Inventory layer: its stock (or units) by location, from the source the legend names. Agentforce has no
 // stock read of its own, so this is how it can say where else has it.
@@ -902,22 +934,65 @@ function productFacts() {
 }
 // An open record drawer's facts (a fulfillment order's routing) go first, so the fact limit drops the page's last ones instead.
 const withDrawer = (c) => { const d = drawerFacts(); return d.length ? { ...c, facts: [...d, ...(c.facts || [])] } : c; };
-const getAgentContext = () => withDrawer(S.mode === 'limits' ? limitsContext() : S.mode === 'service' ? serviceContext() : S.mode === 'dashboard' ? dashboardContext() : consoleContext());
+const getAgentContext = () => { const result = localizedContext(() => withDrawer(S.mode === 'limits' ? limitsContext() : S.mode === 'service' ? serviceContext() : S.mode === 'dashboard' ? dashboardContext() : consoleContext())); return { ...result, prompts: agentPrompts(S.mode) }; };
 
 // CSV export: a cell that starts with = + - @ (or a tab or CR) would run as a formula in a spreadsheet, so it gets a leading ' first.
 // A real number, or a string that is only a number ('-5', '-1.50'), can't run and stays as it is. Rows in csvStore stay raw; only the file is escaped.
 
-const { lim, meterInit, meterRecord, EVERY_KEY, everyMs, pollMs, limSync, limEnter, limLeave, limPill, limLoad, limApply, limitsContext, limPaintHead } = createLimitsView({ mode: () => S.mode, live: () => S.live, j, browserAuth, showGate, syncEvery });
+const { lim, meterInit, meterRecord, EVERY_KEY, everyMs, pollMs, limSync, limEnter, limLeave, limPill, limLoad, limApply, limRepaint, limitsContext, limPaintHead } = createLimitsView({ mode: () => S.mode, live: () => S.live, j, browserAuth, showGate, syncEvery });
 // ===================== end LIMITS VIEW =====================
 
+let languageParams = new URLSearchParams(location.search);
+let languageSession;
+async function useLanguage(user, signal) {
+  await setLanguage(preferences(languageParams, user, navigator.language), signal);
+  if (signal?.aborted) return;
+  translateDom();
+  for (const link of document.querySelectorAll('a[href^="?demo="]')) {
+    const query = new URLSearchParams({ demo: '1' });
+    for (const key of ['lang']) if (languageParams.has(key)) query.set(key, languageParams.get(key));
+    link.setAttribute('href', '?' + query);
+  }
+  syncMode(); liveUI(S.live); syncEvery();
+}
+function repaintLanguage() {
+  if (S.scopes) paintScopes();
+  const data = { console: S.data, dashboard: S.dash, service: S.svc, limits: lim.d }[S.mode];
+  if (!data) return; // An in-flight initial load will paint in the newly selected language.
+  if (S.mode === 'console') render();
+  else if (S.mode === 'dashboard') renderDash();
+  else if (S.mode === 'limits') limRepaint();
+  else { renderQueue(); if (S.cust && !S.custBusy) renderCustomer(); }
+  $('#updated').textContent = msg("page.updated", { v0: new Date(data.at).toLocaleTimeString(locale()) });
+}
+async function connected(s) {
+  languageParams = new URLSearchParams(location.search); // OAuth may have just restored the original query.
+  languageSession?.abort();
+  languageSession = new AbortController();
+  const { signal } = languageSession;
+  const openConnectedOrder = () => { if (!signal.aborted) openFromUrl(); };
+  await loadUserLanguage({
+    params: languageParams,
+    storage: () => localStorage,
+    read: () => j('/api/me?username=' + encodeURIComponent(s.username || '')),
+    apply: (user) => useLanguage(user, signal),
+    changed: repaintLanguage,
+    signal,
+  });
+  if (signal.aborted) return;
+  showApp(s);
+  mountConsoleAgent();
+  return load().finally(openConnectedOrder);
+}
 async function boot() {
-  if (DEMO) { showApp({ username: 'Sample data (not connected)', demo: true }); return load().finally(openFromUrl); }
+  await useLanguage();
+  if (DEMO) { showApp({ username: msg("page.sample_data_not_connected"), demo: true }); mountConsoleAgent(); return load().finally(openFromUrl); }
   if (PLATFORM) {
     document.querySelectorAll('#gate .opts, #gate .note, #gate .cli-only, #gate .browser-only').forEach((el) => el.classList.add('hide'));
     $('#logout').classList.add('hide'); // Salesforce owns the session here
     const s = await (await platformMode()).status();
     dockSessionBanner();
-    return s.connected ? (showApp(s), load().finally(openFromUrl)) : showGate(s);
+    return s.connected ? connected(s) : showGate(s);
   }
   if (BROWSER) {
     document.querySelectorAll('.browser-only').forEach((el) => el.classList.remove('hide'));
@@ -925,12 +1000,12 @@ async function boot() {
     const b = await browserAuth();
     try { await b.completeLogin(); } catch (e) { return showGate({ error: e.message }); }
     const s = b.status();
-    return s.connected ? (showApp(s), load().finally(openFromUrl)) : showGate(s);
+    return s.connected ? connected(s) : showGate(s);
   }
   showGate({});
   const s = await j('/api/status');
   $('#aliasName').textContent = s.alias;
-  if (s.connected) { showApp(s); load().finally(openFromUrl); }
+  if (s.connected) { await connected(s); }
   else showGate(s);
 }
 // Inside Salesforce the platform adds its session bar (the signed-in user and Log out) as <sf-session-banner> on <body>, fixed
@@ -956,15 +1031,20 @@ function openFromUrl() {
   openOrder(id);
 }
 function showGate(s) {
-  jc.clear(); clearBanner(); document.title = BASE_TITLE;
+  S.currency = null;
+  jc.clear(); currencyEpoch++; clearBanner(); document.title = BASE_TITLE;
+  languageSession?.abort();
   $('#app').classList.add('hide'); $('#gate').classList.remove('hide');
   $('#gateErr').classList.toggle('hide', !s?.error); $('#gateErr').textContent = s?.error || '';
   $('#gateWait').classList.toggle('hide', !s?.loginInProgress);
 }
 function showApp(s) {
+  orgCountryRequest = null;
+  S.data = S.geo = null;
+  startMapSession(s.demo ? 'demo' : s.instanceUrl);
   $('#gate').classList.add('hide'); $('#app').classList.remove('hide');
   $('#orgName').textContent = s.username; $('#orgDot').classList.toggle('demo', !!s.demo);
-  $('#logout').textContent = s.demo ? 'Connect org' : 'Disconnect';
+  $('#logout').textContent = s.demo ? msg("page.connect_org") : msg("page.disconnect");
   loadScopes();
 }
 
@@ -978,11 +1058,12 @@ document.querySelectorAll('#gate [data-env]').forEach((b) => b.onclick = async (
   try {
     await j(`/api/login?env=${env}${env === 'custom' ? '&url=' + encodeURIComponent(url) : ''}`, { method: 'POST' });
     $('#gateErr').classList.add('hide'); $('#gateWait').classList.remove('hide');
-    const t = setInterval(async () => { const s = await j('/api/status'); if (s.connected) { clearInterval(t); showApp(s); load(); } else if (!s.loginInProgress) { clearInterval(t); showGate({ ...s, error: s.error || 'Sign-in was not completed. Try again.' }); } }, 2000);
+    const t = setInterval(async () => { const s = await j('/api/status'); if (s.connected) { clearInterval(t); await connected(s); } else if (!s.loginInProgress) { clearInterval(t); showGate({ ...s, error: s.error || msg("page.sign_in_was_not_completed_try_again") }); } }, 2000);
   } catch (e) { showGate({ error: e.message }); }
 });
 $('#logout').onclick = async () => {
-  if (DEMO) { location.href = location.pathname; return; }
+  if (DEMO) { const target = new URL(location.href); target.searchParams.delete('demo'); location.href = target.href; return; }
+  languageSession?.abort();
   if (BROWSER) await (await browserAuth()).logout(); else await j('/api/logout', { method: 'POST' });
   clearTimeout(pollTimer); showGate({});
 };
@@ -1048,12 +1129,15 @@ $('#flowsOn').onchange = () => renderMap();
 const scopeFields = (payload) => (payload?.scope ? Object.fromEntries(Object.entries(payload.scope).filter(([, v]) => v)) : {});
 async function loadScopes() {
   let o;
-  try { o = DEMO ? demoFilters() : await j('/api/filters'); } catch (e) { if (isAuthFailure(e)) return; console.warn('Store and Sales channel filters:', e.message); } // the views show the whole org until Refresh reads them
-  S.scopes = o;
+  try { o = DEMO ? demoFilters() : await j('/api/filters'); } catch (e) { if (isAuthFailure(e)) return; console.warn(msg("page.store_and_sales_channel_filters"), e.message); } // the views show the whole org until Refresh reads them
+  S.scopes = o; paintScopes();
+}
+function paintScopes() {
+  const o = S.scopes;
   for (const [sel, key, list] of [['#fStore', 'store', o?.stores], ['#fChannel', 'channel', o?.channels]]) {
     const el = $(sel);
     const opts = scopeNames(list).map((x) => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('');
-    el.innerHTML = `<option value="">${key === 'store' ? 'All stores' : 'All channels'}</option>${opts}`;
+    el.innerHTML = `<option value="">${key === 'store' ? msg("page.all_stores") : msg("page.all_channels")}</option>${opts}`;
     if (!list?.some((x) => x.id === S[key])) S[key] = '';
     el.value = S[key]; $(sel + 'L').classList.toggle('hide', !list?.length);
   }
@@ -1067,14 +1151,14 @@ for (const [sel, key] of [['#fStore', 'store'], ['#fChannel', 'channel']]) $(sel
 
 function liveUI(on) {
   S.live = on;
-  $('#live').classList.toggle('paused', !on); $('#live span').textContent = on ? 'Live' : 'Paused'; $('#live').title = 'Turn automatic refresh on or off (Space)';
+  $('#live').classList.toggle('paused', !on); $('#live span').textContent = on ? msg("page.live") : msg("page.paused"); $('#live').title = msg("page.turn_automatic_refresh_on_or_off_space");
   const svg = $('#map'); on && !REDUCED.matches ? svg.unpauseAnimations() : svg.pauseAnimations();
   limPill(); syncTitle();
 }
 // One picker for the view on screen: Off is passive (no calls), any other choice is Live at that interval, remembered per view.
 function syncEvery() {
   $('#every').value = S.live ? String(everyMs() / 1000) : 'off';
-  $('#every').title = S.live ? `Asks the org for this view every ${everyMs() / 60000} min. Each refresh is several API calls on the org's daily limit${S.mode === 'limits' ? ' (about one here)' : ' (dozens on the console)'}. Space turns it off.` : 'Off: no calls to the org except Refresh. Pick an interval to turn Live on (Space).';
+  $('#every').title = S.live ? msg("page.asks_the_org_for_this_view_every_min", { v0: everyMs() / 60000, v1: S.mode === 'limits' ? msg("page.about_one_here") : msg("page.dozens_on_the_console") }) : msg("page.off_no_calls_to_the_org_except_refresh");
 }
 $('#every').onchange = (e) => {
   if (e.target.value === 'off') return setLive(false);
@@ -1087,23 +1171,23 @@ function setLive(on) {
   limSync(); syncEvery();
 }
 
-const VIEW_NAME = { console: 'the console', dashboard: 'the dashboard', service: 'the service queue', limits: 'the limits' };
+const VIEW_NAME = localized({ console: "@i18n:page.the_console", dashboard: "@i18n:page.the_dashboard", service: "@i18n:page.the_service_queue", limits: "@i18n:page.the_limits" });
 // A failed load keeps the old data and its labels; the banner names what was asked for and what is still shown.
 function loadFailed(m, want, message) {
   const [payload, labels, shown] = { console: [S.data, RANGE_LABEL, shownRange], dashboard: [S.dash, PERIOD_LABEL, shownPeriod], service: [S.svc, RANGE_LABEL, () => shownKey(S.svc, 'range', S.range, RANGE_LABEL)], limits: [lim.d, {}, () => ''] }[m];
-  showBanner(loadProblem(VIEW_NAME[m], failNote(labels, want, shown(), !!payload), message, !!payload, payload?.at && new Date(payload.at).toLocaleTimeString()));
+  showBanner(loadProblem(VIEW_NAME[m], failNote(labels, want, shown(), !!payload), message, !!payload, payload?.at && new Date(payload.at).toLocaleTimeString(locale())));
 }
 function showBanner(p) {
   const el = $('#banner'), sig = `${p.kind}|${p.head}|${p.text}`;
   if (el.dataset.sig !== sig) { // an identical repeat (a failed Live poll) isn't announced again
     el.className = `banner${p.kind === 'err' ? ' err' : ''}`; el.setAttribute('role', p.kind === 'err' ? 'alert' : 'status'); el.dataset.sig = sig;
-    el.innerHTML = `<b>${esc(p.head)}</b><span>${esc(p.text)}</span><button data-retry>Retry</button>`;
+    el.innerHTML = `<b>${esc(p.head)}</b><span>${esc(p.text)}</span><button data-retry>${htmlMsg("page.retry")}</button>`;
   }
   $('#app').classList.add('bnshown');
 }
 function clearBanner() {
   const el = $('#banner'); if (el.classList.contains('hide')) return;
-  el.className = 'banner hide'; el.textContent = ''; el.removeAttribute('role'); delete el.dataset.sig; $('#app').classList.remove('bnshown');
+  el.className = "banner hide"; el.textContent = ''; el.removeAttribute('role'); delete el.dataset.sig; $('#app').classList.remove('bnshown');
 }
 // Live on in the console: the tab strip carries the open-exceptions count (the KPI's number, so it follows the range).
 function syncTitle() {
@@ -1112,10 +1196,16 @@ function syncTitle() {
 }
 // What load() asks for the view on screen, with the Store and Sales channel picked on the console and the Dashboard.
 async function viewPayload(m, want, scope) {
-  if (m === 'console') return DEMO ? demoData(want, scope) : j(`/api/console?range=${want}${scopeQuery(scope)}`);
-  if (m === 'dashboard') return DEMO ? demoDash(want, scope) : j(`/api/dashboard?period=${want}${scopeQuery(scope)}`);
+  if (m === 'console') {
+    if (DEMO) return demoCurrencyPayload('console', want, scope);
+    const data = j(`/api/console?range=${want}${scopeQuery(scope)}`);
+    orgCountryRequest ??= j('/api/console/org-country').catch(() => null);
+    const [payload, orgCountry] = await Promise.all([data, orgCountryRequest]);
+    return { ...payload, orgCountry };
+  }
+  if (m === 'dashboard') return DEMO ? demoCurrencyPayload('dashboard', want, scope) : j(`/api/dashboard?period=${want}${scopeQuery(scope)}`);
   if (m === 'limits') return limLoad();
-  return DEMO ? demoService(want) : j(`/api/service/queue?range=${want}`);
+  return DEMO ? demoCurrencyPayload('service', want) : j(`/api/service/queue?range=${want}`);
 }
 async function load() {
   jc.clear();
@@ -1127,12 +1217,13 @@ async function load() {
     const next = await viewPayload(m, want, scope);
     if (seq !== loadSeq) return;
     clearBanner();
+    if (next.currency) S.currency = next.currency;
     if (m === 'console') { S.data = next; render(); } else if (m === 'dashboard') { S.dash = next; renderDash(); } else if (m === 'limits') limApply(next); else { S.svc = next; renderQueue(); if (S.custId && !S.custBusy && S.custFailed !== S.custId && S.custId.slice(0, 15) !== (S.cust?.account?.Id || '').slice(0, 15)) loadCustomer(S.custId, { focusOrder: S.custFocus }); }
-    $('#updated').textContent = `Updated ${new Date(next.at).toLocaleTimeString()}`;
+    $('#updated').textContent = msg("page.updated", { v0: new Date(next.at).toLocaleTimeString(locale()) });
   } catch (e) {
     if (seq !== loadSeq) return;
     if (isAuthFailure(e)) return showGate({ error: e.message });
-    $('#updated').textContent = 'Refresh failed'; loadFailed(m, want, e.message);
+    $('#updated').textContent = msg("page.refresh_failed"); loadFailed(m, want, e.message);
   } finally { if (seq === loadSeq) $('#app').classList.remove('loading'); }
   // At the view's own interval (5m unless chosen otherwise): each console refresh is dozens of API calls against the org's daily limit.
   if (S.live && seq === loadSeq) pollTimer = setTimeout(poll, pollMs());
@@ -1143,10 +1234,10 @@ function poll() { if (away()) missed = true; else load(); }
 function resume() { if (S.live && missed && !away()) { missed = false; load(); } }
 addEventListener('focus', resume); document.addEventListener('visibilitychange', resume);
 
-const { render, perr, rows, renderMap, loadInventory, clearProduct, zoomBy, mapZone, toggleFull, resetZoom, statusColor, stackBar, place, pill, shortDate } = createMapView({ REDUCED, j, openAny: (...a) => openAny(...a), openRecord: (...a) => openRecord(...a), rangeText, syncTitle });
+const { render, perr, rows, renderMap, loadInventory, clearProduct, startMapSession, zoomBy, mapZone, toggleFull, resetZoom, statusColor, stackBar, place, pill, shortDate } = createMapView({ REDUCED, j, openAny: (...a) => openAny(...a), openRecord: (...a) => openRecord(...a), openOutside: (...a) => openOutside(...a), rangeText, syncTitle });
 const { dp, renderDash, setDTab, hideDTip } = createDashView({ DOMAINS, SF_ID, closeDrawer: (...a) => closeDrawer(...a), closeModal: (...a) => closeModal(...a), enterLayer: (...a) => enterLayer(...a), j, loadInventory, openAny: (...a) => openAny(...a), openOrder: (...a) => openOrder(...a), perr, pill, setMode, shownPeriod, stackBar });
-const { STEPS, stepOf, openOrder, closeDrawer, openAny, recAttr, caseRows, acctLink, openRecord, closeModal, enterLayer, drawerFacts } = createDrawers({ DOMAINS, MODES, clearProduct, j, mapZone, moveQueue: (...a) => moveQueue(...a), openQueueItem: (...a) => openQueueItem(...a), pill, place, renderMap, resetZoom, setDTab, setLive, setMode, shortDate, statusColor, toggleFull, zoomBy });
-const { renderQueue, openQueueItem, moveQueue, loadCustomer, clearCustomer } = createServiceView({ STEPS, acctLink, caseRows, j, openAny, openOrder, openRecord, perr, pill, recAttr, shortDate, showGate, stepOf, svcHash });
+const { STEPS, stepOf, openOrder, openOutside, closeDrawer, openAny, recAttr, caseRows, acctLink, openRecord, closeModal, enterLayer, drawerFacts } = createDrawers({ DOMAINS, MODES, clearProduct, j, mapZone, moveQueue: (...a) => moveQueue(...a), openQueueItem: (...a) => openQueueItem(...a), pill, place, renderMap, resetZoom, setDTab, setLive, setMode, shortDate, statusColor, toggleFull, zoomBy });
+const { renderQueue, openQueueItem, moveQueue, loadCustomer, clearCustomer, renderCustomer } = createServiceView({ STEPS, acctLink, caseRows, j, openAny, openOrder, openRecord, perr, pill, recAttr, shortDate, showGate, stepOf, svcHash });
 // The address bar: a view, a dashboard tab or a customer (#dashboard/<tab>, #limits, #service/<account Id>).
 addEventListener('hashchange', () => {
   const [h, k] = location.hash.split('/');
@@ -1161,10 +1252,13 @@ addEventListener('hashchange', () => {
 });
 if (S.mode !== 'console') syncMode();
 const AGENT_OPENS = new Set(['OrderSummary', 'Account', 'FulfillmentOrder', 'ReturnOrder', 'Shipment', 'Case', 'ProcessException']);
-import('./agent-panel.js').then((m) => { S.agent = m.mountAgent({ j, getContext: getAgentContext, demo: DEMO, demoReply: demoAgent, onSignedOut: showGate, root: $('#app'),
+function mountConsoleAgent() {
+if (S.agent) return;
+import('./agent-panel.js').then((m) => { S.agent = m.mountAgent({ text: agentText(), j, getContext: getAgentContext, demo: DEMO, demoReply: demoAgent, onSignedOut: showGate, root: $('#app'),
   // A record Agentforce names by link opens in the drawer, as a row's click does.
   records: { canOpen: (o) => AGENT_OPENS.has(o), open: (o, id) => openAny(o, id) } }); })
-  .catch((e) => console.warn('The Agentforce panel did not load:', e));
+  .catch((e) => console.warn(msg("page.the_agentforce_panel_did_not_load"), e));
+}
 boot().catch((e) => showGate({ error: e.message }));
 </script>
 </body>

@@ -82,7 +82,6 @@ const NO_OWN_TEST = {
   'console-dash-view.js': 'the Dashboard: source checks read it; operations-console/ui/dashboard/ drives every panel in the browser',
   'console-limits-view.js': 'Limits: limits-view.test.mjs reads its source; operations-console/ui/limits/ drives its components and page flows',
   'console-service-view.js': 'the Service Console queue, search and customer: operations-console/ui/service-console/ drives each component and the full page',
-  'console-state.js': 'the one shared state object `S`: no logic to test on its own',
 };
 test('every console file has a test, or is listed with a reason', () => {
   const files = MODULES.filter((f) => !f.startsWith('om-') && !['cities.js', 'geo.js'].includes(f)); // geo.js and cities.js are map data

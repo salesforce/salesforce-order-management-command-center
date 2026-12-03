@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 // Shared customer search, 360 and transcript reads.
+import { currencyFields } from '../currency.js';
 import { ID_RE, OPEN_PE, relField } from './om-reads.js';
 import { parseTranscript, likeEsc, idList, bad, ACCOUNT_F } from './om-core-util.js';
 import { moneyState } from './om-rules.js';
@@ -62,8 +63,9 @@ export function customerReads(k) {
 
   // One customer, three waves: the account and its lists, then everything keyed by those orders, then chats (keyed by cases and orders).
   // `focus` is the order a queue row pointed at; it's added even when it's older than the last 10.
-  async function serviceCustomer(id, focus) {
-    const [acF, osD, csD, roD, rfD, cmD, lcD, shD, peD, rel] = await Promise.all([pick('Account', ACCOUNT_F), describe('OrderSummary'), describe('Case'), describe('ReturnOrder'),
+  async function serviceCustomer(id, focus, { recordMoney = false } = {}) {
+    const pickFields = (object, fields) => pick(object, currencyFields(fields, recordMoney));
+    const [acF, osD, csD, roD, rfD, cmD, lcD, shD, peD, rel] = await Promise.all([pickFields('Account', ACCOUNT_F), describe('OrderSummary'), describe('Case'), describe('ReturnOrder'),
       describe('Refund'), describe('CreditMemo'), describe('LiveChatTranscript'), describe('Shipment'), describe('ProcessException'), caseOrderRel()]);
     if (!acF.length) throw Object.assign(new Error('Account is not available in this org'), { code: 404 });
     const osField = relField(rel), od = osD?.fields.has('OrderedDate') ? 'OrderedDate' : 'CreatedDate';
@@ -71,18 +73,18 @@ export function customerReads(k) {
     const hasPE = !!peD?.fields.has('OrderSummaryId') && peD.fields.has('Category'), shipOk = !!shD?.fields.has('FulfillmentOrderId') && shD.fields.has('OrderSummaryId');
     const cmAmt = cmD?.fields.has('BillingAccountId') && ['TotalAmountWithTax', 'TotalAmount'].find((f) => cmD.fields.has(f));
     const [osF, csF, roF, foF, shF, peF, lcF, oisF, dgF, fliF, siF] = await Promise.all([
-      pick('OrderSummary', ['Id', 'OrderNumber', 'Status', 'GrandTotalAmount', 'OrderedDate', 'CreatedDate', 'SalesChannel.SalesChannelName', 'LastModifiedDate', 'OrderLifeCycleType']),
-      pick('Case', ['Id', 'CaseNumber', 'Subject', 'Type', 'Status', 'Priority', 'IsClosed', 'CreatedDate', 'Owner.Name', ...(rel ? [osField, `${rel}.OrderNumber`] : [])]),
-      pick('ReturnOrder', ['Id', 'ReturnOrderNumber', 'Status', 'GrandTotalAmount', 'CreatedDate', 'OrderSummaryId', 'OrderSummary.OrderNumber']),
-      pick('FulfillmentOrder', ['Id', 'FulfillmentOrderNumber', 'Status', 'StatusCategory', 'FulfilledFromLocation.Name', 'DeliveryMethod.Name', 'OrderSummaryId', 'FulfilledToCity', 'FulfilledToState', 'CreatedDate', 'LastModifiedDate']),
-      pick('Shipment', ['Id', 'ShipmentNumber', 'Status', 'Provider', 'TrackingNumber', 'TrackingUrl', 'FulfillmentOrderId', 'OrderSummaryId', 'ExpectedDeliveryDate', 'ActualDeliveryDate', 'CreatedDate']),
-      pick('ProcessException', ['Id', 'ProcessExceptionNumber', 'OrderSummaryId', 'Category', 'Message', 'Description', 'Priority', 'Severity', 'CreatedDate']),
-      pick('LiveChatTranscript', ['Id', 'Name', 'Status', 'StartTime', 'CreatedDate', 'Owner.Name', 'CaseId', 'Case.CaseNumber', 'Order_Summary_Id__c']),
-      pick('OrderItemSummary', ['Id', 'OrderSummaryId', 'Name', 'Product2.Name', 'ProductCode', 'TypeCode', 'Status', 'QuantityOrdered', 'QuantityFulfilled', 'QuantityCanceled', 'QuantityReturned', 'TotalPrice', 'MainOrderItemSummaryId']),
-      pick('OrderDeliveryGroupSummary', ['Id', 'OrderSummaryId', 'DeliverToName', 'DeliverToCity', 'DeliverToState', 'OrderDeliveryMethod.Name', 'LatestEstimatedDeliveryDate']),
-      pick('FulfillmentOrderLineItem', ['Id', 'FulfillmentOrderId', 'OrderItemSummaryId', 'Quantity', 'OriginalQuantity', 'TypeCode', 'FulfillmentOrder.OrderSummaryId']),
+      pickFields('OrderSummary', ['Id', 'OrderNumber', 'Status', 'GrandTotalAmount', 'OrderedDate', 'CreatedDate', 'SalesChannel.SalesChannelName', 'LastModifiedDate', 'OrderLifeCycleType']),
+      pickFields('Case', ['Id', 'CaseNumber', 'Subject', 'Type', 'Status', 'Priority', 'IsClosed', 'CreatedDate', 'Owner.Name', ...(rel ? [osField, `${rel}.OrderNumber`] : [])]),
+      pickFields('ReturnOrder', ['Id', 'ReturnOrderNumber', 'Status', 'GrandTotalAmount', 'CreatedDate', 'OrderSummaryId', 'OrderSummary.OrderNumber']),
+      pickFields('FulfillmentOrder', ['Id', 'FulfillmentOrderNumber', 'Status', 'StatusCategory', 'FulfilledFromLocation.Name', 'DeliveryMethod.Name', 'OrderSummaryId', 'FulfilledToCity', 'FulfilledToState', 'CreatedDate', 'LastModifiedDate']),
+      pickFields('Shipment', ['Id', 'ShipmentNumber', 'Status', 'Provider', 'TrackingNumber', 'TrackingUrl', 'FulfillmentOrderId', 'OrderSummaryId', 'ExpectedDeliveryDate', 'ActualDeliveryDate', 'CreatedDate']),
+      pickFields('ProcessException', ['Id', 'ProcessExceptionNumber', 'OrderSummaryId', 'Category', 'Message', 'Description', 'Priority', 'Severity', 'CreatedDate']),
+      pickFields('LiveChatTranscript', ['Id', 'Name', 'Status', 'StartTime', 'CreatedDate', 'Owner.Name', 'CaseId', 'Case.CaseNumber', 'Order_Summary_Id__c']),
+      pickFields('OrderItemSummary', ['Id', 'OrderSummaryId', 'Name', 'Product2.Name', 'ProductCode', 'TypeCode', 'Status', 'QuantityOrdered', 'QuantityFulfilled', 'QuantityCanceled', 'QuantityReturned', 'TotalPrice', 'MainOrderItemSummaryId']),
+      pickFields('OrderDeliveryGroupSummary', ['Id', 'OrderSummaryId', 'DeliverToName', 'DeliverToCity', 'DeliverToState', 'OrderDeliveryMethod.Name', 'LatestEstimatedDeliveryDate']),
+      pickFields('FulfillmentOrderLineItem', ['Id', 'FulfillmentOrderId', 'OrderItemSummaryId', 'Quantity', 'OriginalQuantity', 'TypeCode', 'FulfillmentOrder.OrderSummaryId']),
       // What went in which box: a fulfillment order can ship as several shipments.
-      shipOk ? pick('ShipmentItem', ['Id', 'ShipmentId', 'OrderItemSummaryId', 'FulfillmentOrderLineItemId', 'Quantity', 'Shipment.OrderSummaryId']) : []]);
+      shipOk ? pickFields('ShipmentItem', ['Id', 'ShipmentId', 'OrderItemSummaryId', 'FulfillmentOrderLineItemId', 'Quantity', 'Shipment.OrderSummaryId']) : []]);
     const sum = (q) => soql(q).then(([r]) => r?.s ?? 0).catch(() => null);
     const [[account], orders, focused, byAcct, returns, refunded, credited] = await Promise.all([
       soql(`SELECT ${acF.join(', ')} FROM Account WHERE Id = '${id}'`),
@@ -148,7 +150,7 @@ export function customerReads(k) {
         shipTo: g ? { name: g.DeliverToName ?? null, city: g.DeliverToCity ?? null, state: g.DeliverToState ?? null, method: g.OrderDeliveryMethod?.Name ?? null, latest: g.LatestEstimatedDeliveryDate ?? null } : null,
         // A bundle is named once, by its main line, not by each part.
         items: lines ? lines.filter((l) => l.OrderSummaryId === oid && !l.MainOrderItemSummaryId).map((l) => ({ id: l.Id, name: l.Product2?.Name || l.Name || null, code: l.ProductCode ?? null, status: l.Status ?? null,
-          ordered: l.QuantityOrdered ?? null, fulfilled: l.QuantityFulfilled ?? null, canceled: l.QuantityCanceled ?? null, returned: l.QuantityReturned ?? null, total: l.TotalPrice ?? null })) : null,
+          ordered: l.QuantityOrdered ?? null, fulfilled: l.QuantityFulfilled ?? null, canceled: l.QuantityCanceled ?? null, returned: l.QuantityReturned ?? null, ...(recordMoney && l.CurrencyIsoCode && { currency: l.CurrencyIsoCode }), total: l.TotalPrice ?? null })) : null,
       };
     };
 
@@ -180,7 +182,7 @@ export function customerReads(k) {
   const routes = [
     ['/api/service/search', (m, q) => serviceSearch(q('q'))],
     [/^\/api\/service\/chat\/([^/]+)$/, (m) => (ID_RE.test(m[1]) ? serviceChat(m[1]) : bad('Bad Id'))],
-    [/^\/api\/service\/customer\/([^/]+)$/, (m, q) => (ID_RE.test(m[1]) && (!q('order') || ID_RE.test(q('order'))) ? serviceCustomer(m[1], q('order')) : bad('Bad Id'))],
+    [/^\/api\/service\/customer\/([^/]+)$/, (m, q) => (ID_RE.test(m[1]) && (!q('order') || ID_RE.test(q('order'))) ? serviceCustomer(m[1], q('order'), {recordMoney:q('money')==='record'}) : bad('Bad Id'))],
   ];
   return { serviceSearch, serviceCustomer, serviceChat, routes };
 }

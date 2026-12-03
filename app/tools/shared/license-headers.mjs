@@ -43,7 +43,7 @@ export const LICENSE_LINES = [
 ];
 
 // Generated or third-party files keep their own notice: geo.js is built from world-atlas data (see NOTICE) by build-geo.mjs.
-const SKIP = new Set(['app/public/operations-console/geo.js']);
+const SKIP = new Set(['app/public/operations-console/geo.js', 'app/public/operations-console/world.js']);
 
 const block = () => ['/*', ...LICENSE_LINES.map((l) => (l ? ` * ${l}` : ' *')), ' */'].join('\n');
 const hashes = () => LICENSE_LINES.map((l) => (l ? `# ${l}` : '#')).join('\n');

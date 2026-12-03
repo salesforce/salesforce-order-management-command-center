@@ -36,6 +36,23 @@ function rig(answer = (u) => ORDER(u), opts = {}) {
 }
 const defer = () => { let resolve, reject; const p = new Promise((a, b) => { resolve = a; reject = b; }); return { p, resolve, reject }; };
 
+test('currency-aware drawer URLs cache complete data and retry nested partial currency results', async () => {
+  const url=`/api/order/${OS}?money=record`;
+  for(const extra of [{currency:{mode:'unknown'}},{value:{spend:{status:'limit-exceeded'}}},{value:{spend:{status:'complete',excludedCount:1,groups:[]}}}]) {
+    const r=rig(()=>({...ORDER(),...extra}));await r.get(url);await r.get(url);assert.equal(r.calls.length,2);
+  }
+  const r=rig(()=>({...ORDER(),currency:{mode:'single',defaultCurrency:'GBP'}}));await r.get(url);await r.get(url);assert.equal(r.calls.length,1);
+});
+test('a late currency response cannot restore the previous org after disconnect', async () => {
+  const pending=[];const state={currency:null};
+  const source=html.match(/function j\(url, opts\) \{[\s\S]*?\n\}/)[0];
+  const api=new Function('jc','S',`let currencyEpoch=0;${source};return {get:j,reset:()=>currencyEpoch++};`)(()=>new Promise((resolve)=>pending.push(resolve)),state);
+  const old=api.get('/api/order/'+OS);api.reset();pending.shift()({currency:{mode:'single',defaultCurrency:'USD'}});await old;
+  assert.equal(state.currency,null);
+  const current=api.get('/api/order/'+OS);pending.shift()({currency:{mode:'single',defaultCurrency:'GBP'}});await current;
+  assert.equal(state.currency.defaultCurrency,'GBP');
+});
+
 test('the block is found and exports the cache', () => {
   assert.ok(src.length > 500);
   assert.doesNotMatch(src, /^import /m, 'console-jcache.js stands alone');
@@ -189,11 +206,13 @@ test('with the real core behind it, a repeat makes no org queries until clear()'
 });
 
 test('the page wires it around every sign-in mode, and demo never reaches it', () => {
-  assert.match(html, /const jc = makeJCache\(jFetch\);\nfunction j\(url, opts\) \{ return jc\(url, opts\); \}/);
+  assert.match(html, /const jc = makeJCache\(jFetch\);\nfunction j\(url, opts\) \{/);
+  assert.match(html, /money=record/);
+  assert.match(html, /result\?\.currency/);
   const fetchFn = html.slice(html.indexOf('async function jFetch('), html.indexOf('const jc = makeJCache'));
   for (const s of ['if (PLATFORM)', 'if (BROWSER)', 'await fetch(url, opts)']) assert.ok(fetchFn.includes(s), s);
   assert.match(html, /async function load\(\) \{\n {2}jc\.clear\(\);/);
-  assert.match(html, /function showGate\(s\) \{\n {2}jc\.clear\(\);/);
+  assert.match(html, /function showGate\(s\) \{\n {2}S\.currency = null;\n {2}jc\.clear\(\);/);
   for (const re of [/DEMO \? demoOrder\(id\) : await j\(/, /DEMO \? demoHistory\(id\) : await j\(/, /DEMO \? demoRecord\(obj, id\) : await j\(/, /DEMO \? demoAccount\(id\) : await j\(/]) assert.match(consoleCode, re);
   // nothing that writes goes through a cacheable route
   for (const m of consoleCode.matchAll(/\bj\(([^)]*?),\s*\{[^}]*method:\s*'(?:POST|DELETE)'/g)) assert.equal(C.jCheck(m[1].replace(/`/g, '').replace(/\$\{[^}]*\}/g, 'X')), null, m[0]);

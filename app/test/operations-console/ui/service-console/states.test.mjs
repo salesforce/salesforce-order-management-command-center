@@ -72,7 +72,7 @@ serviceTest(pw, 'empty customer sections and unavailable objects remain explicit
   await fixture(page, 'customer', AVERY, { value: { ...d, attention: { cases: [], exceptions: [] }, orders: [], cases: [], returns: { list: [], refunded: 0, credited: 0 }, chats: [] } });
   await customer(page);
   const content = await text(page, '#c360');
-  for (const value of ['Nothing open for this customer.', 'No orders.', 'No returns.', 'No chat transcripts.', 'Refunded $0', 'Credit memos $0']) assert.ok(content.includes(value));
+  for (const value of ['Nothing open for this customer.', 'No orders.', 'No returns.', 'No chat transcripts.', 'Refunded $0.00', 'Credit memos $0.00']) assert.ok(content.includes(value));
   await fixture(page, 'customer', AVERY, { value: { ...d, attention: { cases: [], exceptions: [] }, orders: null, cases: null, returns: null, chats: null, objects: {} } });
   await customer(page);
   for (const name of ['Orders', 'Returns & refunds', 'Conversations']) assert.equal(await page.getByRole('heading', { name, exact: true }).count(), 0);

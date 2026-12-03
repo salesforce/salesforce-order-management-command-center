@@ -34,7 +34,7 @@
  * Assertions
  *   - The Console draws, and the first KPI card reads "Orders 312 last 90 days" (the default range).
  *   - After 7d it reads "Orders 24 last 7 days": the sample data follows the range.
- *   - The Exceptions layer's legend starts "Open process exceptions by bill-to state".
+ *   - The Exceptions layer's legend starts "Open process exceptions by bill-to region".
  *   - Enter on Dallas DC fills the focus card ("Dallas DC ... Open FOs 135").
  *   - The Payment tab lists as many rows as the 7d sample data has Payment exceptions (read from demoData, not typed in).
  *   - The exception row opens a "Process Exception PE-<n>" drawer; the stream row opens an "Order Summary <n>" drawer.
@@ -72,7 +72,7 @@ test('Operations Console walkthrough in demo mode', { skip: UI.skip(pw) }, async
     assert.equal((await texts('#kpis > *'))[0], 'Orders24last 7 days'); // the sample data scales with the range
 
     await click('#layers button', 3); // Exceptions
-    assert.match((await texts('#legend'))[0], /^Open process exceptions by bill-to state/);
+    assert.match((await texts('#legend'))[0], /^Open process exceptions by bill-to region/);
 
     await step(() => page.locator('#map [data-node]').nth(1).focus());
     await step(() => page.keyboard.press('Enter')); // focus Dallas DC

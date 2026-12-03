@@ -14,6 +14,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { localized } from './console-i18n.js';
+
 // The console map's geography: the US states and the AlbersUSA projection at 975×610 (the same constants as geo.js, which
 // build-geo.mjs makes), the map's layers and the product overlay's ramp.
 
@@ -33,7 +35,7 @@ export const BY_NAME = Object.fromEntries(Object.entries(STATES).map(([a, [n]]) 
 export const toAbbr = (s) => { const t = String(s || '').trim(); return STATES[t.toUpperCase()] ? t.toUpperCase() : BY_NAME[t.toLowerCase()]; };
 export const ringArc = (cx,cy,r,f) => { const a=-Math.PI/2, b=a+Math.PI*2*Math.min(.999,Math.max(.001,f)); return `M${cx+r*Math.cos(a)},${cy+r*Math.sin(a)}A${r},${r} 0 ${f>.5?1:0} 1 ${cx+r*Math.cos(b)},${cy+r*Math.sin(b)}`; };
 // Layers: one sequential hue each (magnitude); exceptions use the reserved warning hue because they are a warning state.
-export const LAYERS = { demand: { label: 'Demand', color: 'var(--d1)', what: 'Delivery groups by ship-to state' }, customers: { label: 'Customers', color: 'var(--d2)', what: 'Customers by bill-to city' }, fulfill: { label: 'Fulfillment', color: 'var(--d3)', what: 'Fulfillment orders by ship-to state' }, risk: { label: 'Exceptions', color: 'var(--d4)', what: 'Open process exceptions by bill-to state' }, cases: { label: 'Cases', color: 'var(--d5)', what: 'Cases by order ship-to / bill-to or account state' }, inventory: { label: 'Inventory', color: 'var(--d6)', what: 'Stock by location and state for one product' } };
+export const LAYERS = localized({ demand: { label: "@i18n:geo.demand", color: 'var(--d1)', what: "@i18n:geo.delivery_groups_by_ship_to_region" }, customers: { label: "@i18n:geo.customers", color: 'var(--d2)', what: "@i18n:geo.customers_by_bill_to_city" }, fulfill: { label: "@i18n:geo.fulfillment", color: 'var(--d3)', what: "@i18n:geo.fulfillment_orders_by_ship_to_region" }, risk: { label: "@i18n:common.exceptions", color: 'var(--d4)', what: "@i18n:geo.open_process_exceptions_by_bill_to_region" }, cases: { label: "@i18n:common.cases", color: 'var(--d5)', what: "@i18n:geo.cases_by_order_ship_to_bill_to_or" }, inventory: { label: "@i18n:geo.inventory", color: 'var(--d6)', what: "@i18n:geo.stock_by_location_and_region_for_one_product" } });
 // Product overlay: magnitude steps on the blue ramp; the two dark steps take ink labels, the light ones dark labels.
 export const RAMP = ['var(--ramp1)', 'var(--ramp2)', 'var(--ramp3)', 'var(--ramp4)'];
 export const rampAt = (t) => RAMP[Math.min(3, Math.floor(t * 4))];

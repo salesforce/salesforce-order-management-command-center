@@ -14,24 +14,33 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { msg, htmlMsg, locale } from './console-i18n.js';
+
 // The Salesforce Order Management Operations Console page's small helpers (index.html): escaping for the page's HTML strings, number and date formats,
 // pressed buttons, tooltips at an element, and keeping focus where it was across a redraw. No state of the page's own.
 
+import { formatMoney, mergeMoney } from '../shared/currency.js';
+import { S } from './console-state.js';
 export const $ = (s) => document.querySelector(s);
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-export const money = (v) => v == null ? '—' : Number(v).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-export const num = (v) => v == null ? '—' : Number(v).toLocaleString();
+export const money = (v, currency) => {
+  if (v && typeof v === 'object' && 'status' in v) return v.status === 'complete' ? ((v.groups || []).map((g) => formatMoney(g[v.metric || 'value'],g.currency, {mode:S.currency?.mode, locale:locale()})).join(' · ') || '—') + (v.excludedCount ? ` (${Number(v.excludedCount)} excluded)` : '') : msg("kit.currency_unavailable");
+  return formatMoney(v, currency || (S.currency?.mode === 'single' ? S.currency.defaultCurrency : null), {mode:S.currency?.mode, locale:locale()});
+};
+export const moneyDifference = (a,b) => a && typeof a === 'object' ? mergeMoney([a,b],true) : a-b;
+export const moneySum = (a,b) => a && typeof a === 'object' || b && typeof b === 'object' ? mergeMoney([...(a && typeof a === 'object' ? [a] : []),...(b && typeof b === 'object' ? [b] : [])]) : a+b;
+export const num = (v) => v == null ? '—' : Number(v).toLocaleString(locale());
 // The order drawer's line items: a bundle's parts (each part's MainOrderItemSummaryId) indented under it, a Bundle tag on it;
 // every other item as it comes.
 export function drawerItems(items) {
   const ids = new Set(items.map((i) => i.Id)), partsOf = new Map(), isPart = (i) => !!i.MainOrderItemSummaryId && ids.has(i.MainOrderItemSummaryId);
   for (const i of items) if (isPart(i)) partsOf.set(i.MainOrderItemSummaryId, [...(partsOf.get(i.MainOrderItemSummaryId) || []), i]);
-  const row = (i, part) => `<tr${part ? ' class="bpart"' : ''}><td>${esc(i.Name || i.ProductCode)}${partsOf.has(i.Id) ? ' <span class="pill">Bundle</span>' : ''}<div class="muted">${esc(i.TypeCode || '')} ${esc(i.Status || '')}</div></td><td class="num">${num(i.Quantity)}</td><td class="num">${num(i.QuantityCanceled)}</td><td class="num">${money(i.TotalPrice)}</td></tr>`;
+  const row = (i, part) => `<tr${part ? ' class="bpart"' : ''}><td>${esc(i.Name || i.ProductCode)}${partsOf.has(i.Id) ? ` <span class="pill">${htmlMsg("kit.bundle")}</span>` : ''}<div class="muted">${esc(i.TypeCode || '')} ${esc(i.Status || '')}</div></td><td class="num">${num(i.Quantity)}</td><td class="num">${num(i.QuantityCanceled)}</td><td class="num">${money(i.TotalPrice, i.CurrencyIsoCode)}</td></tr>`;
   const walk = (i, part) => [row(i, part), ...(partsOf.get(i.Id) || []).flatMap((x) => walk(x, true))];
   return items.filter((i) => !isPart(i)).flatMap((i) => walk(i, false)).join('');
 }
-export const pct = (v) => `${Math.round(v * 100)}%`;
-export const ago = (d) => { if (!d) return ''; const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m/60)}h ago` : `${Math.round(m/1440)}d ago`; };
+export const pct = (v) => new Intl.NumberFormat(locale(), { style: 'percent', useGrouping: false, maximumFractionDigits: 0 }).format(v);
+export const ago = (d) => { if (!d) return ''; const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? msg("kit.now") : m < 60 ? msg("kit.agoMinutes", { n: m }) : m < 1440 ? msg("kit.agoHours", { n: Math.round(m/60) }) : msg("kit.agoDays", { n: Math.round(m/1440) }); };
 // Keyboard and screen readers. A row or map mark that opens something on click takes focus (tabindex="0"), and Enter or
 // Space on it clicks it (the keydown by the shortcuts). A tooltip shown on hover is shown on focus too, at the element.
 export const NATIVE = 'a[href],button,input,select,textarea,summary';

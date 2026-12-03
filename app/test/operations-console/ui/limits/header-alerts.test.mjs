@@ -24,13 +24,13 @@ limitsTest(pw, 'API odometer shows the counter allowance and accessible value', 
   await step(() => page.locator('#lOdo').scrollIntoViewIfNeeded());
   const x = data.org.data.DailyApiRequests, used = x.Max - x.Remaining;
   assert.equal(await page.locator('#lOdo').getAttribute('role'), 'img');
-  assert.equal(await page.locator('#lOdo').getAttribute('aria-label'), `${used} API calls today`);
+  assert.equal(await page.locator('#lOdo').getAttribute('aria-label'), `${n(used)} API calls today`);
   const digits = await page.locator('#lOdo .oc').evaluateAll((es) => es.map((e) => Number(e.style.transform.match(/-([\d.]+)%/)[1]) / 10).join(''));
   assert.equal(digits, String(used));
   assert.equal(await text(page, '#lOdoSub'), `of ${n(x.Max)} · ${Math.round(used / x.Max * 100)}% used`);
   const d = structuredClone(data); d.org.data.DailyApiRequests = { Max: 1000000, Remaining: 876544 };
   await apply(page, { data: d });
-  assert.equal(await page.locator('#lOdo').getAttribute('aria-label'), '123456 API calls today');
+  assert.equal(await page.locator('#lOdo').getAttribute('aria-label'), `${n(123456)} API calls today`);
   assert.equal(await text(page, '#lOdo .odsep'), ',');
 });
 

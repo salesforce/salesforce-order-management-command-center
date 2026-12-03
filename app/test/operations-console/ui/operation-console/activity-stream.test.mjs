@@ -68,7 +68,7 @@ import { UI, WIDE, loadPlaywright, openSession, until } from "../../../../tools/
 const pw = await loadPlaywright();
 const AUDIT = fileURLToPath(new URL("../../../../tools/a11y-audit.js", import.meta.url));
 
-const usd = (v) => Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const usd = (v) => Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'symbol' }).replace(/\u00a0/g, ' ');
 const ship = (name, city, st) => [name, [city, st].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
 const STREAM_ROWS = 50; // what a stream tab holds at most
 

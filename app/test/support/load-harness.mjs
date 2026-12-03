@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import * as I18N from '../../public/operations-console/console-i18n.js';
 import { readFileSync } from "./source-view.mjs";
 import * as LABELS from "../../public/operations-console/console-labels.js";
 import * as BANNER from "../../public/operations-console/console-banner.js";
@@ -35,7 +36,7 @@ export function rig(init = {}) {
   const pending = [];
   const s = {
     mode: 'console', range: '90d', period: 'mtd', data: null, dash: null, svc: null, loadSeq: 0, live: false, missed: false, pollTimer: null, DEMO: false,
-    custId: null, lim: { d: null }, jc: { clear() {} }, ...LABELS, ...BANNER,
+    custId: null, lim: { d: null }, orgCountryRequest: Promise.resolve(null), jc: { clear() {} }, ...LABELS, ...BANNER, ...I18N,
     $: (sel) => ({ classList: { add() {}, remove() {}, contains: () => false, toggle() {} }, set textContent(v) { if (sel === '#updated') log.updated.push(v); } }),
     showBanner: (p) => log.banners.push(p), clearBanner: () => { log.clears++; }, showGate: (x) => log.gates.push(x),
     // Each j() call waits until the test settles it, so it can order or fail the answers.

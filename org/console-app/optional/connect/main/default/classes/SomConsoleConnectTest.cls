@@ -16,6 +16,17 @@
  */
 @IsTest
 private class SomConsoleConnectTest {
+    @IsTest
+    static void reportsConnectAsPresent() {
+        RestContext.request = new RestRequest();
+        RestContext.request.requestURI = '/services/apexrest/somconsole/features';
+        RestContext.request.httpMethod = 'GET';
+        RestContext.response = new RestResponse();
+        SomConsoleRead.get();
+        Map<String, Object> features = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        Assert.areEqual(true, features.get('connect'));
+    }
+
     // Stock and delivery estimates take only the fields om-core.js sends; anything else is refused before any lookup runs.
     @IsTest
     static void buildsInventoryAndEstimateLookupsFromWhatTheConsoleSendsOnly() {

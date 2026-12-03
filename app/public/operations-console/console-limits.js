@@ -14,6 +14,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { msg, locale } from './console-i18n.js';
+
 // The Limits view's arithmetic (its page is in index.html): levels against a limit, when a limit fills at the current rate,
 // the request-flow layout, and the rows and gauges from /api/limits. Pure: no DOM, no state.
 
@@ -42,13 +44,22 @@ export function limProject(used, perMin, now = new Date()) {
   return { minsLeft, eod: Math.round(used + Math.max(0, perMin) * minsLeft) };
 }
 export const limFullIn = (used, max, perMin) => (used >= max ? 0 : perMin > 0 ? (max - used) / perMin / 60 : null); // hours
-export const odoDigits = (n) => Math.max(0, Math.floor(Number(n) || 0)).toLocaleString('en-US').split('');
+// Keep grouping glyphs separate from digit values, including non-Latin numbering systems.
+export function odoParts(n) {
+  const value = Math.max(0, Math.floor(Number(n) || 0));
+  const digits = new Intl.NumberFormat(locale(), { numberingSystem: 'latn', useGrouping: false }).format(value);
+  let index = 0;
+  return new Intl.NumberFormat(locale()).formatToParts(value).flatMap((part) => part.type === 'integer'
+    ? Array.from(part.value, (glyph) => ({ type: 'digit', value: glyph, digit: Number(digits[index++]) }))
+    : [{ type: 'group', value: part.value }]);
+}
+export const odoDigits = (n) => odoParts(n).map((part) => part.value);
 export const limBar = (rows, max = LIM_ROWS) => { const f = Math.min(1, Math.max(0, (rows || 0) / max)); return { f, cls: f >= 0.9 ? 'red' : f >= 0.6 ? 'amber' : 'ok' }; };
 export const limCalls = (entries, now, ms = 60000) => entries.reduce((n, e) => n + (e.t > now - ms && e.t <= now ? 1 : 0), 0);
 export const limTrend = (cur, prev) => (cur > prev * 1.1 + 0.5 ? '▲' : cur < prev * 0.9 - 0.5 ? '▼' : '■');
 // Calls the org counted that this console didn't make: the counter's growth minus our own calls in the same span.
 export const limRest = (prevUsed, used, own) => (used < prevUsed ? 0 : Math.max(0, used - prevUsed - own));
-export const limAmt = (n, unit = '') => (unit === 'licences' ? `${Math.round(n).toLocaleString('en-US')} ${Math.round(n) === 1 ? 'licence' : 'licences'}` : unit === 'MB' && Math.abs(n) >= 1024 ? `${(n / 1024).toFixed(1)} GB` : `${Math.round(n).toLocaleString('en-US')}${unit ? ' ' + unit : ''}`);
+export const limAmt = (n, unit = '') => (unit === 'licences' ? `${Math.round(n).toLocaleString(locale())} ${Math.round(n) === 1 ? msg("limits.licence") : msg("limits.licences")}` : unit === 'MB' && Math.abs(n) >= 1024 ? `${(n / 1024).toFixed(1)} GB` : `${Math.round(n).toLocaleString(locale())}${unit ? ' ' + unit : ''}`);
 export const limGate = (kind) => (kind === 'graphql' ? 1 : kind === 'ui-api' || kind === 'connect' ? 2 : 0); // gateway: Apex REST, GraphQL, UI API
 export const limSrcIdx = (s) => Math.max(0, LIM_SRC.indexOf(s));
 export const limNice = (v) => { if (!(v > 0)) return 1; const p = 10 ** Math.floor(Math.log10(v)), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };

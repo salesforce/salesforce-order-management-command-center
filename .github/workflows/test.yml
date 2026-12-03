@@ -49,6 +49,9 @@ jobs:
       - name: Syntax
         run: node app/tools/check-syntax.mjs
 
+      - name: Import boundaries
+        run: node app/tools/shared/check-import-boundaries.mjs
+
       # ESLint's recommended rules, set in eslint.config.mjs, at an exact version so a new release can't fail a pull request. npx
       # fetches ESLint for this step only; the console still has no
       # npm dependencies.
