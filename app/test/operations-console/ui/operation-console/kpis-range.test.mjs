@@ -29,7 +29,7 @@
  *
  * Assertions, for every range
  *   - KPI cards: label, value and the line under it (Orders, Order value, Open exceptions, Waiting, Stuck, Payment holds, Returns).
- *   - Map Demand layer: the legend rows and counts, the "+N more states" line, and one bubble per state.
+ *   - Map Demand layer: the legend rows and counts, the "+N more places" line, and one bubble per state.
  *   - Exception queue: subtitle, every tab and its count, and the rows; one row per open exception.
  *   - Activity stream: subtitle, the five tab counts (50 at most), and the rows; as many as the range's orders, 50 at most.
  *   - Status board: subtitle and both stacks (Order Summaries, Fulfillment Orders): total, the numbers under the bar, the bar's
@@ -52,9 +52,14 @@ import { RANGE_LABEL } from "../../../../public/operations-console/console-label
 import { UI, WIDE, loadPlaywright, openSession, until } from "../../../../tools/browser-kit.mjs";
 
 const pw = await loadPlaywright();
+const oldWindow = globalThis.window; globalThis.window = globalThis;
+await import('../../../../public/operations-console/world.js');
+const { createPlaces } = await import('../../../../public/shared/data/world-places.js');
+const { placeOf } = createPlaces(globalThis.WORLD_PLACES);
+globalThis.window = oldWindow;
 
 const n = (v) => Number(v).toLocaleString('en-US');
-const usd = (v) => Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const usd = (v) => Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'symbol' }).replace(/\u00a0/g, ' ');
 const biggest = (rows) => rows.map((r) => [r.key, r.n]).sort(([, x], [, y]) => y - x); // biggest first; a tie keeps the data's order, as the page's legend does
 const STREAM_ROWS = 50; // what a stream tab holds at most
 
@@ -73,7 +78,7 @@ function kpiCards(d, when) {
 }
 // Everything the page should show for a range, in the shape `read()` below gives it back from the page.
 function expected(range) {
-  const d = demoData(range), when = RANGE_LABEL[range], states = biggest(d.demand.data), ex = d.exceptions.data;
+  const d = demoData(range), when = RANGE_LABEL[range], states = biggest(d.demand.data.map((r) => ({ ...r, key: placeOf(r.key, r.country).key })).filter((r) => r.key)), ex = d.exceptions.data;
   const tab = (rows) => `${rows.length}${rows.length === STREAM_ROWS ? '+' : ''}`;
   const board = (rows) => {
     const total = rows.reduce((s, r) => s + r.n, 0), sorted = biggest(rows);
@@ -82,7 +87,7 @@ function expected(range) {
   };
   return {
     cards: kpiCards(d, when),
-    demand: { rows: states.slice(0, 10).map(([k, v]) => [k, n(v)]), more: states.length > 10 ? `+${states.length - 10} more states` : null, bubbles: states.length },
+    demand: { rows: states.slice(0, 10).map(([k, v]) => [k, n(v)]), more: states.length > 10 ? `+${states.length - 10} more places` : null, bubbles: states.length },
     exceptions: { sub: `${ex.length} open · raised ${when}`, tabs: ['All', ...new Set(ex.map((e) => e.Category))].map((c) => `${c} ${c === 'All' ? ex.length : ex.filter((e) => e.Category === c).length}`), rows: ex.length },
     stream: { sub: `updated ${when}, newest first`, tabs: [`Orders ${tab(d.stream.data)}`, `Fulfillment ${tab(d.foStream.data)}`, `Shipments ${tab(d.shStream.data)}`, `Returns ${tab(d.roStream.data)}`, `Cases ${tab(d.caseStream.data)}`], rows: d.stream.data.length },
     board: { sub: when, orders: board(d.statusBoard.data.orders), fulfillment: board(d.statusBoard.data.fulfillment) },
@@ -98,7 +103,7 @@ const read = (page) => page.evaluate(() => {
     cards: [...document.querySelectorAll('#kpis > .kpi')].map((c) => ['.l', '.v', '.s'].map((q) => text(c.querySelector(q)))),
     demand: {
       rows: [...document.querySelectorAll('#legend .row[data-state]')].map((r) => [r.dataset.state, text(r.querySelector('.num'))]),
-      more: [...document.querySelectorAll('#legend .row.muted')].map(text).find((t) => /more states/.test(t)) || null,
+      more: [...document.querySelectorAll('#legend .row.muted')].map(text).find((t) => /more places/.test(t)) || null,
       bubbles: document.querySelectorAll('#map g[data-state]').length,
     },
     exceptions: { sub: text(document.querySelector('#exSub')), tabs: [...document.querySelectorAll('#exTabs button')].map(text), rows: document.querySelectorAll('#exList .item').length },

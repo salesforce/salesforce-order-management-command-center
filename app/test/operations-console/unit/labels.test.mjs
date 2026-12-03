@@ -27,7 +27,7 @@ const RANGE = { today: 'today', '7d': 'last 7 days', '90d': 'last 90 days', all:
 
 test('the labels are their own module and stand alone', () => {
   assert.ok(src.length > 300);
-  assert.doesNotMatch(src, /^import /m, 'console-labels.js stands alone');
+  assert.doesNotMatch(src.replace(/^import \{[^}]+\} from '\.\/console-i18n\.js';$/gm, ''), /^import /m, 'console-labels.js stands alone');
   assert.match(html, /^import \{[^}]*\bshownKey\b[^}]*\} from '\.\/console-labels\.js';/m);
 });
 
@@ -66,7 +66,7 @@ test('sample data carries the range like a real payload, and load() asks for the
   assert.equal(demoData().range, '90d');
   assert.equal(demoData('7d').range, '7d');
   assert.ok(demoData('7d').at);
-  assert.match(html, /DEMO \? demoData\(want, scope\)/);
+  assert.match(html, /if \(DEMO\) return demoCurrencyPayload\('console', want, scope\)/);
 });
 
 test('scopeQuery and scopeText: the filters picked go on the query, and the words follow the payload', () => {

@@ -39,6 +39,7 @@ import { agentMessage } from '../agent/om-agent.js';
 const UI_API = '/services/data/v68.0';
 const APEX = '/services/apexrest/somconsole';
 const ACTIONS = '/services/apexrest/somservice/call';
+const PAY_NOW_STORES = '/paynow/stores';
 // The read-only lookups the REST API makes as POSTs, answered by SomConsoleRead: stock and delivery estimates through their
 // ConnectApi methods, and a new customer's duplicate check (UI API's predupe) through Datacloud.FindDuplicates.
 const OCI = '/commerce/oci/availability/availability-records/actions/get-availability';
@@ -116,7 +117,9 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
   const report = (path, method, started, res, body, kind = kindOf(path)) => {
     if (!onRequest) return;
     try {
-      onRequest({ t: Date.now(), kind, path, method, ms: Date.now() - started, status: res?.status ?? 0, rows: rowCount(body), apex: parseLimits(res?.headers?.get?.(LIMITS_HEADER)) });
+      const requestId = path === PAY_NOW_STORES ? res?.headers?.get?.('x-sfdc-request-id') : null;
+      onRequest({ t: Date.now(), kind, path, method, ms: Date.now() - started, status: res?.status ?? 0,
+        rows: rowCount(body), apex: parseLimits(res?.headers?.get?.(LIMITS_HEADER)), ...(/^[\w-]{1,128}$/.test(requestId || '') && { requestId }) });
     } catch { /* a listener's mistake is not the request's */ }
   };
 
@@ -356,6 +359,7 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
     // ?only=api is the live view's cheap poll: just the daily API request count.
     const lim = p.match(/^\/limits(\?only=api)?$/);
     if (lim) return call(`${APEX}/limits${lim[1] || ''}`);
+    if (p === '/connect/organization') return call(`${APEX}/features`).then((r) => ({ features: { multiCurrency: r.multiCurrency, defaultCurrencyIsoCode: r.defaultCurrencyIsoCode } }));
     // The Tooling API is closed here too. Whether SomConsoleConnect is deployed (only orgs with Omnichannel Inventory and
     // Delivery Estimation get it) answers the two feature settings om-core.js asks for, in the Tooling API's shape.
     const feat = p.match(/^\/tooling\/query\?q=SELECT%20(IsOmniChannelInventoryEnabled|DeliveryEstimationEnabled)%20FROM%20\w+%20LIMIT%201$/);
@@ -384,7 +388,7 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
   // A sandbox or scratch org keeps its label: acme-dev--c.scratch.my.salesforce.app → https://acme-dev.scratch.my.salesforce.com.
   const instanceUrl = () => orgDomainUrl(host());
   // No apiVersion: /composite isn't reachable from the app domain, so queries go one by one.
-  const core = createCore({ request, instanceUrl, apiVersion: () => null });
+  const core = createCore({ request, instanceUrl, apiVersion: () => null, nativePayNowStores: () => relayRead('GET', PAY_NOW_STORES) });
 
   let me = null;
   async function status() {
@@ -428,15 +432,22 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
     const init = { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(COMPOSITE_MS),
       headers: { 'X-CSRF-Token': t, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(scope ? { method, path, body, scope } : { method, path, body }) };
     const started = Date.now();
+    const isDiscovery = path === PAY_NOW_STORES;
+    const reportPath = isDiscovery ? PAY_NOW_STORES : ACTIONS;
     let res;
     try { res = await fetchImpl(ACTIONS, init); }
-    catch (e) { report(ACTIONS, 'POST', started, null, undefined, 'action'); throw isTooSlow(e) ? fail('Salesforce took too long to answer. Check the order before trying again.', 504) : e; }
-    report(ACTIONS, 'POST', started, res, undefined, 'action');
+    catch (e) { report(reportPath, 'POST', started, null, undefined, 'action'); throw isTooSlow(e) ? fail('Salesforce took too long to answer. Check the order before trying again.', 504) : e; }
+    if (!isDiscovery || res.status === 401) report(reportPath, 'POST', started, res, undefined, 'action');
     if (res.status === 401 && retry) { csrf = null; return sendAction(method, path, body, scope, false); }
     if (res.status === 401) throw fail('Your Salesforce session has expired. Reload the page.', 401);
     const b = await res.json().catch(() => ({}));
-    if (!res.ok) return { status: res.status, body: b };
-    return { status: b.status, body: b.body };
+    const answer = res.ok ? { status: b?.status, body: b?.body } : { status: res.status, body: b };
+    // Apex sends the relay's status in the response body, even when the outer HTTP status is 200.
+    if (isDiscovery) {
+      if (!Number.isInteger(answer.status)) answer.status = 502;
+      report(reportPath, 'POST', started, { status: answer.status, headers: res.headers }, undefined, 'action');
+    }
+    return answer;
   }
   // A read through the relay: its answer, or the error with `authorize` when the agent hasn't allowed API access yet. A GET
   // sends no body. Only a page that turned on actions (OM Service Console) reaches the relay; the console's drawer reads none.

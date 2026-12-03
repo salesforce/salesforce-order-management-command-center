@@ -187,3 +187,26 @@ git push origin gh-pages
 
 Register the hosted address as a callback in your org's External Client App and allowlist its origin in CORS (README,
 Configure). Never publish a copy with real customer data baked in.
+
+## World map data
+
+The page loads `app/public/operations-console/world.js`. The retained `geo.js`
+asset and old builder support legacy consumers; do not hand-edit generated data.
+Download these exact Natural Earth v5.1.2 inputs from
+https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson into a local
+directory outside `app/public`: `ne_50m_admin_0_countries.geojson` and
+`ne_10m_admin_1_states_provinces.geojson`. Then run:
+
+```sh
+node app/tools/operations-console/build-world.mjs /path/to/ne_50m_admin_0_countries.geojson /path/to/ne_10m_admin_1_states_provinces.geojson
+```
+
+Generation uses local inputs, adds no dependencies, records their SHA-256 values,
+and fails above 450 KiB or on unsafe inline HTML content. Land and borders come
+from country polygons. Admin-1 geometry is discarded; only place coordinates and
+explicit aliases for the ten detailed countries are retained. Unrecognized regions
+fall back to country centers except explicit invalid US states, which remain a
+data-quality bucket. Location coordinates are used directly. International cities
+without known coordinates are approximate region/country pools. Customers are
+counted per billing destination, so counts across destinations are not globally
+distinct. The data is public domain; preserve the generated notice and NOTICE.

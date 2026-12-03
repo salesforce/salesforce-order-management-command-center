@@ -15,7 +15,10 @@
  * limitations under the License.
  */
 // Operations Console read profile; no Service actions or Service-only read providers.
+import { userSettingsReads } from '../../shared/data/user-settings.js';
 import { createReader } from '../../shared/data/om-reads.js';
+import { currencyReports } from './currency-reports.js';
+import { currencyReads } from '../../shared/data/currency-reads.js';
 import { createReadRuntime } from '../../shared/data/read-runtime.js';
 import { orderReads } from '../../shared/data/order-reads.js';
 import { customerReads } from '../../shared/data/customer-reads.js';
@@ -25,7 +28,7 @@ import { commandReads } from './console-reads.js';
 import { queueReads } from './queue-reads.js';
 import { dashboardReads } from './om-core-dashboard.js';
 
-export const PROVIDERS = [{ name: 'console', make: commandReads, needs: ['scoper'] }, { name: 'dashboard', make: dashboardReads, needs: ['scoper'] }, queueReads,
+export const PROVIDERS = [userSettingsReads,currencyReads, currencyReports, { name: 'console', make: commandReads, needs: ['scoper'] }, { name: 'dashboard', make: dashboardReads, needs: ['scoper'] }, queueReads,
   { name: 'orders', make: orderReads, needs: ['featureOff', 'scoper'] },
   { name: 'customers', make: customerReads, needs: ['moneyFacts'] }, displayFacts, orgReads];
 export const createCore = (options) => createReadRuntime({ ...options, createReader }, PROVIDERS);

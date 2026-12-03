@@ -108,7 +108,7 @@
     },
     "om-core-org.js": {
       "source": "shared/data/om-core-org.js",
-      "sha256": "e881375c77c3a7fadfcc037a13c7d053e37f38076e5a3883283de3bba7a0e9fe"
+      "sha256": "8c2b0119f8711f2375a25e8d6c63c0f58a80a14c2b870686f4cb9ebdaaeff53f"
     },
     "om-core-util.js": {
       "source": "shared/data/om-core-util.js",

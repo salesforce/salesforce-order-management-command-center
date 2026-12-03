@@ -30,3 +30,13 @@ world-atlas is licensed under the ISC License:
   THIS SOFTWARE.
 
 Natural Earth is in the public domain (https://www.naturalearthdata.com/about/terms-of-use/).
+
+World map data
+--------------
+app/public/operations-console/world.js is generated from Natural Earth v5.1.2:
+ne_50m_admin_0_countries.geojson and ne_10m_admin_1_states_provinces.geojson.
+Source: https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson
+Natural Earth data is public domain:
+https://www.naturalearthdata.com/about/terms-of-use/
+Input SHA-256 values are recorded in the generated file.
+The Equal Earth projection follows Savric, Patterson and Jenny (2018).

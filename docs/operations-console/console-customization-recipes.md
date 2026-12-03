@@ -136,8 +136,8 @@ empty results, keyboard focus and narrow layouts. The console stays read-only.
 ## Rename labels or prepare localization
 
 Separate visible wording from mode/tab/panel IDs, data keys, routes and storage keys. Specify the affected labels and
-whether the request includes formatting and locale support. The console has inline labels and helpers and no
-language packs.
+whether the request includes formatting and locale support. The console has app-owned English, Spanish and French packs over the shared localization engine.
+Follow [localization](localization.md) for label keys, locale overrides, translation maintenance and demo tests.
 
 **Example request:** "Rename [visible heading] to [new text] in [view]. Keep the element ID, route, CSV columns, query and
 storage keys unchanged. Identify any assistant-context label or test assertion affected by that wording."

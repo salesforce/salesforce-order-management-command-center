@@ -53,7 +53,7 @@ export function assembleProviders(kit, providers) {
   return areas;
 }
 
-export function createReadRuntime({ request, instanceUrl, apiVersion = () => null, createReader }, providers) {
+export function createReadRuntime({ request, instanceUrl, apiVersion = () => null, createReader, nativePayNowStores }, providers) {
   const api = (p, post) => {
     if (post !== undefined && !readOnlyPost(p, post)) throw new Error(`Refusing to POST to ${p}: this app is read-only`);
     return request(p, post);
@@ -93,11 +93,13 @@ export function createReadRuntime({ request, instanceUrl, apiVersion = () => nul
     return r.done === false || recs.length >= CAP ? capped(recs) : recs; };
   // Every row past those 2,000 (a big order's lines, say): pages by Id, each one a plain query, so it reads the same in every
   // mode. It stops at `max` rows, and the result is then capped.
-  async function allRows(fields, from, where, max) {
+  async function allRows(fields, from, where, max, onQuery) {
     const out = [];
     for (let last = null; ;) {
       const n = Math.min(CAP, max - out.length);
-      const rows = await soql(`SELECT ${fields.join(', ')} FROM ${from} WHERE ${where}${last ? ` AND Id > '${last}'` : ''} ORDER BY Id LIMIT ${n}`);
+      const query = `SELECT ${fields.join(', ')} FROM ${from} WHERE ${where}${last ? ` AND Id > '${last}'` : ''} ORDER BY Id LIMIT ${n}`;
+      onQuery?.(query);
+      const rows = await soql(query);
       out.push(...rows);
       if (out.length >= max) return capped(out);
       if (!rows.capped || !rows.length) return out;
@@ -169,7 +171,7 @@ export function createReadRuntime({ request, instanceUrl, apiVersion = () => nul
     return { on, scope: { store: scope.store || null, channel: scope.channel || null }, can, where, and: (o) => ' AND ' + cond(o), clause: (o) => ' WHERE ' + cond(o) };
   }
 
-  const k = { api, get, soql, allRows, describe, has, readDescribe, read, pick, safe, agg, capped, hasCap, CAP, ORDER_LINES, instanceUrl, apiVersion, caseOrderRel, scoper };
+  const k = { api, get, soql, allRows, describe, has, readDescribe, read, pick, safe, agg, capped, hasCap, CAP, ORDER_LINES, instanceUrl, apiVersion, caseOrderRel, scoper, nativePayNowStores };
   const areas = assembleProviders(k, providers);
 
   // GET routes the page calls, answered in-process. Errors carry .code like the server's HTTP status. A route is [path, or a
@@ -180,10 +182,13 @@ export function createReadRuntime({ request, instanceUrl, apiVersion = () => nul
     const u = new URL(url, 'http://x'), p = u.pathname, q = (key) => u.searchParams.get(key);
     for (const [at, answer] of ROUTES) {
       const m = typeof at === 'string' ? (at === p ? [p] : null) : p.match(at);
-      if (m) return answer(m, q, u);
+      if (m) {
+        const data = await answer(m, q, u);
+        return q('money') === 'record' && /^\/api\/(order\/|account\/|record\/|service\/customer\/)/.test(p) ? k.currencyResponse(data, p) : data;
+      }
     }
     throw Object.assign(new Error('Not found'), { code: 404 });
   }
 
-  return { route, policyFacts: k.policyFacts, bundleFacts: k.bundleFacts, paymentFacts: k.paymentFacts, productFacts: k.productFacts, paylinkFacts: k.payLinkFacts, paylinkRead: k.csPayLink, pictureFacts: k.pictureFacts, reset: () => { describeCache.clear(); k.resetPolicies?.(); } };
+  return { route, policyFacts: k.policyFacts, bundleFacts: k.bundleFacts, paymentFacts: k.paymentFacts, productFacts: k.productFacts, paylinkFacts: k.payLinkFacts, paylinkRead: k.csPayLink, pictureFacts: k.pictureFacts, reset: () => { describeCache.clear(); k.resetPolicies?.(); k.resetCurrency?.(); } };
 }

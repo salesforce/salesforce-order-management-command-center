@@ -14,6 +14,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { htmlMsg, englishText } from './console-i18n.js';
+
 // The dashboard's panels as the agent sees them: each panel registers its title, source object and rows (panel()), and
 // agentPanelFacts() turns the asked panel, or the whole tab, into the few lines a question carries. Only panels marked for the
 // agent are read, and their Id columns are left out.
@@ -24,10 +26,23 @@ import { esc } from './console-kit.js';
 export const AGENT = true;
 export const csvStore = {};
 export const askStore = {};
+// Strip complete markup without retrying a regex at every unmatched opening bracket.
+function titleText(value) {
+  const text = String(value), parts = [];
+  let start = 0, open = -1;
+  for (let i = 0; i < text.length; i++) {
+    if (open < 0 && text[i] === '<') open = i;
+    else if (open >= 0 && text[i] === '>') {
+      parts.push(text.slice(start, open)); start = i + 1; open = -1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.join('');
+}
 export function panel(id, title, src, body, csv, cls = '', agent = false) {
   if (csv) csvStore[id] = csv; else delete csvStore[id];
-  askStore[id] = { panel: String(title).replace(/<[^>]*>/g, ''), object: src, agent: agent === true };
-  return `<section class="zone ${cls}"><h2>${title} <span class="src">${esc(src)}</span><span class="right"><button class="linkbtn" data-ask="${id}" title="Ask the agent about this panel">Ask</button>${csv ? `<button class="linkbtn" data-csv="${id}" title="Download this panel as CSV">CSV</button>` : ''}</span></h2><div class="dbody" id="${id}">${body}</div></section>`;
+  askStore[id] = { panel: englishText(titleText(title)), object: englishText(src), agent: agent === true };
+  return `<section class="zone ${cls}"><h2>${title} <span class="src">${esc(src)}</span><span class="right"><button class="linkbtn" data-ask="${id}" title="${htmlMsg("panels.ask_the_agent_about_this_panel")}">${htmlMsg("panels.ask")}</button>${csv ? `<button class="linkbtn" data-csv="${id}" title="${htmlMsg("panels.download_this_panel_as_csv")}">CSV</button>` : ''}</span></h2><div class="dbody" id="${id}">${body}</div></section>`;
 }
 export const agentRows = (id) => (askStore[id]?.agent === true && csvStore[id]?.rows?.length ? csvStore[id] : null);
 // The asked panel's first rows as "col value" pairs; with none asked, one line per panel on the tab, top rows first.

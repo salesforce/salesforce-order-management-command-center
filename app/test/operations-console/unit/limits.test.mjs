@@ -40,10 +40,14 @@ const org = (o = {}) => fakeOrg({ objects: ['OrderSummary', ...Object.keys(SCHEM
 // ---------- /api/limits ----------
 
 test('limits route: org limits, entitlements, licences, jobs and the order count', async () => {
-  const r = await org().core.route('/api/limits');
+  const o = org();
+  const r = await o.core.route('/api/limits');
   assert.match(r.at, /^\d{4}-\d\d-\d\dT/);
   assert.deepEqual(r.org, { ok: true, data: LIMITS });
   assert.equal(r.entitlements.data.length, 2);
+  const entitlementQuery = o.soql().find((q) => /FROM TenantUsageEntitlement\b/i.test(q));
+  assert.ok(entitlementQuery, 'the Limits route queries entitlements');
+  assert.doesNotMatch(entitlementQuery, /\bORDER BY\b/i);
   assert.deepEqual(r.licenses.data.user, [{ Name: 'Salesforce', Status: 'Active', TotalLicenses: 10, UsedLicenses: 11 }]);
   assert.equal(r.licenses.data.permissionSet[0].MasterLabel, 'Operations Console');
   assert.deepEqual(r.jobs.data, [{ status: 'Completed', type: 'Queueable', n: 7 }, { status: 'Failed', type: 'Queueable', n: 1 }]);

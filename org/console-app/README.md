@@ -4,7 +4,7 @@ The Operations Console (`app/public/`'s console page) as a Multi-Framework app, 
 - **What gets deployed:**
   - the UIBundle `SOM_Console` (built, not committed);
   - the CustomApplication `SOM_Console`;
-  - the Apex classes `SomConsoleRead` and `SomConsoleAgent`, with their tests (and `SomConsoleConnect`, where the org can compile it);
+  - the Apex classes `SomConsoleRead` and `SomConsoleAgent`, with their tests, and a separate optional Apex directory for stock and delivery estimates;
   - the web tab `SOM_Console_Web`, which the permission set lists, and which frames the app inside the Order Management Lightning app (`org/oms-app`);
   - the permission set `SOM_Console_Access`.
 - **Not part of these steps:** the LWC `somConsoleFrame` and the trusted URL `SOM_Console_App` (see [`org/oms-app`](../oms-app/README.md)).
@@ -70,7 +70,7 @@ Leave the edit in place until the real deploy in step 5 is done; the cleanup is 
 
 The `<url>` then reads `https://<mydomain>--c.my.salesforce.app/app/c__SOM_Console`.
 
-### 4. Deploy the Apex
+### 4. Deploy the base Apex
 
 Production runs tests. List both test classes, or `SomConsoleAgent` fails the 75% coverage rule. Dry-run first, then run it without `--dry-run`:
 
@@ -79,7 +79,27 @@ sf project deploy start --dry-run --source-dir force-app/main/default/classes \
   --test-level RunSpecifiedTests --tests SomConsoleReadTest --tests SomConsoleAgentTest --target-org <alias>
 ```
 
-Good: Succeeded, 23 tests pass (`SomConsoleReadTest` and `SomConsoleAgentTest`). If it fails with `Type is not visible: ConnectApi.OmnichannelInventoryService`, use the four-class command under "If `SomConsoleConnect` doesn't compile" below. After the real deploy the classes show as Active (`SELECT Name, Status FROM ApexClass WHERE Name LIKE 'SomConsole%'`).
+Expect 23 tests from `SomConsoleReadTest` and `SomConsoleAgentTest`. After deployment, the base classes show as Active (`SELECT Name, Status FROM ApexClass WHERE Name LIKE 'SomConsole%'`).
+
+### 4a. Stock and delivery estimates (optional)
+
+After the base Apex is deployed, check the two Setup preferences through the Tooling API:
+
+```bash
+sf data query --use-tooling-api --target-org <alias> --query "SELECT IsOmniChannelInventoryEnabled FROM InventorySettings LIMIT 1"
+sf data query --use-tooling-api --target-org <alias> --query "SELECT DeliveryEstimationEnabled FROM OrderManagementSettings LIMIT 1"
+```
+
+If either setting is `false`, skip this step. An unreadable setting or missing row means the setting is unknown. If both are `true`, or a setting is unknown and you intend to enable these lookups in an org that should support both, run this compatibility check:
+
+```bash
+sf project deploy start --dry-run --source-dir optional/connect \
+  --test-level RunSpecifiedTests --tests SomConsoleConnectTest --target-org <alias>
+```
+
+If the check succeeds, run the same command without `--dry-run`. A `Type is not visible: ConnectApi...` error here means the target cannot compile the optional classes. You can continue with the base console.
+
+`GET /services/apexrest/somconsole/features` reports `connect: false` on a fresh base-only install and `connect: true` once the optional class is deployed. On upgrades, skipping this step leaves any already-deployed `SomConsoleConnect` in place, so the endpoint can still report `true`. Deploying only `force-app` no longer installs or updates that class.
 
 ### 5. Deploy the app, tab and permission set
 
@@ -111,30 +131,15 @@ Check: `SELECT Assignee.Username FROM PermissionSetAssignment WHERE PermissionSe
 
 The app opens at `https://<mydomain>--c.my.salesforce.app/app/c__SOM_Console`. In the Order Management Lightning app, the App Launcher lists the tab as **Salesforce OM Operations Console** under **Items**, not Apps. Searching "SOM" finds nothing; search "Salesforce OM" or "Operations Console". The tab (`https://<mydomain>.lightning.force.com/lightning/n/SOM_Console_Web`) frames the same page.
 
-### If `SomConsoleConnect` doesn't compile
-
-`SomConsoleConnect` reads stock (`ConnectApi.OmnichannelInventoryService`) and delivery estimates (`ConnectApi.ExtendedCommerceDelivery`). An org without Omnichannel Inventory or Delivery Estimation fails with `Type is not visible: ConnectApi.OmnichannelInventoryService`, and `SomConsoleConnectTest` fails as a dependent. A deploy is all-or-nothing, so no class is deployed and no test runs. Deploy the four classes by name instead, with a dry run first (the same command without `--dry-run` is the real deploy):
-
-```bash
-sf project deploy start --dry-run --target-org <alias> \
-  --metadata ApexClass:SomConsoleRead --metadata ApexClass:SomConsoleReadTest \
-  --metadata ApexClass:SomConsoleAgent --metadata ApexClass:SomConsoleAgentTest \
-  --test-level RunSpecifiedTests --tests SomConsoleReadTest --tests SomConsoleAgentTest
-```
-
-Good: Succeeded, 4 components, 23 tests.
-
-The console's stock and delivery-estimate lookups don't work until `SomConsoleConnect` is deployed; its other views do.
-
 ### Redeploying after a front-end change
 
 Build the bundle again and deploy `uiBundles` only (step 5 without the other folders). Apex and the permission set need no redeploy for that.
 
 ## Check after a deploy
 
-Seen on a first install in a production org (Enterprise, no Omnichannel Inventory): the four-class Apex deploy created 4 classes and passed 23 tests, and step 5 deployed 51 components. The `AppMenuItem` query returned the app address, and the app and the Lightning tab both loaded the Operations Console, Dashboard, Service Console and Limits views. "Agent_Proposal__c not deployed" on the Operations Console is expected in an org without that object.
+On a first install in a production org (Enterprise, no Omnichannel Inventory), the four base Apex classes deployed with 23 passing tests. Step 5 deployed 51 components. The `AppMenuItem` query returned the app address, and the app and the Lightning tab both loaded the Operations Console, Dashboard, Service Console and Limits views. "Agent_Proposal__c not deployed" on the Operations Console is expected in an org without that object.
 
-1. **Deployment Status** (Setup): both deploys Succeeded, with the Apex tests passed.
+1. **Deployment Status** (Setup) shows the base deploys succeeded and Apex tests passed. If you deployed the optional Apex, verify that deployment and its test as well.
 2. **Open the app** at its address: the Operations Console, Dashboard, Service Console and Limits views show data. Leave Auto-refresh off on a large org: each panel is its own request.
 3. **An empty panel** can mean a permission or field-level-security gap instead of no data.
 4. **Large orgs:** aggregates go through UI API GraphQL because Apex caps a transaction at 50,000 scanned rows (`docs/apex-limits.md`). Check the Limits view on a large org before calling a change done.
@@ -145,7 +150,6 @@ Seen on a first install in a production org (Enterprise, no Omnichannel Inventor
 |---|---|---|
 | Not a valid Salesforce DX project | Ran `sf` from the repository root | `cd org/console-app` |
 | Apex dry run fails, `SomConsoleAgent` at 0% coverage | Only one test class listed | List both test classes |
-| `Type is not visible: ConnectApi...` | The org lacks Omnichannel Inventory or Delivery Estimation | The four-class deploy above |
 | No CustomTab named SOM_Console_Web | `tabs` left out of step 5 | Add the `tabs` folder |
 | No ApexClass named SomConsoleAgent | Step 5 dry run before step 4 is really deployed | Deploy the Apex first |
 | Can't change My Domain, "wait 15 minutes" | The Edge Network change is processing | Wait |

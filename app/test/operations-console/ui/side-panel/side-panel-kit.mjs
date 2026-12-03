@@ -21,7 +21,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { UI, T0, WIDE, openSession, until } from "../../../../tools/browser-kit.mjs";
 
-export const usd = (v) => v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+export const usd = (v) => v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'symbol' }).replace(/\u00a0/g, ' ');
 export const n = (v) => Number(v).toLocaleString('en-US');
 export const text = async (page, selector = '#drawer') => (await page.locator(selector).innerText()).replace(/\s+/g, ' ').trim();
 export const sample = (page, name, ...args) => page.evaluate(async ({ name, args }) => (await import(new URL('operations-console/console-demo.js', document.baseURI).href))[name](...args), { name, args });
@@ -50,20 +50,20 @@ export function panelTest(pw, name, run, options = {}) {
           const response = await route.fetch();
           const original = await response.text(), transport = /DEMO \? demo(?:Order|History|Record|Account)\([^)]*\) : await j\(/g;
           assert.equal([...original.matchAll(transport)].length, 4, 'all four drawer reads use the controlled async transport');
-          const source = original.replace(transport, 'await j(');
+          const source = original.replace(transport, 'await j(').replace('DEMO ? demoOutside(bucket) : ', '');
           await route.fulfill({ response, body: source + `
 const realCreateDrawers = createDrawers;
 createDrawers = (page) => {
   const state = { fixtures: {}, gates: {}, reads: [] };
   const read = async (url) => {
     const path = new URL(url, location.href).pathname.split('/').filter(Boolean);
-    const kind = path[1] === 'record' ? path[2] : path[3] === 'history' ? 'history' : path[1];
-    const id = decodeURIComponent(path[path[1] === 'record' ? 3 : 2]), key = kind + ':' + id;
+    const kind = path[1] === 'console' && path[2] === 'outside' ? 'outside' : path[1] === 'record' ? path[2] : path[3] === 'history' ? 'history' : path[1];
+    const id = kind === 'outside' ? new URL(url, location.href).searchParams.get('country') : decodeURIComponent(path[path[1] === 'record' ? 3 : 2]), key = kind + ':' + id;
     state.reads.push(key);
     const f = state.fixtures[key];
     if (f?.hold) await new Promise((resolve) => { state.gates[key] = resolve; });
     if (f?.error) throw new Error(f.error);
-    return structuredClone(f?.value ?? (kind === 'order' ? demoOrder(id) : kind === 'history' ? demoHistory(id) : kind === 'account' ? demoAccount(id) : demoRecord(kind, id)));
+    return structuredClone(f?.value ?? (kind === 'outside' ? demoOutside(id) : kind === 'order' ? demoOrder(id) : kind === 'history' ? demoHistory(id) : kind === 'account' ? demoAccount(id) : demoRecord(kind, id)));
   };
   const api = realCreateDrawers({ ...page, j: read });
   globalThis.__drawerUI = Object.assign(state, api);

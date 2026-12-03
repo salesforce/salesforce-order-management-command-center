@@ -527,3 +527,19 @@ test('map() puts each aliased value from the merged selection in the right colum
   const r = t.map(body('ProcessException', [{ OrderSummaryId: { value: '1Os1' }, OrderSummary: { OrderNumber: { value: '0001' }, AccountId: { value: '001A' }, Account: { Name: { value: 'Ann' } } }, Category: { value: 'Pay' }, Id: { count: { value: 3 } } }]));
   assert.deepEqual(r.records, [{ o: '1Os1', n: '0001', a: '001A', an: 'Ann', k: 'Pay', c: 3 }]);
 });
+
+
+test('world map aggregates preserve country aliases including country-only destinations', () => {
+  for (const [obj, fields, grouped, values] of [
+    ['OrderDeliveryGroupSummary', 'DeliverToState s, DeliverToCountry t', 'DeliverToState, DeliverToCountry', { DeliverToState: { value: null }, DeliverToCountry: { value: 'MX' } }],
+    ['FulfillmentOrder', 'FulfilledFromLocationId l, FulfilledToState s, FulfilledToCountry t', 'FulfilledFromLocationId, FulfilledToState, FulfilledToCountry', { FulfilledFromLocationId: { value: 'LOC' }, FulfilledToState: { value: null }, FulfilledToCountry: { value: 'CA' } }],
+    ['OrderSummary', 'BillingState s, BillingCountry t', 'BillingState, BillingCountry', { BillingState: { value: null }, BillingCountry: { value: 'NL' } }],
+  ]) {
+    const t = translate(`SELECT ${fields}, COUNT(Id) c FROM ${obj} GROUP BY ${grouped}`);
+    assert.ok(t, obj);
+    const r = t.map(body(obj, [{ ...values, Id: { count: { value: 7 } } }]));
+    assert.equal(r.records[0].s, null);
+    assert.ok(['MX', 'CA', 'NL'].includes(r.records[0].t));
+    assert.equal(r.records[0].c, 7);
+  }
+});

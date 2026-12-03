@@ -52,6 +52,8 @@ global with sharing class SomConsoleRead {
                 // policies: whether OM Service Console's order policy objects (org/policies) exist, from the schema, whatever the user can
                 // read, so the page can tell an org without policies from one whose policies this user can't see.
                 res.responseBody = Blob.valueOf(JSON.serialize(new Map<String, Object>{ 'connect' => Type.forName('SomConsoleConnect') != null,
+                    'multiCurrency' => UserInfo.isMultiCurrencyOrganization(),
+                    'defaultCurrencyIsoCode' => UserInfo.isMultiCurrencyOrganization() ? null : UserInfo.getDefaultCurrency(),
                     'policies' => Schema.getGlobalDescribe().containsKey('som_return_policy__c') }));
             } else {
                 fail(res, 404, 'NOT_FOUND', 'Unknown resource');

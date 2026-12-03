@@ -16,6 +16,18 @@
  */
 // Source ownership and stable deployment names. Used by hosts, builders and compatibility tests.
 export const PUBLIC_SOURCES = {
+  "console-i18n.js": "operations-console/console-i18n.js",
+  "command-i18n-en.js": "operations-console/i18n-en.js",
+  "command-i18n-es.js": "operations-console/i18n-es.js",
+  "command-i18n-fr.js": "operations-console/i18n-fr.js",
+  "ui-i18n.js": "shared/ui/i18n.js",
+  "om-user-settings.js": "shared/data/user-settings.js",
+  "currency-conversion.js": "shared/currency-conversion.js",
+  "om-currency-conversion.js": "shared/data/currency-conversion.js",
+  "om-currency-reports.js": "operations-console/data/currency-reports.js",
+  "console-currency.js": "operations-console/console-currency.js",
+  "currency.js": "shared/currency.js",
+  "om-currency-reads.js": "shared/data/currency-reads.js",
   "agent-panel.js": "shared/agent/agent-panel.js",
   "cities.js": "operations-console/cities.js",
   "console-banner.js": "operations-console/console-banner.js",
@@ -36,6 +48,10 @@ export const PUBLIC_SOURCES = {
   "console-service-view.js": "operations-console/console-service-view.js",
   "console-state.js": "operations-console/console-state.js",
   "design/index.html": "shared/design/index.html",
+  "world.js": "operations-console/world.js",
+  "console-places.js": "operations-console/console-places.js",
+  "om-world-places.js": "shared/data/world-places.js",
+  "om-world-projection.js": "shared/data/world-projection.js",
   "geo.js": "operations-console/geo.js",
   "index.html": "operations-console/index.html",
   "om-agent.js": "shared/agent/om-agent.js",
@@ -53,6 +69,7 @@ export const PUBLIC_SOURCES = {
   "om-display-facts.js": "shared/data/display-facts.js",
   "om-graphql.js": "shared/transport/om-graphql.js",
   "om-http.js": "shared/transport/om-http.js",
+  "om-map-address.js": "shared/data/map-address.js",
   "om-meter.js": "shared/transport/om-meter.js",
   "om-mode.js": "shared/transport/om-mode.js",
   "om-order-reads.js": "shared/data/order-reads.js",
@@ -65,6 +82,7 @@ export const PUBLIC_SOURCES = {
 };
 
 export const TOOL_SOURCES = {
+  "i18n-sync.mjs": "shared/i18n-sync.mjs",
   "license-headers.mjs": "shared/license-headers.mjs",
   "pixel-diff.mjs": "shared/pixel-diff.mjs",
   "static-site.mjs": "shared/static-site.mjs",
@@ -103,7 +121,7 @@ export function legacyModule(legacy, sources = PUBLIC_SOURCES) {
   const source = Object.hasOwn(sources, legacy) ? sources[legacy] : null;
   if (!source || CLASSIC_ASSETS.has(legacy)) return null;
   const spec = JSON.stringify(relativePath(legacy, source));
-  return `export * from ${spec};\n` + (/^service\/i18n-(?:en|es|fr)\.js$/.test(legacy) ? `export { default } from ${spec};\n` : '');
+  return `export * from ${spec};\n` + (/^(?:service\/i18n-|command-i18n-)(?:en|es|fr)\.js$/.test(legacy) ? `export { default } from ${spec};\n` : '');
 }
 export function sourcePath(legacy, sources = PUBLIC_SOURCES) {
   if (Object.hasOwn(sources, legacy)) return sources[legacy];

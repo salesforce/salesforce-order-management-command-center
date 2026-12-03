@@ -201,7 +201,7 @@ async function serveCanonical(res, u, asset) {
     const type = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8' }[asset.split('.').at(-1)];
     if (type) {
       const body = await readPublic(asset);
-      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': ['geo.js', 'cities.js'].includes(asset.split('/').at(-1)) ? 'max-age=86400' : 'no-store' });
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': ['geo.js', 'world.js', 'cities.js'].includes(asset.split('/').at(-1)) ? 'max-age=86400' : 'no-store' });
       return res.end(body);
     }
   }
@@ -227,7 +227,7 @@ async function serveOtherAssets(res, u, asset) {
   if (js) {
     let body;
     try { body = await readPublic(js[1]); } catch { return send(res, 404, { error: 'Not found' }); }
-    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': ['geo.js', 'cities.js'].includes(js[1]) ? 'max-age=86400' : 'no-store' });
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': ['geo.js', 'world.js', 'cities.js'].includes(js[1]) ? 'max-age=86400' : 'no-store' });
     return res.end(body);
   }
   // The design tokens both apps link, and the page that shows them (design/).

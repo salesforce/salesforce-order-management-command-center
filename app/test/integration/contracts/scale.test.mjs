@@ -18,6 +18,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from "../../support/source-view.mjs";
+import labels from '../../../public/operations-console/i18n-en.js';
 import { createCore } from "../../../public/operations-console/data/core.js";
 import { fakeOrg, SCHEMA } from "../../support/fake-org.mjs";
 
@@ -69,5 +70,9 @@ test('open process exceptions are New, Triaged or Paused', async () => {
 
 test('the page shows a note on capped panels', () => {
   const html = readFileSync(new URL("../../../public/operations-console/console-map-view.js", import.meta.url), 'utf8');
-  assert.match(html, /const perr = \(p\) => [^\n]*p\??\.capped/);
+  assert.match(html, /function perr\(p\) \{[\s\S]*?if \(!p\?\.capped\) return '';/);
+  assert.match(html, /map-view\.the_destination_query_limit_was_reached_so_these/);
+  assert.match(labels["map-view.the_destination_query_limit_was_reached_so_these"], /The destination query limit was reached/);
+  assert.match(html, /map-view\.based_on_the_first_2_000_rows_salesforce/);
+  assert.match(labels["map-view.based_on_the_first_2_000_rows_salesforce"], /Based on the first 2,000 rows Salesforce returns/);
 });

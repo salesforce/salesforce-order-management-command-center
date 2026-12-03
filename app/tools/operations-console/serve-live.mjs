@@ -27,7 +27,7 @@ import { buildLiveHtml, buildConsoleHtml } from "./build-live-artifact.mjs";
 import { TOOL } from "./artifact-connector.js";
 
 // What the page sends, each with only its own parameter. The API version in the page's URL gives way to the org's.
-const PATHS = [[/^\/query$/, 'q'], [/^\/sobjects\/\w+\/describe$/, null], [/^\/graphql$/, 'queryInput'],
+const PATHS = [[/^\/connect\/organization$/, null], [/^\/query$/, 'q'], [/^\/sobjects\/\w+\/describe$/, null], [/^\/graphql$/, 'queryInput'],
   [/^\/limits$/, null], [/^\/tooling\/query$/, 'q']]; // the last two: the Limits view's org limits and its Tooling API counts
 const bad = (m) => { throw Object.assign(new Error(m), { code: 400 }); };
 

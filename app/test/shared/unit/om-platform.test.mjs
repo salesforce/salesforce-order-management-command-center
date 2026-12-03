@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { createPlatform, parseLimits, orgDomainUrl } from "../../../public/operations-console/transport/platform.js";
 
 // A fake app domain: the CSRF resource, the Apex read endpoint and chatter/users/me; anything else is a 401 like the real one.
-function appDomain({ rows = [{ Id: '1Os000000000001AAA', OrderNumber: '00000001' }], expireOnce = false, expireGraphqlOnce = false, gql = { data: { ok: 1 } }, limitOn = null, translate = () => null, limitsHeader = null, onRequest, graphqlReads = false, translateRows, describeDoc } = {}) {
+function appDomain({ rows = [{ Id: '1Os000000000001AAA', OrderNumber: '00000001' }], currencyFeatures = {}, expireOnce = false, expireGraphqlOnce = false, gql = { data: { ok: 1 } }, limitOn = null, translate = () => null, limitsHeader = null, onRequest, graphqlReads = false, translateRows, describeDoc } = {}) {
   const calls = [];
   let expired = expireOnce, gqlExpired = expireGraphqlOnce;
   const fetchImpl = async (url, opts = {}) => {
@@ -52,7 +52,7 @@ function appDomain({ rows = [{ Id: '1Os000000000001AAA', OrderNumber: '00000001'
         : { status: 200, body: { totalSize: rows.length, done: true, records: rows, q: it.q } }) });
     }
     if (url.endsWith('/apexrest/somconsole/limits')) return json(200, { DailyApiRequests: { Max: 100000, Remaining: 99876 }, DataStorageMB: { Max: 10640, Remaining: -15636 } });
-    if (url.endsWith('/apexrest/somconsole/features')) return json(200, { connect: false });
+    if (url.endsWith('/apexrest/somconsole/features')) return json(200, { connect: false, ...currencyFeatures });
     if (url.endsWith('/apexrest/somconsole/limits?only=api')) return json(200, { DailyApiRequests: { Max: 100000, Remaining: 99876 } });
     if (url.includes('/apexrest/somconsole/query?q=')) return json(200, { totalSize: rows.length, done: true, records: rows });
     if (url.includes('/apexrest/somconsole/describe/OrderSummary')) return json(200, { name: 'OrderSummary', fields: [{ name: 'Id' }, { name: 'OrderNumber' }, { name: 'AccountId', relationshipName: 'Account', referenceTo: ['Account'] }] });
@@ -94,6 +94,16 @@ test('the two feature settings are answered from Apex (is SomConsoleConnect depl
   assert.deepEqual(await platform.request(q('DeliveryEstimationEnabled', 'OrderManagementSettings')), { records: [{ DeliveryEstimationEnabled: false }] });
   assert.deepEqual(await platform.request(q('IsOmniChannelInventoryEnabled', 'InventorySettings')), { records: [{ IsOmniChannelInventoryEnabled: false }] });
   await assert.rejects(platform.request(q('Password', 'User')), (e) => e.httpStatus === 404);
+});
+test('currency settings use the existing read-only Apex adapter without a personal-currency fallback', async () => {
+  for (const currencyFeatures of [{multiCurrency:false,defaultCurrencyIsoCode:'GBP'},{multiCurrency:true,defaultCurrencyIsoCode:'USD'}]) {
+    const {platform,calls}=appDomain({currencyFeatures});
+    assert.deepEqual(await platform.route('/api/currency'),{mode:currencyFeatures.multiCurrency?'multi':'single',defaultCurrency:currencyFeatures.multiCurrency?null:'GBP'});
+    assert.equal(calls.filter((r)=>r.url.endsWith('/apexrest/somconsole/features')).length,1);
+    assert.ok(calls.every((r)=>r.method==='GET'));
+  }
+  const {platform}=appDomain();
+  assert.equal((await platform.route('/api/currency')).mode,'unknown');
 });
 
 test('the org limits come from Apex OrgLimits in the REST /limits shape; ?only=api is the cheap poll', async () => {

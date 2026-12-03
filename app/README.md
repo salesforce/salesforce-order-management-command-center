@@ -124,3 +124,14 @@ Panels query OrderSummary, FulfillmentOrder, Shipment, ReturnOrder / ReturnOrder
 | `inventory` | `product` (SKU, code or Id), `range` | on hand, shipped (fulfilled or picked up) and in flight by location, demand by state |
 
 Order and case numbers match with or without leading zeros. Search text is escaped and capped at 80 characters. "Open" and "stuck" are defined once in `om-reads.js` (`OPEN_PE`, `OPEN_FO`, `STUCK`). Skills built on these reads copy the same queries, so changing a read changes what those skills ask.
+
+### World network map
+
+`?demo=1` includes destinations in Canada, Mexico, France, Germany, the Netherlands,
+Spain and Italy, plus GB, BR, AU, IN and JP. World/Americas/Europe/APAC select views;
+Reset (0) fits the network and demand. Zooming splits nearby location clusters while
+keeping location selection. Demand's Blank address and US state not recognized
+chips open the unplaced-order drawer; its order buttons open existing order details.
+Live queries preserve countries through every map layer and inventory fallback.
+Country-only destinations are plotted at country centers; countries outside the ten
+detailed datasets use country bubbles. Geography is bundled offline.

@@ -31,7 +31,7 @@ export function makeJCache(fetcher, { ttl = J_TTL, max = J_MAX, now = Date.now }
   const hits = new Map(), flying = new Map();
   let gen = 0; // a fetch that started before clear() must not put its answer back
   const get = (url, opts) => {
-    const check = opts === undefined ? jCheck(url) : null;
+    const check = opts === undefined ? jCheck(url.split('?')[0]) : null;
     if (!check) return fetcher(url, opts);
     const e = hits.get(url);
     if (e && now() - e.t < ttl) { hits.delete(url); hits.set(url, e); return Promise.resolve(e.v); }
@@ -39,7 +39,8 @@ export function makeJCache(fetcher, { ttl = J_TTL, max = J_MAX, now = Date.now }
     if (flying.has(url)) return flying.get(url);
     const g = gen;
     const p = fetcher(url).then((v) => {
-      if (g === gen && check(v)) { hits.set(url, { v, t: now() }); while (hits.size > max) hits.delete(hits.keys().next().value); }
+      const partialCurrency = /"status":"(?:limit-exceeded|unavailable)"|"mode":"unknown"|"excludedCount":[1-9]/.test(JSON.stringify(v));
+      if (g === gen && check(v) && !partialCurrency) { hits.set(url, { v, t: now() }); while (hits.size > max) hits.delete(hits.keys().next().value); }
       return v;
     }).finally(() => { if (flying.get(url) === p) flying.delete(url); });
     flying.set(url, p);

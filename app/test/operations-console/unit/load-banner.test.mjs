@@ -29,7 +29,7 @@ const body = (re) => consoleCode.match(re)?.[0] || assert.fail(String(re));
 
 test('the banner helpers are their own module and stand alone', () => {
   assert.ok(src.length > 300);
-  assert.doesNotMatch(src, /^import /m, 'console-banner.js stands alone');
+  assert.doesNotMatch(src.replace(/^import \{[^}]+\} from '\.\/console-i18n\.js';$/gm, ''), /^import /m, 'console-banner.js stands alone');
 });
 
 test('the title carries the open-exceptions count only while Live is on in the console', () => {
@@ -80,6 +80,26 @@ test('wiring: the banner has its own element, so renderNotice cannot hide it', (
   assert.doesNotMatch(body(/function renderNotice[\s\S]*?\n {2}\}/), /banner/);
   // Dashboard, Service and Limits give the view the 1fr row; with a banner there is one more row above it.
   assert.match(html, /\.app\.bnshown\.dashmode,\.app\.bnshown\.servicemode,\.app\.bnshown\.limitsmode\{grid-template-rows:auto auto 1fr\}/);
+});
+
+test('the first map loads share one country read and still render when the country is unavailable', async () => {
+  for (const country of [{ code: 'CA', name: 'Canada' }, null]) {
+    const { s, log, load, ok, fail } = rig({ orgCountryRequest: null });
+    const first = load(), second = load();
+    assert.deepEqual(log.urls, ['/api/console?range=90d', '/api/console/org-country', '/api/console?range=90d']);
+    const payload = { range: '90d', at: '2026-12-02T12:00:00Z' };
+    ok(0, payload); ok(2, payload);
+    await tick();
+    assert.equal(s.data, null, 'the initial view waits for the country');
+    if (country) ok(1, country);
+    else fail(1, Object.assign(new Error('Forbidden'), { status: 403 }));
+    await Promise.all([first, second]);
+    assert.deepEqual(s.data.orgCountry, country);
+    assert.deepEqual(log.banners, []);
+    const refreshed = load(); ok(3, payload); await refreshed;
+    assert.equal(log.urls.filter((url) => url === '/api/console/org-country').length, 1);
+    assert.deepEqual(s.data.orgCountry, country);
+  }
 });
 
 test('wiring: the banner text takes its labels from the payload helpers, never the pick', () => {

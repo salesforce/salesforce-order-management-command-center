@@ -25,7 +25,7 @@ import { consoleText, MODULES } from "../../support/console-source.mjs";
 const read = (f) => readFileSync(new URL(`../../../public/${f}`, import.meta.url), 'utf8');
 const tokens = read('tokens.css');
 // The console: the page and the console-*.js modules its script imports (console-source.mjs).
-const html = consoleText;
+const html = consoleText.replace(/ data-i18n(?:-attr)?="[^"]*"/g, '');
 const FILES = Object.fromEntries(['index.html', ...MODULES, 'agent-panel.js'].map((f) => [f, read(f)]));
 const sheet = (page) => page.slice(page.indexOf('<style>'), page.indexOf('</style>'));
 const lineOf = (s, i) => s.slice(0, i).split('\n').length;
@@ -150,7 +150,7 @@ test('console: a chip or segmented button says whether it is selected', () => {
 test('dialogs are named; the console moves focus into its drawer and Data map, and back out', () => {
   for (const [f, s] of Object.entries(FILES)) for (const m of s.matchAll(/<[a-z]+\b[^>]*role="dialog"[^>]*>/g)) assert.match(m[0], /aria-label(ledby)?="/, `${f}: ${m[0]}`);
   assert.match(html, /<div id="modal" class="modal hide" role="dialog" aria-modal="true" aria-label="Data map">/);
-  assert.equal([...html.matchAll(/\$\('#scrim'\)\.classList\.remove\('hide'\); enterLayer\(d\);/g)].length, 3, 'order, record and account drawers');
+  assert.equal([...html.matchAll(/\$\('#scrim'\)\.classList\.remove\('hide'\); enterLayer\(d\);/g)].length, 4, 'order, record, account and unplaced-order drawers');
   assert.match(html, /enterLayer\(\$\('#modal'\)\)/);
   assert.match(html, /function closeDrawer\(\) \{[^\n]*leaveLayer\(\$\('#drawer'\)\); \}/);
   assert.match(html, /function closeModal\(\) \{[^\n]*leaveLayer\(\$\('#modal'\)\); \}/);

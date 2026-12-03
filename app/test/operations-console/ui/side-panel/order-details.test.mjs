@@ -26,7 +26,7 @@ panelTest(pw, 'order facts and every line item match the payload', async ({ page
   assert.equal(await text(page, '#drawer .hd b'), o.OrderNumber);
   assert.equal(await text(page, '#drawer .hd .pill'), o.Status);
   const f = await facts(page);
-  for (const [key, value] of [['Total', usd(o.GrandTotalAmount)], ['Channel', o.SalesChannel?.SalesChannelName || '—'], ['Email', d.order.BillingEmailAddress], ['Bill to', 'Austin, TX']]) assert.equal(f[key], value, key);
+  for (const [key, value] of [['Total', usd(o.GrandTotalAmount)], ['Channel', o.SalesChannel?.SalesChannelName || '—'], ['Email', d.order.BillingEmailAddress], ['Bill to', [d.order.BillingCity, d.order.BillingState, d.order.BillingCountry].filter(Boolean).join(', ')]]) assert.equal(f[key], value, key);
   assert.equal(await page.locator('#drawer [data-acct]').textContent(), `${o.Account.Name} →`);
   const got = await rows(page, 'Line items');
   assert.equal(got.length, d.items.length);
@@ -53,7 +53,7 @@ panelTest(pw, 'order progress distinguishes approved partial fulfilled and cance
 
 panelTest(pw, 'empty order sections and absent optional fields show useful fallbacks', async ({ page }) => {
   const id = (await orders(page))[0].Id, d = await sample(page, 'demoOrder', id);
-  await fixture(page, 'order', id, { value: { ...d, order: { ...d.order, BillingEmailAddress: null, BillingCity: null, BillingState: null, SalesChannel: null }, items: [], fulfillmentOrders: [], exceptions: [], cases: [], returns: [], recordUrl: null } });
+  await fixture(page, 'order', id, { value: { ...d, order: { ...d.order, BillingEmailAddress: null, BillingCity: null, BillingState: null, BillingCountry: null, SalesChannel: null }, items: [], fulfillmentOrders: [], exceptions: [], cases: [], returns: [], recordUrl: null } });
   await open(page, 'OrderSummary', id);
   const f = await facts(page), content = await text(page);
   for (const key of ['Email', 'Bill to', 'Channel']) assert.equal(f[key], '—');

@@ -20,7 +20,7 @@ import { readFileSync } from "../../support/source-view.mjs";
 import { consoleText } from "../../support/console-source.mjs";
 
 // The Limits view's arithmetic (console-limits.js), run here; how the page uses it is read from index.html as text.
-const html = readFileSync(new URL("../../../public/operations-console/index.html", import.meta.url), 'utf8');
+const html = readFileSync(new URL("../../../public/operations-console/index.html", import.meta.url), 'utf8').replace(/ data-i18n(?:-attr)?="[^"]*"/g, '');
 const src = readFileSync(new URL("../../../public/operations-console/console-limits.js", import.meta.url), 'utf8');
 const L = await import("../../../public/operations-console/console-limits.js");
 // The view itself (console-limits-view.js), read as text: what it does with the page's mode and Live (page.mode(), page.live()).
@@ -28,7 +28,7 @@ const view = readFileSync(new URL("../../../public/operations-console/console-li
 
 test('the arithmetic is its own module and stands alone', () => {
   assert.ok(src.length > 500);
-  assert.doesNotMatch(src, /^import /m, 'console-limits.js stands alone');
+  assert.doesNotMatch(src.replace(/^import \{[^}]+\} from '\.\/console-i18n\.js';$/gm, ''), /^import /m, 'console-limits.js stands alone');
   for (const n of ['limFrac', 'limLevel', 'limCross', 'limProject', 'odoDigits', 'limBar', 'limRows', 'limGauges', 'limPoint', 'limBins']) assert.ok(L[n], n);
 });
 
@@ -144,7 +144,7 @@ test('nice axis maximums', () => {
 });
 
 test('wiring: four modes, #limits and ?mode=limits open the view, V cycles through it, Live stays off until chosen', () => {
-  const html = consoleText; // the page and the console's views
+  const html = consoleText.replace(/ data-i18n(?:-attr)?="[^"]*"/g, ''); // the page and the console's views
   assert.match(html, /const MODES = \['console', 'dashboard', 'service', 'limits'\]/);
   assert.match(html, /<button data-m="limits">Limits<\/button>/);
   assert.match(html, /id="limits"/);

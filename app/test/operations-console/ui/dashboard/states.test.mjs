@@ -26,7 +26,7 @@ dashTest(pw, 'orders', 'empty bars zero denominators blank reasons and missing c
   await patch(page, 'orders', { channels: ok([]), lines: ok({ cur, prev: null }), cancelled: ok({ value: 0, products: [], capped: true }), cancelReasons: ok([{ key: '(blank)', n: 1 }]), cancelWhen: ok([]), objects: { ...d.objects, OrderItemSummaryChange: false } });
   assert.match(await text(page, '#pChannels'), /Nothing in this period/);
   await stats(page, 'pBasket', [['Items per order', '—'], ['Lines per order', '—'], ['Avg unit price', '—'], ['Discount rate', '—']]);
-  await stats(page, 'pCancel', [['Cancel rate', '—'], ['Units cancelled', '0'], ['Cancelled value', '$0'], ['Before fulfillment', '—']]);
+  await stats(page, 'pCancel', [['Cancel rate', '—'], ['Units cancelled', '0'], ['Cancelled value', '$0.00'], ['Before fulfillment', '—']]);
   assert.match(await text(page, '#pCancel'), /newest 2,000 lines/);
   assert.equal(await text(page, '#pCancel .lab'), '(no reason)');
   assert.match(await text(page, '#pChanges'), /OrderItemSummaryChange is not available in this org/);
@@ -67,15 +67,15 @@ dashTest(pw, 'fulfillment', 'empty locations unmeasurable carriers and missing o
 dashTest(pw, 'payments', 'failed canceled declined and voided amounts never enter stages', async ({ page }) => {
   const failures = Object.fromEntries(['Failed', 'Canceled', 'Cancelled', 'Declined', 'Voided'].map((key) => [key, { c: 1, a: 1000 }]));
   await patch(page, 'payments', { money: ok({ auth: { Processed: { c: 1, a: 100 }, ...failures }, pay: { Processed: { c: 1, a: 75 }, ...failures }, ref: { Processed: { c: 1, a: 15 }, ...failures }, inv: { a: 80, b: 5, c: 1 }, objects: { PaymentAuthorization: true, Payment: true, Invoice: true, Refund: true } }) });
-  await stats(page, 'pMoney', [['Capture rate', '75%'], ['Refund rate', '20%'], ['Open invoice balance', '$5'], ['Failed', '5']]);
-  await bars(page, '#pMoney', [{ key: 'Authorized', n: 100, s: '' }, { key: 'Captured', n: 75, s: '75% of auth' }, { key: 'Invoiced', n: 80, s: '80% of auth' }, { key: 'Refunded', n: 15, s: '20% of capt.' }], { fmt: (v) => `$${v}`, share: false });
+  await stats(page, 'pMoney', [['Capture rate', '75%'], ['Refund rate', '20%'], ['Open invoice balance', '$5.00'], ['Failed', '5']]);
+  await bars(page, '#pMoney', [{ key: 'Authorized', n: 100, s: '' }, { key: 'Captured', n: 75, s: '75% of auth' }, { key: 'Invoiced', n: 80, s: '80% of auth' }, { key: 'Refunded', n: 15, s: '20% of capt.' }], { fmt: (v) => `$${v.toFixed(2)}`, share: false });
   await checkCsv(page, 'pMoney', 'mtd', [['stage', 'amount'], ['Authorized', 100], ['Captured', 75], ['Invoiced', 80], ['Refunded', 15]]);
 });
 
 dashTest(pw, 'payments', 'no outstanding balances zero rates and missing payment objects', async ({ page }) => {
   const empty = { orders: 0, docs: 0, amount: 0, top: [] };
   await patch(page, 'payments', { settlement: ok({ unpaid: empty, unrefunded: empty, noInvoice: 0 }), money: ok({ auth: {}, pay: {}, ref: {}, inv: { a: 0, b: 0, c: 0 }, objects: { Invoice: true } }) });
-  await stats(page, 'pMoney', [['Capture rate', '—'], ['Refund rate', '—'], ['Open invoice balance', '$0'], ['Failed', '0']]);
+  await stats(page, 'pMoney', [['Capture rate', '—'], ['Refund rate', '—'], ['Open invoice balance', '$0.00'], ['Failed', '0']]);
   assert.match(await text(page, '#pMoney'), /not in org/);
   assert.match(await text(page, '#pUnpaid'), /Every invoice on a shipped order in this period is paid/);
   assert.match(await text(page, '#pUnrefunded'), /Every credit memo in this period has been refunded/);

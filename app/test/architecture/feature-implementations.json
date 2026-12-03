@@ -1,0 +1,111 @@
+{
+  "console-dash-view.js": {
+    "workItem": "W-24978046",
+    "reason": "Report Command Center summaries in corporate currency with Salesforce-configured rates, original-currency breakdowns and a conversion indication; preserve single currency and Service.",
+    "sha256": "e463273672e5ad203874ba3e4b0b51e8968546581b6a778aace3aa797e2670ff",
+    "tests": [
+      "shared/unit/currency-conversion.test.mjs",
+      "operations-console/unit/corporate-currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs"
+    ]
+  },
+  "console-demo.js": {
+    "workItem": "W-25107077",
+    "reason": "Add the Canada example for the Operations map alongside the existing demo currency scenarios.",
+    "sha256": "e17482f7e93a81196efc3ff4643f4bbd75970f1ba3d1ce0b8e445ab7dd963bda",
+    "tests": [
+      "shared/unit/currency-conversion.test.mjs",
+      "operations-console/unit/corporate-currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs",
+      "operations-console/integration/world-countries.test.mjs",
+      "operations-console/unit/world-map.test.mjs",
+      "operations-console/ui/operation-console/map-view.test.mjs"
+    ]
+  },
+  "console-drawers.js": {
+    "workItem": "W-24930990",
+    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
+    "sha256": "7b55b19fa7b4558931f89dc7a377297610185fea5c63805e2a78d725b7b9649e",
+    "tests": [
+      "shared/unit/currency.test.mjs",
+      "operations-console/integration/currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs"
+    ]
+  },
+  "console-jcache.js": {
+    "workItem": "W-24930990",
+    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
+    "sha256": "9d72e5744d2a554be5b61de91e9586020b7d0b3367903ea208bf5bcfca751b23",
+    "tests": [
+      "shared/unit/currency.test.mjs",
+      "operations-console/integration/currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs"
+    ]
+  },
+  "console-kit.js": {
+    "workItem": "W-24978046",
+    "reason": "Retain currency symbols for confirmed single-currency orgs and ISO codes for multi-currency or unknown org modes using the shared formatter.",
+    "sha256": "bdaad03040274ec08c629b8f13d90202f2da247d56a89190966e69c63c47661b",
+    "tests": [
+      "shared/unit/currency.test.mjs",
+      "operations-console/unit/console-currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs"
+    ]
+  },
+  "console-map-view.js": {
+    "workItem": "W-25107077",
+    "reason": "Share the org-country initial viewport and map presets across all layers, with viewport persistence, while retaining the existing currency breakdowns.",
+    "sha256": "e2a1a462308d2636d18983c74cebe7fac206f9be98d99c5645eebc4e622698a7",
+    "tests": [
+      "shared/unit/currency-conversion.test.mjs",
+      "operations-console/unit/corporate-currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs",
+      "operations-console/integration/world-countries.test.mjs",
+      "operations-console/unit/world-map.test.mjs",
+      "operations-console/ui/operation-console/map-view.test.mjs"
+    ]
+  },
+  "console-service-view.js": {
+    "workItem": "W-24930990",
+    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
+    "sha256": "945dd257dcdc013dfe239ce2cbeba17b7819569f707e9ac073d4d9aa1ccbc07e",
+    "tests": [
+      "shared/unit/currency.test.mjs",
+      "operations-console/integration/currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs"
+    ]
+  },
+  "index.html": {
+    "workItem": "W-25107077",
+    "reason": "Load the Company Information country for the Operations map and expose its shared presets, while retaining record-currency reporting.",
+    "sha256": "f7eeeead1e07ca5b741ae5c06f368d421d19a75a60e6e9fc51532b86cfe5b734",
+    "tests": [
+      "shared/unit/currency.test.mjs",
+      "operations-console/integration/currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs",
+      "operations-console/integration/world-countries.test.mjs",
+      "operations-console/unit/world-map.test.mjs",
+      "operations-console/ui/operation-console/map-view.test.mjs"
+    ]
+  },
+  "om-core-dashboard.js": {
+    "workItem": "W-24978046",
+    "reason": "Report Command Center summaries in corporate currency with Salesforce-configured rates, original-currency breakdowns and a conversion indication; preserve single currency and Service.",
+    "sha256": "79b4d985ff00bdeb1f67337b9a7b391050d7bd610eb7e5153d61a43220140709",
+    "tests": [
+      "shared/unit/currency-conversion.test.mjs",
+      "operations-console/unit/corporate-currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs"
+    ]
+  },
+  "om-reads.js": {
+    "workItem": "W-24930990",
+    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
+    "sha256": "6645214219ce4067471884f71ef08cebea17ef10ced1f1310aa491e0e8a46cc9",
+    "tests": [
+      "shared/unit/currency.test.mjs",
+      "operations-console/integration/currency.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs"
+    ]
+  }
+}
