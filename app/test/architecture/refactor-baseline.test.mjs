@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { testFiles } from "../../tools/ci-test-files.mjs";
 import { inventoryProblems } from "./inventory-kit.mjs";
+import { testRenames, testRenameCounts } from "../../tools/shared/test-moves.mjs";
 
 const root = new URL("../../../", import.meta.url);
 const baseline = JSON.parse(readFileSync(new URL("./refactor-baseline.json", import.meta.url), 'utf8'));
@@ -35,7 +36,7 @@ test('every pre-refactor test remains present or has an explicit owned move', ()
   const { unit, ui } = testFiles();
   // All three markers are removed by the existing public git-archive contract. Losing one source marker cannot mask tests.
   const publicExport = ['.gitattributes', '.strata.yml', 'app/tools/internal/'].every((p) => !existsSync(new URL(p, root)));
-  assert.deepEqual(inventoryProblems(baseline, [...unit, ...ui], { publicExport }), []);
+  assert.deepEqual(inventoryProblems(baseline, [...unit, ...ui], { publicExport, renames: testRenames }), []);
 });
 
 for (const [file, expected] of Object.entries(baseline.compatibilityExports)) {
@@ -90,4 +91,37 @@ test('archive exclusions are explicit and cannot hide a missing public test', ()
 test('duplicate discovery and invalid ownership fail the inventory guard', () => {
   assert.ok(inventoryProblems(sample(), [original, original]).some((p) => p.includes('more than once')));
   assert.ok(inventoryProblems(sample({ testOwners: { [original]: 'unknown' } }), [original]).some((p) => p.includes('Unknown owner')));
+});
+
+const UI = 'app/test/operations-console/ui/';
+const renamedDirs = { [UI + 'operation-console/']: UI + 'map-view/', [UI + 'service-console/']: UI + 'customer-service-view/' };
+
+test('W-25129729 renames: each manifest entry moved cleanly, one to one, and none was dropped', () => {
+  const { unit, ui } = testFiles();
+  const browser = new Set(ui);
+  const targets = Object.values(testRenames);
+  assert.equal(new Set(targets).size, targets.length, 'two files map to one target');
+  for (const [from, to] of Object.entries(testRenames)) {
+    const dir = Object.keys(renamedDirs).find((d) => from.startsWith(d));
+    assert.ok(dir, `unexpected rename source: ${from}`);
+    assert.equal(to, renamedDirs[dir] + from.slice(dir.length), `${from} must keep its file name`);
+    assert.ok(!existsSync(new URL(from, root)), `old path still exists: ${from}`);
+    assert.ok(browser.has(to), `new path is not discovered as a browser suite: ${to}`);
+    assert.ok(!unit.includes(to), `new path is also in the unit list: ${to}`);
+  }
+});
+
+test('W-25129729 renames: the manifest still has every file each folder was renamed from', () => {
+  // Files added after the baseline carry no baseline case, so only this count notices an entry dropped from the manifest.
+  for (const [dir, count] of Object.entries(testRenameCounts)) {
+    const into = UI + dir + '/';
+    assert.equal(Object.values(testRenames).filter((to) => to.startsWith(into)).length, count, dir);
+  }
+});
+
+test('baseline moves still name the paths they were recorded against, not the W-25129729 destinations', () => {
+  for (const target of Object.values(baseline.moves)) {
+    assert.ok(!target.includes('/ui/map-view/') && !target.includes('/ui/customer-service-view/'), target);
+  }
+  for (const target of Object.values(baseline.moves)) if (testRenames[target]) assert.ok(existsSync(new URL(testRenames[target], root)), target);
 });

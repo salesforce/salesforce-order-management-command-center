@@ -332,87 +332,6 @@ export function demoAccount(id) {
       tiers: [{ LoyaltyTier: { Name: ['Platinum', '', 'Gold', 'Silver', 'Base'][k] } }], points: [{ Name: 'Points', PointsBalance: [18420, 0, 6210, 880, 410][k], TotalPointsAccrued: [61840, 0, 21730, 3310, 410][k], TotalPointsRedeemed: [43420, 0, 15520, 2430, 0][k] }] }] },
   };
 }
-// Service tab samples: the first six demo customers, with queue items tied to the console's sample orders so the drawers match.
-export const DEMO_SVC = DEMO_ACCTS.slice(0, 6).map((name, i) => { const k = i % 5; return { accountId: 'DACC' + String(i).padStart(11, '0'), name,
-  email: ['avery@example.com', 'orders@northwind.example', 'jordan.diaz@example.com', 'sam.patel@example.com', 'riley@example.com'][k], phone: `(512) 555-01${String(10 + i)}`,
-  city: ['Austin', 'Chicago', 'Denver', 'Seattle', 'Atlanta'][k], state: ['TX', 'IL', 'CO', 'WA', 'GA'][k] }; });
-export function demoService(r) {
-  const fixture = currencyFixture();
-  if (fixture) return {range:r,items:fixture.ledger.OrderSummary.slice(0,5).map((o,i)=>({kind:'exception',key:`${o.Id}|Payment`,id:`DPE${String(100+i).padStart(12,'0')}`,number:`PE-${100+i}`,subject:'Review payment status',category:'Payment',priority:'Medium',count:1,at:o.OrderedDate,owner:{name:'Automated Process',person:false},order:{id:o.Id,number:o.OrderNumber},account:{id:o.AccountId,name:o.Account.Name},fromExceptions:[]})),truncated:false,objects:{ProcessException:true,Case:true},errors:[],at:new Date().toISOString()};
-  const os = demoData().stream.data.slice(0, 30), now = Date.now(), h = (n) => new Date(now - n * 3600000).toISOString();
-  const AP = { name: 'Automated Process', person: false }, person = (i) => ({ name: ['Dana Agent', 'Lee Morgan', 'Priya Shah'][i % 3], person: true });
-  const acct = (o) => o.AccountId ? { id: o.AccountId, name: o.Account.Name } : null;
-  const MSG = { 'Transfer Reservation': 'Transfer reservation failed for the requested location\nretry scheduled', Fulfillment: 'Fulfillment order could not be allocated', Payment: 'Payment capture declined by the gateway', Routing: 'No location can fulfil every line', Returns: 'Return order is waiting on inspection' };
-  const groups = Array.from({ length: 16 }, (_, i) => {
-    const o = os[(i * 7) % 30], cat = i < 4 ? 'Transfer Reservation' : ['Fulfillment', 'Payment', 'Routing', 'Returns'][i % 4];
-    return { kind: 'exception', key: `${o.Id}|${cat}`, id: 'DPE' + String(i).padStart(12, '0'), number: 'PE-' + (9100 + i), subject: MSG[cat], category: cat,
-      priority: ['Low', 'Medium', 'Low', 'Low', 'High', 'Critical', 'Medium', 'High'][i % 8], severity: null, count: i < 4 ? [8321, 412, 96, 18][i] : 1 + (i % 3),
-      at: h(i < 12 ? 2 + i * 5 : 24 * (20 + i * 3)), owner: i % 4 === 1 ? person(i) : AP, order: { id: o.Id, number: o.OrderNumber }, account: acct(o), fromExceptions: [] };
-  });
-  const SUBJ = ['Where is my order?', 'Item arrived damaged', 'Charged twice', 'Change delivery address', 'Missing item in package', 'Refund not received', 'Wrong size shipped', 'Cancel my order', 'Gift receipt request'];
-  const cases = SUBJ.map((s, n) => { const o = os[n * 2 + 1]; return { kind: 'case', key: 'DCS' + n, id: 'DCS' + String(n).padStart(12, '0'), number: '0000' + (1042 + n), subject: s, category: ['Order Status', 'Damage', 'Billing', 'Delivery', 'Fulfillment', 'Billing', 'Returns', 'Order Change', 'General'][n],
-    priority: ['High', 'Medium', 'High', 'Low', 'Medium', 'High', 'Low', 'Medium', 'Low'][n], severity: null, count: 1, at: h(1 + n * 9), owner: n % 3 === 2 ? AP : person(n),
-    order: n === 8 ? null : { id: o.Id, number: o.OrderNumber }, account: n === 5 ? null : acct(o), fromExceptions: n === 0 ? [{ category: 'Fulfillment', count: 3 }] : n === 3 ? [{ category: 'Fulfillment', count: 1 }] : [] }; });
-  const hours = { today: 24, '7d': 168, '30d': 720, '90d': 2160, '6m': 4380, '1y': 8760 }[r] ?? Infinity, PR = { Critical: 0, High: 1, Medium: 2, Low: 3 };
-  const items = [...cases, ...groups].filter((x) => now - new Date(x.at) <= hours * 3600000)
-    .sort((a, b) => (PR[a.priority] ?? 4) - (PR[b.priority] ?? 4) || String(b.at).localeCompare(String(a.at)));
-  return { range: r in { today: 1, '7d': 1, '30d': 1, '90d': 1, '6m': 1, '1y': 1, all: 1 } ? r : '90d', items, truncated: false, objects: { ProcessException: true, Case: true }, errors: [], at: new Date().toISOString() };
-}
-export function demoSearch(q) {
-  const t = String(q || '').trim().toLowerCase(); if (t.length < 2) return [];
-  const byOrder = demoData().stream.data.slice(0, 30).filter((o) => o.OrderNumber.startsWith(t)).slice(0, 5).map((o) => { const c = DEMO_SVC.find((x) => x.accountId === o.AccountId) || { accountId: o.AccountId, name: o.Account.Name };
-    return { accountId: c.accountId, name: c.name, email: c.email ?? null, city: c.city ?? null, state: c.state ?? null, matched: `Order ${o.OrderNumber}`, orderId: o.Id }; });
-  const rest = DEMO_SVC.map((c) => ({ c, m: c.email.toLowerCase() === t ? 'Email' : c.email.toLowerCase().includes(t) ? 'Email' : c.name.toLowerCase().includes(t) ? 'Name' : c.phone.replace(/\D/g, '').includes(t.replace(/\D/g, '') || '§') ? 'Phone' : null }))
-    .filter((x) => x.m && !byOrder.some((b) => b.accountId === x.c.accountId)).map(({ c, m }) => ({ accountId: c.accountId, name: c.name, email: c.email, city: c.city, state: c.state, matched: m, orderId: null }));
-  return [...byOrder, ...rest].slice(0, 10);
-}
-export function demoChat(id, cust) {
-  const name = String(cust?.account?.Name || 'Avery Chen').split(' ')[0];
-  return { chat: { Id: id, Name: '00000812', Status: 'Completed' }, recordUrl: null, entries: [
-    { kind: 'system', text: 'Chat Started: Monday, September 28, 2026, 09:14:02 (-0500)' },
-    { kind: 'message', at: '3s', who: 'Order Bot', text: `Hello, ${name}! Please select which action I can help you with today:` },
-    { kind: 'message', at: '4s', who: 'Order Bot', text: '', buttons: ['View Recent Orders', 'Cancel a Recent Order', 'Return a Recent Order', 'Transfer To Agent'] },
-    { kind: 'message', at: '12s', who: name, text: 'Transfer To Agent' },
-    { kind: 'system', text: 'Chat Transferred From Order Bot To Dana Agent' },
-    { kind: 'message', at: '41s', who: 'Dana Agent', text: "Hi! I can see your order is waiting on a transfer between stores. Let me check what's holding it." },
-    { kind: 'message', at: '1m 20s', who: name, text: 'Thanks. I was charged twice too.\nCan you look at that?' },
-    { kind: 'message', at: '2m 5s', who: 'Dana Agent', text: "I've opened a case for the duplicate charge. You'll get an email within a day." },
-  ] };
-}
-export function demoCustomer(id, focus) {
-  const fixture = currencyFixture();
-  if (fixture) {
-    const {ledger,context} = fixture, orders=ledger.OrderSummary.filter((r)=>r.AccountId===id).map((o)=>({...o,focus:o.Id===focus,shipTo:null,exceptions:[],items:ledger.OrderItemSummary.filter((r)=>r.OrderSummaryId===o.Id).map((r)=>({id:r.Id,name:r.Name,ordered:r.QuantityOrdered,fulfilled:r.QuantityOrdered,canceled:r.QuantityCanceled,returned:r.QuantityReturned,total:r.TotalPrice,currency:r.CurrencyIsoCode})),fulfillmentOrders:[]}));
-    return {account:{Id:id,Name:DEMO_ACCTS[0],IsPersonAccount:true},currency:context,attention:{cases:[],exceptions:[]},orders,cases:[],returns:{list:ledger.ReturnOrder.filter((r)=>r.AccountId===id),refunded:groupMoney(ledger.Refund.filter((r)=>r.AccountId===id),context,'Amount'),credited:groupMoney(ledger.CreditMemo.filter((r)=>r.AccountId===id),context,'TotalAmount')},chats:[],objects:{OrderSummary:true,Case:true,ProcessException:true,ReturnOrder:true,LiveChatTranscript:true,Shipment:false},at:new Date().toISOString()};
-  }
-  const c = DEMO_SVC.find((x) => x.accountId === id) || { accountId: id, name: DEMO_ACCTS[Number(id.slice(4)) % DEMO_ACCTS.length] || 'Sample customer', email: null, phone: null, city: null, state: null };
-  const now = Date.now(), h = (n) => new Date(now - n * 3600000).toISOString(), q = demoService('all').items.filter((x) => x.account?.id === id);
-  const mine = demoData().stream.data.slice(0, 30).filter((o) => o.AccountId === id).slice(0, 10);
-  const groups = q.filter((x) => x.kind === 'exception').map((x) => ({ order: x.order, category: x.category, count: x.count, at: x.at, id: x.id, number: x.number, message: x.subject, priority: x.priority, severity: x.severity }));
-  const open = q.filter((x) => x.kind === 'case').map((x) => ({ Id: x.id, CaseNumber: x.number, Subject: x.subject, Type: x.category, Status: 'New', Priority: x.priority, IsClosed: false, CreatedDate: x.at, Owner: { Name: x.owner.name }, order: x.order }));
-  const goods = [['Rain shell', 'NW-4471', 189], ['Trail runner', 'NW-2210', 139], ['Merino tee', 'NW-1180', 48], ['Trek socks 3-pack', 'NW-0912', 24]];
-  const orders = mine.map((o, i) => {
-    const items = goods.slice(0, 2 + (i % 3)).map(([name, code, price], k) => { const q = 1 + ((i + k) % 2), cx = i % 4 === 3 && k === 0 ? 1 : 0, rt = i % 5 === 2 && k === 1 ? 1 : 0, fs = ['Allocated', 'Pickpack', 'Fulfilled'][i % 3];
-      return { id: `DOI${k}${o.Id.slice(5)}`, name, code, status: cx ? 'CANCELED' : 'ORDERED', ordered: q, fulfilled: fs === 'Fulfilled' ? q - cx : 0, canceled: cx, returned: rt, total: price * (q - cx) }; });
-    const fs = ['Allocated', 'Pickpack', 'Fulfilled'][i % 3];
-    return { ...o, focus: o.Id === focus, shipTo: { name: c.name, city: c.city, state: c.state, method: i % 2 ? '2-Day Express' : 'Ground' }, items,
-      fulfillmentOrders: [{ Id: 'DFO' + o.Id.slice(4), FulfillmentOrderNumber: 'FO-0' + o.OrderNumber, Status: fs, FulfilledFromLocation: { Name: ['Dallas DC', 'Reno DC', 'Columbus DC'][i % 3] }, DeliveryMethod: { Name: i % 2 ? '2-Day Express' : 'Ground' }, OrderSummaryId: o.Id,
-        FulfilledToCity: c.city, FulfilledToState: c.state, CreatedDate: h(30 + i * 20), LastModifiedDate: h(i % 3 === 0 ? 80 : 6),
-        items: items.map((l) => ({ id: l.id, name: l.name, quantity: l.ordered - l.canceled, original: l.ordered })),
-        shipments: i % 3 === 1 ? [{ Id: 'DSH' + o.Id.slice(4), ShipmentNumber: 'SH-' + o.OrderNumber, Status: 'In Transit', Provider: 'UPS', TrackingNumber: '1Z999AA1' + o.OrderNumber, TrackingUrl: null, ExpectedDeliveryDate: new Date(now + 2 * 864e5).toISOString() }]
-          : i % 3 === 2 ? [{ Id: 'DSH' + o.Id.slice(4), ShipmentNumber: 'SH-' + o.OrderNumber, Status: 'Delivered', Provider: 'FedEx', TrackingNumber: '7749' + o.OrderNumber, TrackingUrl: null, ActualDeliveryDate: h(20) }] : [] }],
-    exceptions: groups.filter((g) => g.order.id === o.Id) };
-  });
-  const closed = { Id: 'DCS9' + id.slice(-11), CaseNumber: '00001001', Subject: 'Question about sizing', Type: 'General', Status: 'Closed', Priority: 'Low', IsClosed: true, CreatedDate: h(24 * 40), Owner: { Name: 'Lee Morgan' }, order: null };
-  return {
-    account: { Id: id, Name: c.name, PersonEmail: c.email, Phone: c.phone, BillingCity: c.city, BillingState: c.state, IsPersonAccount: true },
-    attention: { cases: open, exceptions: groups }, orders, cases: [...open, closed],
-    returns: { list: mine.length ? [{ Id: 'DRO' + id.slice(-11), ReturnOrderNumber: 'RO-' + mine[0].OrderNumber, Status: 'Submitted', GrandTotalAmount: 89, CreatedDate: h(30), OrderSummaryId: mine[0].Id, OrderSummary: { OrderNumber: mine[0].OrderNumber } }] : [], refunded: 120, credited: 45 },
-    chats: [{ Id: 'DLC' + id.slice(-11), Name: '00000812', Status: 'Completed', StartTime: h(26), Owner: { Name: 'Dana Agent' }, CaseId: open[0]?.Id ?? null, Case: open[0] ? { CaseNumber: open[0].CaseNumber } : null, Order_Summary_Id__c: mine[0]?.Id ?? null }],
-    objects: { OrderSummary: true, Case: true, ProcessException: true, ReturnOrder: true, LiveChatTranscript: true, Shipment: true },
-    recordUrl: null, instanceUrl: null, at: new Date().toISOString(),
-  };
-}
 export function demoRecord(obj, id) {
   const fixture = currencyFixture(), record = fixture?.ledger[obj]?.find((r)=>r.Id===id);
   if(record)return {record,related:{},recordUrl:null};
@@ -423,6 +342,7 @@ export function demoRecord(obj, id) {
   const cs = byOrder('caseStream')[0];
   if (obj === 'ProcessException' && cs) Object.assign(r, { CaseId: cs.Id, Case: { CaseNumber: cs.CaseNumber, Status: cs.Status, Subject: cs.Subject } });
   r.AccountId ??= (src.orderPool || src.stream.data).find((o) => o.Id === r.OrderSummaryId)?.AccountId;
+  if (obj === 'FulfillmentOrder') r.FulfilledFromLocationId ??= src.network.data.find((l) => l.name === r.FulfilledFromLocation?.Name)?.id;
   if (obj === 'Case') r.Description = 'Customer contacted us about this order. Linked exceptions below.';
   const related = { Case: { exceptions: byOrder('exceptions') }, FulfillmentOrder: { lines, shipments: byOrder('shStream'), exceptions: byOrder('exceptions'),
     routing: { location: r.FulfilledFromLocation?.Name, why: 'Highest Single Location Score', whyTip: 'The highest scoring single location.', score: 178.1, scoreTip: 'A score that shows how well this location matched the routing rules. Higher scoring locations are prioritized.', filled: '3 of 3',
@@ -616,7 +536,7 @@ function demoReportingContext(mode, scenario) {
     mode: scenario === 'single-gbp' ? 'single' : 'multi',
     defaultCurrency: scenario === 'single-gbp' ? 'GBP' : null,
   };
-  if (context.mode === 'multi' && mode !== 'service') {
+  if (context.mode === 'multi') {
     context.reporting = scenario === 'rates-unavailable'
       ? { status: 'unavailable' }
       : { status: 'complete', currency: scenario === 'corporate-gbp' ? 'GBP' : 'USD',
@@ -631,12 +551,12 @@ function demoReportingContext(mode, scenario) {
     'ranking-breakdown': { status: 'complete', currency: 'GBP', rates: { GBP: 1, USD: 1, EUR: 1 } },
     'metric-validation': { status: 'complete', currency: 'USD', rates: { USD: 1, CAD: '1.25' } },
   };
-  if (mode !== 'service' && overrides[scenario]) context.reporting = overrides[scenario];
+  if (overrides[scenario]) context.reporting = overrides[scenario];
   return context;
 }
 export async function demoCurrencyPayload(mode, want, scope = null, scenario = demoCurrencyScenario()) {
   const payload =
-    mode === 'dashboard' ? demoDash(want, scope) : mode === 'console' ? demoData(want, scope) : demoService(want);
+    mode === 'dashboard' ? demoDash(want, scope) : demoData(want, scope);
   const context = demoReportingContext(mode, scenario);
   if (!scenario) return { ...payload, currency: { mode: 'single', defaultCurrency: 'USD' } };
   const ledger = demoCurrencyLedger(

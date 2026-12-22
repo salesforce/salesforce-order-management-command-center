@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import { loadPlaywright } from "../../../../tools/browser-kit.mjs";
 import { PERIOD_LABEL, PRIOR_LABEL } from "../../../../public/operations-console/console-labels.js";
-import { dashTest, data, patch, n, usd, text, choosePeriod, chart, calendar, checkCsv } from "./dashboard-kit.mjs";
+import { dashTest, data, patch, n, usd, text, chooseDomain, choosePeriod, chart, calendar, checkCsv } from "./dashboard-kit.mjs";
 const pw = await loadPlaywright();
 const labels = ['Orders', 'Order value', 'Avg order value', 'Returns', 'Refunds issued', 'Process exceptions'];
 function cards(d) {
@@ -40,8 +40,9 @@ for (const [i, label] of labels.entries()) dashTest(pw, 'orders', `${label} KPI`
   assert.deepEqual((await readCards(page))[i], cards(await data(page))[i], 'label, value, comparison and source/detail');
 });
 
-dashTest(pw, 'returns', 'every period updates cards dates grain and export', async ({ page, step }) => {
+dashTest(pw, 'orders', 'every period updates order KPIs and returns dates grain and export', async ({ page, step }) => {
   for (const period of ['mtd', '1y', 'today', '6m', 'qtd', 'ytd', 'all']) {
+    await chooseDomain(page, 'orders');
     await step(() => choosePeriod(page, period));
     const d = await data(page, period);
     assert.equal(await text(page, '#dTitle'), PERIOD_LABEL[period]);
@@ -49,6 +50,9 @@ dashTest(pw, 'returns', 'every period updates cards dates grain and export', asy
     const end = d.prevTo && new Date(d.prevTo).toLocaleString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     assert.equal(await text(page, '#dSub'), d.from ? `${fmt(d.from)} – now · compared with ${fmt(d.prevFrom)} – ${end}, the same elapsed time` : 'Every record in the org');
     assert.deepEqual(await readCards(page), cards(d), `${period}: all six KPIs`);
+    await chooseDomain(page, 'returns');
+    assert.equal(await text(page, '#dTitle'), PERIOD_LABEL[period]);
+    assert.deepEqual(await readCards(page), []);
     assert.equal(await page.locator('#pRetTime').locator('..').locator('h2').evaluate((e) => e.firstChild.textContent.trim()), `Returns per ${d.grain}`);
     const rows = calendar(d, 'returnsSeries');
     await chart(page, '#pRetTime', rows, 'Returns');

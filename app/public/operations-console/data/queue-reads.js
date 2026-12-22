@@ -14,14 +14,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Operations Console read-only Service Console queue.
+// Read-only case and exception queue for the combined host’s compatibility route.
 import { RANGES, OPEN_PE, YEAR } from '../../shared/data/om-reads.js';
 import { idList } from '../../shared/data/om-core-util.js';
 
 export function queueReads(k) {
   const { soql, describe, pick, safe, caseOrderRel } = k;
-  // ---------- service tab ----------
-  // A shared team queue (open cases, plus open exceptions grouped by order and category) and a customer 360 for service agents.
+  // /api/service/queue returns open cases and groups open exceptions by order and category.
   // Everything is a GET through soql()/describe(), so it batches into /composite like the rest. Nothing here writes.
   const PRIORITY = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 

@@ -33,13 +33,13 @@ const spendHtml = (result) => {
   return value + `<span class="note">${htmlMsg("map-view.converted_details_in_map_legend")}</span>`;
 };
 const resolve = (state, country) => placeOf(state, country).key;
-import { na } from './console-charts.js';
+import { na, wireStackLegends } from './console-charts.js';
 import { DEMO } from '../shared/transport/om-mode.js';
 import { DEMO_PRODUCTS, demoInventory } from './console-demo.js';
 
 // page: the console's functions and constants this part uses.
 export function createMapView(page) {
-  const { REDUCED, j, openAny, openRecord, openOutside, rangeText, syncTitle } = page;
+  const { REDUCED, j, mapOnPage, openAny, openRecord, openOutside, rangeText, syncTitle } = page;
   // ---------- render ----------
   function render() { keepFocus(() => { buildGeo(); renderNotice(); renderKpis(); renderMap(); renderExceptions(); renderBoard(); renderStream(); }); S.agent?.contextChanged(); syncTitle(); }
   function renderNotice() {
@@ -215,6 +215,24 @@ export function createMapView(page) {
     S.geo = { demand: sumPlaces(rows(S.data.demand)), fulfill: sumPlaces(rows(S.data.flows)), risk: sumPlaces(rows(S.data.exByState)), customers: sumPlaces(cu), custInfo: customerInfo(cu), cities: placeCities(locs), cases: sumPlaces(cl), caseInfo: caseInfo(cl), clusters, clusterOf, flows };
     if (selected) S.focusKey = clusterOf[selected]?.key || null;
     if (S.focusKey && !clusters.some((c) => c.key === S.focusKey)) S.focusKey = null;
+    if (mapOnPage()) applyRequestedLocation();
+  }
+
+  let requestedLocation;
+  function applyRequestedLocation() {
+    if (!requestedLocation) return;
+    const id = requestedLocation.slice(0, 15);
+    requestedLocation = null;
+    const cluster = S.geo.clusters.find((c) => c.items.some((l) => l.id.slice(0, 15) === id));
+    if (cluster) S.focusKey = cluster.key;
+  }
+  function focusLocation(id) {
+    requestedLocation = id;
+    if (!S.geo) return;
+    applyRequestedLocation();
+    renderMap();
+    $('#map [data-node][aria-pressed="true"]')?.focus();
+    S.agent?.contextChanged();
   }
 
   // Product overlay: quantities per map cluster, per state (via the location's state, or the fallback's ship-to states), and what can't be drawn.
@@ -304,8 +322,8 @@ export function createMapView(page) {
     const labelled = new Set([...S.geo.clusters].sort((a, b) => pg ? (pg.cq[b.key]?.qty ?? -1) - (pg.cq[a.key]?.qty ?? -1) : (b.shipped + b.open) - (a.shipped + a.open)).slice(0, 6).filter((c) => !pg || pg.cq[c.key]).map((c) => c.key));
     // Stocking locations get a ring sized by quantity, drawn under the node so the node keeps its hover/click.
     const marks = pg ? Object.values(pg.cq).sort((a, b) => b.qty - a.qty).map((x) => `<circle class="pmark zs" data-x="${x.c.x}" data-y="${x.c.y}" data-pm="${x.c.key}" cx="${x.c.x}" cy="${x.c.y}" r="${16 + 16 * Math.sqrt(x.qty / pg.qmx)}" fill="${RAMP[3]}" fill-opacity=".16" stroke="${RAMP[3]}" stroke-width="1.5" stroke-opacity=".8"/>`).join('') : '';
-    // Each location gets a hit circle at least 25 px across on screen (WCAG 2.5.8), however small the map is drawn.
-    const ctm = $('#map').getScreenCTM(), hitR = ctm?.a > 0 ? Math.max(20, 12.5 / (ctm.a / zoomOf())) : 20;
+    // Each location gets a hit circle at least 24 px across on screen (WCAG 2.5.8), however small the map is drawn.
+    const ctm = $('#map').getScreenCTM(), hitR = ctm?.a > 0 ? Math.max(28, 16 / (ctm.a / zoomOf())) : 28;
     const nodes = S.geo.clusters.map((c) => locationNode(c, focus, pg, labelled, hitR)).join('');
 
     return land + bubbles + flows + marks + nodes;
@@ -398,8 +416,8 @@ export function createMapView(page) {
       (geo.other ? unplacedLegend(geo) : '') +
       `<div class="keyset">
       <div><svg width="26" height="18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="${L.color}" fill-opacity=".45"/><circle cx="19" cy="9" r="8" fill="${L.color}" fill-opacity=".85"/></svg>${htmlMsg("map-view.size_count")}</div>
-      <div><svg width="26" height="18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="var(--green)"/><rect x="16" y="4" width="10" height="10" rx="2" fill="var(--signal)"/></svg>${htmlMsg("map-view.dc_store_hub")}</div>
-      <div><svg width="26" height="18" aria-hidden="true"><circle cx="13" cy="9" r="7" fill="none" stroke="var(--chip2)" stroke-width="3"/><path d="${ringArc(13, 9, 7, .7)}" fill="none" stroke="var(--green)" stroke-width="3"/></svg>${htmlMsg("map-view.capacity_used")}</div>
+      <div><svg width="26" height="18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="var(--green-fill)"/><rect x="16" y="4" width="10" height="10" rx="2" fill="var(--signal-fill)"/></svg>${htmlMsg("map-view.dc_store_hub")}</div>
+      <div><svg width="26" height="18" aria-hidden="true"><circle cx="13" cy="9" r="7" fill="none" stroke="var(--chip2)" stroke-width="3"/><path d="${ringArc(13, 9, 7, .7)}" fill="none" stroke="var(--green-fill)" stroke-width="3"/></svg>${htmlMsg("map-view.capacity_used")}</div>
       <div><svg width="26" height="18" aria-hidden="true"><path d="M2,14Q13,0 24,12" fill="none" stroke="var(--signal)" stroke-width="2" stroke-opacity=".6"/></svg>${htmlMsg("map-view.fulfillment_flow")}</div>
     </div>`;
     $('#legend').querySelectorAll('[data-outside]').forEach((b) => b.onclick = () => openOutside(b.dataset.outside));
@@ -468,7 +486,7 @@ export function createMapView(page) {
       `<div class="pnote">${htmlMsg("map-view.customers_are_counted_per_billing_destination_a_customer")}</div><div class="keyset">
       <div><svg width="26" height="18" aria-hidden="true"><circle cx="9" cy="9" r="4" fill="${L.color}" fill-opacity=".45"/><circle cx="19" cy="9" r="7" fill="${L.color}" fill-opacity=".85"/></svg>${htmlMsg("map-view.size_customers")}</div>
       <div><svg width="26" height="18" aria-hidden="true"><circle cx="13" cy="9" r="7" fill="${L.color}" fill-opacity=".2" stroke="var(--ink2)" stroke-dasharray="3 2"/></svg>${htmlMsg("map-view.other_cities_in_region")}</div>
-      <div><svg width="26" height="18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="var(--green)"/><rect x="16" y="4" width="10" height="10" rx="2" fill="var(--signal)"/></svg>${htmlMsg("map-view.dc_store_hub")}</div>
+      <div><svg width="26" height="18" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="var(--green-fill)"/><rect x="16" y="4" width="10" height="10" rx="2" fill="var(--signal-fill)"/></svg>${htmlMsg("map-view.dc_store_hub")}</div>
     </div>`;
     const hl = (i, on) => { const c = $(`#map [data-city="${i}"] circle`); if (c) c.style.stroke = on ? 'var(--ink)' : ''; };
     $('#legend').querySelectorAll('.row[data-city]').forEach((r) => legendRow(r, `[data-city="${r.dataset.city}"]`, (on) => hl(r.dataset.city, on), () => cityTip(S.geo.cities.list[r.dataset.city])));
@@ -554,6 +572,14 @@ export function createMapView(page) {
 
   // ---------- product search ----------
   let pqTimer = null, pqSeq = 0, pqList = [], pqAt = -1;
+  function hideResults({ clear = false } = {}) {
+    $('#pres').classList.add('hide');
+    if (clear) { pqAt = -1; pqList = []; $('#pres').innerHTML = ''; }
+  }
+  function dismissSearch({ clear = false } = {}) {
+    clearTimeout(pqTimer); pqTimer = null; pqSeq++;
+    hideResults({ clear });
+  }
   function renderResults(r) {
     const el = $('#pres'); pqList = r.list || []; pqAt = -1; el.classList.remove('hide');
     el.innerHTML = r.available === false ? `<div class="empty">${na('Product2')}</div>` : r.error ? `<div class="perr">${esc(r.error)}</div>`
@@ -561,41 +587,60 @@ export function createMapView(page) {
     el.querySelectorAll('button').forEach((b) => b.onmousedown = (e) => { e.preventDefault(); pickProduct(pqList[+b.dataset.i]); });
   }
   $('#pq').oninput = () => {
-    clearTimeout(pqTimer); const q = $('#pq').value.trim();
-    if (q.length < 2) return $('#pres').classList.add('hide');
+    dismissSearch({ clear: true });
+    const q = $('#pq').value.trim();
+    if (q.length < 2) return;
+    const seq = pqSeq;
     pqTimer = setTimeout(async () => {
-      const seq = ++pqSeq;
       try {
         const r = DEMO ? { available: true, list: DEMO_PRODUCTS.filter((p) => [p.Name, p.ProductCode, p.StockKeepingUnit].some((v) => v.toLowerCase().includes(q.toLowerCase()))) } : await j(`/api/products?q=${encodeURIComponent(q)}`);
-        if (seq === pqSeq) renderResults(r);
-      } catch (e) { if (seq === pqSeq) renderResults({ error: e.message }); }
+        if (seq === pqSeq && q === $('#pq').value.trim() && document.activeElement === $('#pq')) renderResults(r);
+      } catch (e) { if (seq === pqSeq && q === $('#pq').value.trim() && document.activeElement === $('#pq')) renderResults({ error: e.message }); }
     }, 220);
   };
   $('#pq').onkeydown = (e) => {
     const open = !$('#pres').classList.contains('hide'), btns = [...$('#pres').querySelectorAll('button')];
-    if (e.key === 'Escape') { e.stopPropagation(); if (open) $('#pres').classList.add('hide'); else if (S.prod) clearProduct(); else $('#pq').blur(); }
+    if (e.key === 'Escape') { e.stopPropagation(); if (open) dismissSearch({ clear: true }); else if (S.prod) clearProduct(); else { dismissSearch({ clear: true }); $('#pq').blur(); } }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open && btns.length) { e.preventDefault(); pqAt = (pqAt + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length; btns.forEach((b, i) => b.classList.toggle('on', i === pqAt)); btns[pqAt].scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter' && open && pqList.length) { e.preventDefault(); pickProduct(pqList[Math.max(0, pqAt)]); }
   };
-  $('#pq').onfocus = () => { if ($('#pq').value.trim().length >= 2 && $('#pres').innerHTML) $('#pres').classList.remove('hide'); };
-  $('#pq').onblur = () => setTimeout(() => $('#pres').classList.add('hide'), 120);
+  $('#pq').onfocus = () => { if ($('#pq').value.trim().length >= 2 && pqList.length) $('#pres').classList.remove('hide'); };
+  $('#pq').onblur = () => dismissSearch();
   function pickProduct(p) {
     if (!p) return;
-    $('#pq').value = p.Name; $('#pres').classList.add('hide'); $('#pq').blur();
-    S.focusKey = null; S.layer = 'inventory'; S.prod = { p, inv: null }; renderMap(); loadInventory();
+    dismissSearch({ clear: true }); $('#pq').value = p.Name; $('#pq').blur();
+    S.focusKey = null; S.layer = 'inventory'; S.prod = { p, inv: null }; renderMap(); refreshInventory();
   }
-  async function loadInventory() {
-    const seq = ++S.invSeq, p = S.prod.p;
-    S.prod.inv = null; S.prod.err = null; if (S.geo) renderMap();
+  let inventoryRequest;
+  function refreshInventory() {
+    const selection = S.prod;
+    if (!selection) return;
+    const { p } = selection;
+    const url = `/api/inventory?id=${encodeURIComponent(p.Id)}&range=${S.range}${scopeQuery({ store: S.store, channel: S.channel })}`;
+    if (inventoryRequest?.selection === selection && inventoryRequest.url === url) return;
+    const seq = ++S.invSeq;
+    selection.inv = null;
+    selection.err = null;
+    if (!mapOnPage()) { inventoryRequest = null; return; }
+    inventoryRequest = { selection, url };
+    return loadInventory(selection, url, seq);
+  }
+  async function loadInventory(selection, url, seq) {
+    const { p } = selection;
+    if (S.geo) renderMap();
     try {
-      const inv = DEMO ? demoInventory(p, S.range) : await j(`/api/inventory?id=${encodeURIComponent(p.Id)}&range=${S.range}${scopeQuery({ store: S.store, channel: S.channel })}`);
-      if (seq !== S.invSeq || S.prod?.p !== p) return;
-      S.prod.inv = inv;
-    } catch (e) { if (seq !== S.invSeq || S.prod?.p !== p) return; S.prod.err = e.message; }
+      const inv = DEMO ? demoInventory(p, S.range) : await j(url);
+      if (seq !== S.invSeq || S.prod !== selection) return;
+      selection.inv = inv;
+    } catch (e) {
+      if (seq !== S.invSeq || S.prod !== selection) return;
+      inventoryRequest = null;
+      selection.err = e.message;
+    }
     if (S.geo) renderMap();
     S.agent?.contextChanged(); // the product's stock goes to Agentforce (index.html productFacts())
   }
-  function clearProduct() { S.prod = null; S.invSeq++; $('#pq').value = ''; $('#pres').classList.add('hide'); renderMap(); S.agent?.contextChanged(); }
+  function clearProduct() { inventoryRequest = null; S.prod = null; S.invSeq++; dismissSearch({ clear: true }); $('#pq').value = ''; renderMap(); S.agent?.contextChanged(); }
 
   // ---------- map zoom & pan ----------
   // Zoom moves the viewBox, so it survives renderMap() re-renders. Markers and labels are scaled back by 1/zoom
@@ -612,6 +657,13 @@ export function createMapView(page) {
   const zoomOf = () => MAP_W / view.w;
 
   function startMapSession(org) {
+    requestedLocation = null;
+    inventoryRequest = null;
+    S.prod = null;
+    S.invSeq++;
+    S.focusKey = null;
+    dismissSearch({ clear: true });
+    $('#pq').value = '';
     viewportKey = org ? `omc.map-view.${org}` : null;
     preset = null;
     view = { ...world };
@@ -666,23 +718,47 @@ export function createMapView(page) {
   // Full screen: the map panel (with its legend) via the Fullscreen API; browsers without it get a fixed overlay (.maxi).
   const mapZone = () => $('#mapwrap').closest('.zone');
   const isFull = () => document.fullscreenElement === mapZone() || mapZone().classList.contains('maxi');
+  let fullscreenRequest = null, fullscreenScroll = null;
+  function restoreFullscreenScroll() {
+    const saved = fullscreenScroll; fullscreenScroll = null;
+    if (saved && mapOnPage()) requestAnimationFrame(() => window.scrollTo(saved.x, saved.y));
+  }
+  function exitMapFullscreen() {
+    fullscreenRequest = null;
+    const zone = mapZone();
+    if (document.fullscreenElement === zone) document.exitFullscreen().catch(() => {});
+    if (zone.classList.contains('maxi')) { zone.classList.remove('maxi'); syncFull(); restoreFullscreenScroll(); }
+  }
   function toggleFull() {
-    const z = mapZone();
-    const maxi = () => { if (!document.fullscreenElement) { z.classList.add('maxi'); syncFull(); } };
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (z.classList.contains('maxi')) { z.classList.remove('maxi'); syncFull(); }
-    else if (z.requestFullscreen) {
+    if (fullscreenRequest || isFull()) { exitMapFullscreen(); return; }
+    const zone = mapZone();
+    fullscreenScroll = { x: window.scrollX, y: window.scrollY };
+    const fallback = () => {
+      if (fullscreenRequest !== fallback || document.fullscreenElement) return;
+      zone.classList.add('maxi');
+      syncFull();
+    };
+    fullscreenRequest = fallback;
+    if (zone.requestFullscreen) {
       // Some embeds never settle the promise, so fall back to filling the window if nothing happens.
-      z.requestFullscreen().catch(maxi);
-      setTimeout(maxi, 400);
-    } else maxi();
+      zone.requestFullscreen().catch(fallback);
+      setTimeout(fallback, 400);
+    } else fallback();
   }
   function syncFull() {
     if (document.fullscreenElement) mapZone().classList.remove('maxi');
     const b = $('#zoom [data-z="full"]'), on = isFull();
     b.setAttribute('aria-pressed', on); b.title = on ? msg("map-view.exit_full_screen_f_esc") : msg("map-view.full_screen_f"); hideTip(); recluster();
   }
-  document.addEventListener('fullscreenchange', syncFull);
+  document.addEventListener('fullscreenchange', () => {
+    const active = document.fullscreenElement;
+    if (active === mapZone() && !fullscreenRequest) {
+      document.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (!active) { fullscreenRequest = null; restoreFullscreenScroll(); }
+    syncFull();
+  });
   function resetZoom() {
     if (preset === null) return;
     preset = 'fit'; buildGeo(); hideTip(); saveMapViewport(); renderMap();
@@ -769,7 +845,7 @@ export function createMapView(page) {
     const demand = S.geo.demand.by[a] || 0, total = Object.values(S.geo.demand.by).reduce((s, value) => s + value, 0);
     const share = total ? ' · ' + pct(demand / total) : '';
     const fulfillment = S.geo.fulfill.by[a] || 0, risk = S.geo.risk.by[a] || 0;
-    const color = risk ? 'color:var(--amber)' : '';
+    const color = risk ? 'color:var(--amber-ink)' : '';
     return `<b>${esc(STATES[a][0])}</b>
     ${stateProductTip(a)}
     <div class="r"><span>${htmlMsg("map-view.delivery_groups_2")}</span><span>${num(demand)}${share}</span></div>
@@ -778,17 +854,59 @@ export function createMapView(page) {
     <div class="r"><span>${htmlMsg("map-view.open_exceptions")}</span><span style="${color}">${num(risk)}</span></div>
     ${stateCaseTip(a)}${stateServersTip(a)}`;
   }
+  function nodeInventoryDetails(item) {
+    const fields = [
+      ['onHand', msg("map-view.on_hand")],
+      ['reserved', msg("map-view.reserved")],
+      ['ato', msg("map-view.available_to_order")],
+      ['inTransit', msg("map-view.in_transit")],
+    ];
+    return fields.map(([key, label]) => `<div class="r"><span>${label}</span><span>${num(item[key])}</span></div>`).join('');
+  }
+  function nodeProductTip(c) {
+    const product = S.prod;
+    if (!product?.inv) return '';
+    const { measure, source } = product.inv;
+    const heading = `<h3>${esc(product.p.Name)}</h3>`;
+    const stock = prodGeo().cq[c.key];
+    if (!stock) return heading + `<div class="r"><span>${esc(measure)}</span><span>0</span></div>`;
+    const items = stock.items;
+    const rows = items.map((item) => {
+      const label = items.length > 1 ? item.name : measure;
+      return `<div class="r"><span>${esc(label)}</span><span>${num(item.qty)}</span></div>`;
+    }).join('');
+    const details = source === 'Omnichannel Inventory' && items.length === 1 ? nodeInventoryDetails(items[0]) : '';
+    return heading + rows + details;
+  }
+  function nodeLocationTip(items) {
+    if (items.length > 1) {
+      const names = items.slice(0, 5).map((item) => esc(item.name)).join(' · ');
+      return names + (items.length > 5 ? ' …' : '');
+    }
+    const { type, city, state } = items[0];
+    const place = city ? ` · ${esc(city)}, ${esc(state || '')}` : '';
+    return esc(type || msg("map-view.location")) + place;
+  }
+  function nodeCapacityTip(c) {
+    if (c.load == null) return '';
+    const color = c.load > .85 ? 'color:var(--amber-ink)' : '';
+    return `<div class="r"><span>${htmlMsg("map-view.capacity_used_2")}</span><span style="${color}">${pct(c.load)} (${num(c.used)}/${num(c.cap)})</span></div>`;
+  }
+  function nodeRoutesTip(out) {
+    const top = Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    if (!top.length) return '';
+    const rows = top.map(([a, n]) => `<div class="r"><span>${esc(STATES[a][0])}</span><span>${num(n)}</span></div>`).join('');
+    return `<h3>${htmlMsg("map-view.ships_to")}</h3>` + rows;
+  }
   function nodeTip(c) {
-    const top = Object.entries(c.out).sort((a, b) => b[1] - a[1]).slice(0, 4), pq = S.prod?.inv ? prodGeo().cq[c.key] : null;
-    const pRows = !S.prod?.inv ? '' : `<h3>${esc(S.prod.p.Name)}</h3>` + (pq ? pq.items.map((l) => `<div class="r"><span>${esc(pq.items.length > 1 ? l.name : S.prod.inv.measure)}</span><span>${num(l.qty)}</span></div>`).join('')
-      + (S.prod.inv.source === 'Omnichannel Inventory' && pq.items.length === 1 ? ["onHand", msg("map-view.on_hand"), 'reserved', msg("map-view.reserved"), 'ato', msg("map-view.available_to_order"), "inTransit", msg("map-view.in_transit")].reduce((s, k, i, arr) => i % 2 ? s : s + `<div class="r"><span>${arr[i + 1]}</span><span>${num(pq.items[0][k])}</span></div>`, '') : '')
-      : `<div class="r"><span>${esc(S.prod.inv.measure)}</span><span>0</span></div>`);
+    const product = nodeProductTip(c);
+    const operations = product ? `<h3>${htmlMsg("map-view.operations")}</h3>` : '';
     return `<b>${esc(c.label)}</b>
-    ${c.items.length > 1 ? `<div class="muted" style="font-size:var(--fs-sm)">${c.items.slice(0, 5).map((l) => esc(l.name)).join(' · ')}${c.items.length > 5 ? ' …' : ''}</div>` : `<div class="muted" style="font-size:var(--fs-sm)">${esc(c.items[0].type || msg("map-view.location"))}${c.items[0].city ? ` · ${esc(c.items[0].city)}, ${esc(c.items[0].state || '')}` : ''}</div>`}
-    ${pRows}${pRows ? `<h3>${htmlMsg("map-view.operations")}</h3>` : ''}<div class="r"><span>${htmlMsg("map-view.open_fos_2")}</span><span>${num(c.open)}</span></div>
+    <div class="muted" style="font-size:var(--fs-sm)">${nodeLocationTip(c.items)}</div>
+    ${product}${operations}<div class="r"><span>${htmlMsg("map-view.open_fos_2")}</span><span>${num(c.open)}</span></div>
     <div class="r"><span>${htmlMsg("map-view.routed", { v5: rangeText() })}</span><span>${num(c.shipped)}</span></div>
-    ${c.load != null ? `<div class="r"><span>${htmlMsg("map-view.capacity_used_2")}</span><span style="${c.load > .85 ? 'color:var(--amber)' : ''}">${pct(c.load)} (${num(c.used)}/${num(c.cap)})</span></div>` : ''}
-    ${top.length ? `<h3>${htmlMsg("map-view.ships_to")}</h3>${top.map(([a, n]) => `<div class="r"><span>${esc(STATES[a][0])}</span><span>${num(n)}</span></div>`).join('')}` : ''}`;
+    ${nodeCapacityTip(c)}
+    ${nodeRoutesTip(c.out)}`;
   }
   function renderFocus(c) {
     const el = $('#focus');
@@ -812,14 +930,14 @@ export function createMapView(page) {
     const cats = ['All', ...new Set(list.map((e) => e.Category || msg("map-view.uncategorized")))];
     if (!cats.includes(S.exFilter)) S.exFilter = 'All';
     $('#exTabs').innerHTML = cats.map((c) => `<button class="chip ${c === S.exFilter ? 'on' : ''}" data-c="${esc(c)}" aria-pressed="${c === S.exFilter}">${esc(c)} ${c === 'All' ? list.length : list.filter((e) => (e.Category || msg("map-view.uncategorized")) === c).length}</button>`).join('');
-    $('#exTabs').querySelectorAll('button').forEach((b) => b.onclick = () => { S.exFilter = b.dataset.c; renderExceptions(); });
+    $('#exTabs').querySelectorAll('button').forEach((b) => b.onclick = () => { S.exFilter = b.dataset.c; renderExceptions(); S.agent?.contextChanged(); });
     const shown = list.filter((e) => S.exFilter === 'All' || (e.Category || msg("map-view.uncategorized")) === S.exFilter);
     $('#exSub').textContent = S.data.objects.ProcessException ? msg("extra.exSummary", { n: list.length, plus: list.length === 100 ? "+" : "", range: rangeText() }) : msg("map-view.processexception_not_in_this_org");
     $('#exList').innerHTML = perr(S.data.exceptions) + (shown.length ? shown.map((e) => `
     <div class="item" data-id="${esc(e.Id || '')}"${e.Id ? ' role="button" tabindex="0"' : ''}>
       <i class="edge ${esc(e.Severity)}"></i>
       <span class="sev ${esc(e.Severity)}">${esc(e.Severity || e.Priority || '—')}</span>
-      <div style="min-width:0"><div class="t">${esc(e.Category || msg("map-view.exception"))} · ${esc(e.OrderSummary?.OrderNumber || e.AttachedTo?.Name || e.ProcessExceptionNumber || '')}</div><div class="s">${esc(e.Message || e.Description || '')}</div></div>
+      <div style="min-width:0"><div class="t">${esc(e.Category || msg("map-view.exception"))} · <span class="record-link">${esc(e.OrderSummary?.OrderNumber || e.AttachedTo?.Name || e.ProcessExceptionNumber || '')}</span></div><div class="s">${esc(e.Message || e.Description || '')}</div></div>
       <div style="text-align:right"><span class="pill">${esc(e.Status)}</span><div class="muted" style="font-size:var(--fs-sm);margin-top:var(--sp-2)">${ago(e.CreatedDate)}</div></div>
     </div>`).join('') : `<div class="empty">${htmlMsg("map-view.no_open_exceptions")}</div>`);
     $('#exList').querySelectorAll('.item').forEach((el) => el.onclick = () => el.dataset.id && openRecord('ProcessException', el.dataset.id));
@@ -830,16 +948,17 @@ export function createMapView(page) {
     Submitted:'var(--st2)', 'Pending Exchange':'var(--st3)', Received:'var(--st4)', Exception:'var(--st-warn)', New:'var(--st1)', Triaged:'var(--st2)', Paused:'var(--st3)', Resolved:'var(--st-done)', 'In Transit':'var(--st3)', 'Out for Delivery':'var(--st4)' };
   const FALLBACK = ['var(--st-o1)','var(--st-o2)','var(--st-o3)'];
   const statusColor = (k, i = 0) => COLORS[k] || FALLBACK[i % FALLBACK.length];
-  function stackBar(title, list) {
-    const total = list.reduce((s, r) => s + r.n, 0), sorted = [...list].sort((a, b) => b.n - a.n);
+  function stackBar(id, title, list) {
+    const sorted = (Array.isArray(list) ? list : []).map((r) => ({ ...r, n: Math.max(0, Number(r.n) || 0) })).sort((a, b) => b.n - a.n), total = sorted.reduce((s, r) => s + r.n, 0);
     return `<div><h3><span>${title}</span><b>${num(total)}</b></h3>
-    <div class="stack">${sorted.length ? sorted.map((r, i) => `<i style="flex:${r.n} 1 0;background:${statusColor(r.key, i)}" title="${esc(r.key)}: ${num(r.n)} (${pct(r.n / total)})"></i>`).join('') : '<i style="flex:1;background:var(--raise)"></i>'}</div>
-    <div class="keys">${sorted.length ? sorted.map((r, i) => `<span><s style="background:${statusColor(r.key, i)}"></s>${esc(r.key)}<b>${num(r.n)}</b></span>`).join('') : `<span class="muted">${htmlMsg("map-view.no_records_in_range")}</span>`}</div></div>`;
+    <div class="stack">${sorted.length ? sorted.map((r, i) => `<i class="${r.n ? '' : 'zero'}" role="img" data-status-index="${i}" style="flex:${r.n} 1 0;background:${statusColor(r.key, i)}" title="${esc(r.key)}: ${num(r.n)} (${pct(total ? r.n / total : 0)})" aria-label="${esc(r.key)}: ${num(r.n)} (${pct(total ? r.n / total : 0)})"></i>`).join('') : '<i style="flex:1;background:var(--raise)"></i>'}</div>
+    <div class="keys">${sorted.length ? sorted.map((r, i) => `<span id="sb-${esc(encodeURIComponent(id))}-key-${esc(encodeURIComponent(r.key))}" tabindex="0" role="img" data-status-index="${i}" aria-label="${esc(r.key)}: ${num(r.n)} (${pct(total ? r.n / total : 0)})"><s style="background:${statusColor(r.key, i)}"></s>${esc(r.key)}<b>${num(r.n)}</b> <span class="muted">${pct(total ? r.n / total : 0)}</span></span>`).join('') : `<span class="muted">${htmlMsg("map-view.no_records_in_range")}</span>`}</div></div>`;
   }
   function renderBoard() {
     const b = S.data.statusBoard.ok ? S.data.statusBoard.data : { orders: [], fulfillment: [] };
     $('#sbSub').textContent = rangeText();
-    $('#board').innerHTML = perr(S.data.statusBoard) + `<div class="sb">${stackBar(msg("map-view.order_summaries_by_status"), b.orders)}${stackBar(msg("map-view.fulfillment_orders_by_status"), b.fulfillment)}</div>`;
+    $('#board').innerHTML = perr(S.data.statusBoard) + `<div class="sb">${stackBar('orders', msg("map-view.order_summaries_by_status"), b.orders)}${stackBar('fulfillment', msg("map-view.fulfillment_orders_by_status"), b.fulfillment)}</div>`;
+    wireStackLegends($('#board'));
   }
 
   // One panel, four streams: each tab is its own object, same range, newest activity first. Rows open the parent order.
@@ -848,24 +967,32 @@ export function createMapView(page) {
   const shortDate = (d) => d ? new Date(d).toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : '';
   const STREAMS = localized({
     orders: { label: "@i18n:page.orders_2", key: 'stream', obj: 'OrderSummary', noun: "@i18n:display.order_summaries", num: 4,
-      head: ["@i18n:drawers.order", "@i18n:drawers.status", "@i18n:service-view.customer", "@i18n:drawers.channel", "@i18n:drawers.total"],
-      cells: (o, i) => [`<b>${esc(o.OrderNumber)}</b>`, pill(o.Status, i), esc(o.Account?.Name || ''), `<span class="muted">${esc(o.SalesChannel?.SalesChannelName || '')}</span>`, money(o.GrandTotalAmount, o.CurrencyIsoCode)] },
+      head: ["@i18n:drawers.order", "@i18n:drawers.status", "@i18n:map-view.customer", "@i18n:drawers.channel", "@i18n:drawers.total"],
+      cells: (o, i) => [`<b class="record-link">${esc(o.OrderNumber)}</b>`, pill(o.Status, i), esc(o.Account?.Name || ''), `<span class="muted">${esc(o.SalesChannel?.SalesChannelName || '')}</span>`, money(o.GrandTotalAmount, o.CurrencyIsoCode)] },
     fo: { label: "@i18n:page.fulfillment_2", key: 'foStream', obj: 'FulfillmentOrder', noun: "@i18n:display.fulfillment_orders",
       head: ["@i18n:display.fulfillment_order", "@i18n:drawers.status", "@i18n:drawers.from", "@i18n:drawers.ship_to", "@i18n:drawers.order"],
-      cells: (r, i) => [`<b>${esc(r.FulfillmentOrderNumber)}</b>`, pill(r.Status, i), esc(r.FulfilledFromLocation?.Name || ''), `<span class="muted">${place(r.FulfilledToName, r.FulfilledToCity, r.FulfilledToState)}</span>`, esc(r.OrderSummary?.OrderNumber || '')] },
+      cells: (r, i) => [`<b class="record-link">${esc(r.FulfillmentOrderNumber)}</b>`, pill(r.Status, i), esc(r.FulfilledFromLocation?.Name || ''), `<span class="muted">${place(r.FulfilledToName, r.FulfilledToCity, r.FulfilledToState)}</span>`, esc(r.OrderSummary?.OrderNumber || '')] },
     sh: { label: "@i18n:drawers.shipments", key: 'shStream', obj: 'Shipment', noun: "@i18n:drawers.shipments",
       head: ["@i18n:display.shipment", "@i18n:drawers.status", "@i18n:display.carrier_tracking", "@i18n:drawers.ship_to", "@i18n:drawers.delivery"],
-      cells: (r, i) => [`<b>${esc(r.ShipmentNumber)}</b>`, pill(r.Status, i), `${esc(r.Provider || '')}${r.TrackingNumber ? ` <span class="muted mono">${esc(r.TrackingNumber)}</span>` : ''}`, `<span class="muted">${place(r.ShipToName, r.ShipToCity, r.ShipToState)}</span>`, r.ActualDeliveryDate ? msg("extra.delivered", { date: shortDate(r.ActualDeliveryDate) }) : r.ExpectedDeliveryDate ? `<span class="muted">${htmlMsg("extra.eta", { date: shortDate(r.ExpectedDeliveryDate) })}</span>` : ''] },
+      cells: (r, i) => {
+        const tracking = r.TrackingNumber ? ` <span class="muted mono">${esc(r.TrackingNumber)}</span>` : '';
+        let delivery = '';
+        if (r.ActualDeliveryDate) delivery = msg("extra.delivered", { date: shortDate(r.ActualDeliveryDate) });
+        else if (r.ExpectedDeliveryDate) delivery = `<span class="muted">${htmlMsg("extra.eta", { date: shortDate(r.ExpectedDeliveryDate) })}</span>`;
+        return [`<b class="record-link">${esc(r.ShipmentNumber)}</b>`, pill(r.Status, i), esc(r.Provider || '') + tracking, `<span class="muted">${place(r.ShipToName, r.ShipToCity, r.ShipToState)}</span>`, delivery];
+      } },
     ro: { label: "@i18n:page.returns", key: 'roStream', obj: 'ReturnOrder', noun: "@i18n:display.return_orders", num: 4,
-      head: ["@i18n:service-view.return", "@i18n:drawers.status", "@i18n:service-view.customer", "@i18n:drawers.order", "@i18n:drawers.value"],
-      cells: (r, i) => [`<b>${esc(r.ReturnOrderNumber)}</b>`, pill(r.Status, i), esc(r.Account?.Name || ''), esc(r.OrderSummary?.OrderNumber || ''), money(r.GrandTotalAmount, r.CurrencyIsoCode)] },
+      head: ["@i18n:map-view.return", "@i18n:drawers.status", "@i18n:map-view.customer", "@i18n:drawers.order", "@i18n:drawers.value"],
+      cells: (r, i) => [`<b class="record-link">${esc(r.ReturnOrderNumber)}</b>`, pill(r.Status, i), esc(r.Account?.Name || ''), esc(r.OrderSummary?.OrderNumber || ''), money(r.GrandTotalAmount, r.CurrencyIsoCode)] },
     cs: { label: "@i18n:common.cases", key: 'caseStream', obj: 'Case', noun: "@i18n:common.cases",
       head: ["@i18n:common.case", "@i18n:drawers.status", "@i18n:drawers.subject", "@i18n:display.type_origin", "@i18n:drawers.order"],
-      cells: (r, i) => [`<b>${esc(r.CaseNumber)}</b>${r.Priority === 'High' ? ' <span class="muted">· High</span>' : ''}`, pill(r.Status, i), esc(r.Subject || ''), `<span class="muted">${esc([r.Type, r.Origin].filter(Boolean).join(' · '))}</span>`, esc(r.OrderSummary?.OrderNumber || '')] },
+      cells: (r, i) => [`<b class="record-link">${esc(r.CaseNumber)}</b>${r.Priority === 'High' ? ' <span class="muted">· High</span>' : ''}`, pill(r.Status, i), esc(r.Subject || ''), `<span class="muted">${esc([r.Type, r.Origin].filter(Boolean).join(' · '))}</span>`, esc(r.OrderSummary?.OrderNumber || '')] },
   });
+  const pageStream = { orders: 'orders', 'fulfillment-orders': 'fo' };
   function renderStream() { keepFocus(paintStream); }
   function paintStream() {
-    const first = S.seen.size === 0, cfg = STREAMS[S.streamTab], p = S.data[cfg.key], list = rows(p);
+    const tab = pageStream[S.page] ?? S.streamTab;
+    const first = S.seen.size === 0, cfg = STREAMS[tab], p = S.data[cfg.key], list = rows(p);
     $('#stSub').textContent = msg("map-view.updated_newest_first", { v0: rangeText() });
     $('#stTabs').innerHTML = Object.entries(STREAMS).map(([k, c]) => `<button class="chip ${k === S.streamTab ? 'on' : ''}" data-t="${k}" aria-pressed="${k === S.streamTab}">${c.label} ${rows(S.data[c.key]).length}${rows(S.data[c.key]).length === 50 ? '+' : ''}</button>`).join('');
     $('#stTabs').querySelectorAll('button').forEach((b) => b.onclick = () => { S.streamTab = b.dataset.t; renderStream(); });
@@ -878,5 +1005,5 @@ export function createMapView(page) {
     $('#stream').querySelectorAll('tbody tr[data-id]').forEach((tr) => tr.onclick = () => openAny(cfg.obj, tr.dataset.id));
   }
 
-  return { render, perr, rows, renderMap, loadInventory, clearProduct, startMapSession, zoomBy, mapZone, toggleFull, resetZoom, statusColor, stackBar, place, pill, shortDate };
+  return { render, perr, rows, renderMap, focusLocation, refreshInventory, clearProduct, startMapSession, zoomBy, mapZone, toggleFull, exitMapFullscreen, resetZoom, statusColor, stackBar, place, pill, shortDate };
 }

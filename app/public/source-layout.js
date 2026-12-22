@@ -35,6 +35,7 @@ export const PUBLIC_SOURCES = {
   "console-csv.js": "operations-console/console-csv.js",
   "console-dash-view.js": "operations-console/console-dash-view.js",
   "console-demo.js": "operations-console/console-demo.js",
+  "console-donut.js": "operations-console/console-donut.js",
   "console-drawers.js": "operations-console/console-drawers.js",
   "console-geo.js": "operations-console/console-geo.js",
   "console-jcache.js": "operations-console/console-jcache.js",
@@ -45,7 +46,6 @@ export const PUBLIC_SOURCES = {
   "console-limits.js": "operations-console/console-limits.js",
   "console-map-view.js": "operations-console/console-map-view.js",
   "console-panels.js": "operations-console/console-panels.js",
-  "console-service-view.js": "operations-console/console-service-view.js",
   "console-state.js": "operations-console/console-state.js",
   "design/index.html": "shared/design/index.html",
   "world.js": "operations-console/world.js",
@@ -111,7 +111,7 @@ export const TOOL_SOURCES = {
   "cowork-skill/SKILL.md": "operations-console/cowork-skill/SKILL.md",
   "cowork-skill/configure.py": "operations-console/cowork-skill/configure.py"
 };
-export const NODE_SOURCES = { "server.mjs": "node/shared/host.mjs", "sf-conn.mjs": "node/shared/sf-conn.mjs", "share.mjs": "node/shared/share.mjs" };
+export const NODE_SOURCES = { "local-session.mjs": "node/shared/local-session.mjs", "server.mjs": "node/shared/host.mjs", "sf-conn.mjs": "node/shared/sf-conn.mjs", "share.mjs": "node/shared/share.mjs" };
 export const APP_SOURCES = { ...NODE_SOURCES, ...Object.fromEntries(Object.entries(PUBLIC_SOURCES).map(([a,b]) => ['public/'+a,'public/'+b])), ...Object.fromEntries(Object.entries(TOOL_SOURCES).map(([a,b]) => ['tools/'+a,'tools/'+b])) };
 
 export const APP_URL = new URL('../', import.meta.url);

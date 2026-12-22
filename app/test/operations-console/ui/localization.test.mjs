@@ -31,7 +31,16 @@ for (const lang of ['es', 'fr']) {
       await page.locator('#mapPresets [data-region="world"]').click();
       assert.equal(await page.locator('#mapPresets [data-region="world"]').getAttribute('aria-pressed'), 'true');
       assert.equal(await page.locator('#banner').isVisible(), false);
-      assert.equal(await page.locator('#refresh').innerText(), lang === 'fr' ? 'Actualiser' : 'Actualizar');
+      assert.equal(await page.locator('#refresh').getAttribute('aria-label'), lang === 'fr' ? 'Actualiser' : 'Actualizar');
+      await page.locator('#refresh').hover();
+      const refreshTip = page.locator('.refresh-tip');
+      assert.equal(await refreshTip.innerText(), lang === 'fr' ? 'Actualiser' : 'Actualizar');
+      await refreshTip.hover();
+      assert.ok(await refreshTip.isVisible());
+      await page.keyboard.press('Escape');
+      assert.ok(await refreshTip.isHidden());
+      assert.equal(await page.locator('#theme .theme-btn').getAttribute('aria-label'), lang === 'fr' ? 'Paramètres' : 'Configuración');
+      assert.equal(await page.locator('#pageNav').getAttribute('aria-label'), lang === 'fr' ? 'Pages' : 'Páginas');
       assert.equal(await page.locator('#stTabs [data-t="orders"]').count(), 1, 'translated tab retains its machine key');
       await page.locator('#stream [data-id]').first().click();
       await page.locator('#oTabs').waitFor();
@@ -39,15 +48,34 @@ for (const lang of ['es', 'fr']) {
       await page.locator('#oTabs [data-v="timeline"]').click();
       await page.locator('#closeDrawer').click();
       await page.locator('#refresh').click(); await ready(page);
-      for (const domain of ['orders','customers','fulfillment','payments','service','returns','products','policies']) {
-        await page.evaluate((domain) => { location.hash = '#dashboard/' + domain; }, domain);
+      const orders = page.locator('#mode [data-m="orders"]');
+      assert.equal(await orders.innerText(), lang === 'fr' ? 'Commandes' : 'Pedidos');
+      for (const domain of ['customers','fulfillment','payments','service','returns','products','policies']) {
+        const link = page.locator(`#mode [data-m="${domain}"]`);
+        await link.click();
         assert.ok(await until(page, '#dGrid .dbody', 15000));
-        await page.waitForFunction((domain) => document.querySelector('#dTabs [aria-selected="true"]')?.dataset.t === domain, domain);
+        await page.waitForFunction((domain) => document.querySelector('#mode [aria-current="page"]')?.dataset.m === domain, domain);
+        const label = await link.getAttribute('title');
+        assert.equal(await page.locator('#analyticsTitle').textContent(), label);
+        const count = (await link.locator('small').allTextContents())[0];
+        const name = count ? `${label} ${count}` : label;
+        assert.equal(await page.locator('#pageNav').getByRole('link', { name, exact: true }).count(), 1);
+        assert.equal(await page.locator('#period').getAttribute('aria-label'), lang === 'fr' ? 'Période du rapport' : 'Período del informe');
         assert.equal(await page.locator('#banner').isVisible(), false, domain);
         if (domain === 'payments') {
           assert.match(await page.locator('#pMoney').innerText(), lang === 'fr' ? /Capturé/ : /Capturado/);
           assert.match(await page.locator('#pMoney').innerText(), lang === 'fr' ? /ENREGISTREMENTS/i : /REGISTROS/i);
           assert.doesNotMatch(await page.locator('#pMoney').innerText(), /of authorized|of captured|CSV · converted/);
+        }
+        if (domain === 'policies') {
+          const returnRule = page.locator('#pPolReturn tbody td:nth-child(2)').first();
+          const adjustmentRule = page.locator('#pPolAdjust tbody td:nth-child(2)').first();
+          assert.equal(await returnRule.innerText(), lang === 'fr'
+            ? 'Dans les 30 jours suivant la livraison'
+            : 'Dentro de los 30 días posteriores a la entrega');
+          assert.match(await adjustmentRule.innerText(), lang === 'fr'
+            ? /^20\s% des produits ou .+ par commande, toutes remises confondues$/
+            : /^20\s% de los productos o .+ por pedido, todos los descuentos juntos$/);
         }
         assert.doesNotMatch(await page.locator('#dGrid').innerText(), /(?:dash-view|currency|extra)\.[a-z_]+|@i18n:|<button/);
       }
@@ -58,8 +86,8 @@ for (const lang of ['es', 'fr']) {
         S.dash.channels = { ok: true, data: [] };
         S.dash.changes = { ok: false, error: 'Synthetic outage' };
       });
-      await page.locator('#dTabs [data-t="returns"]').click();
-      await page.locator('#dTabs [data-t="orders"]').click();
+      await page.locator('#mode [data-m="customers"]').click();
+      await orders.click();
       assert.match(await page.locator('#pChannels').innerText(), lang === 'fr' ? /Aucune donnée/ : /No hay datos/);
       assert.match(await page.locator('#pChanges').innerText(), /Synthetic outage/);
       const csv = await page.evaluate(() => import(new URL('console-panels.js', document.baseURI).href).then((m) => m.csvStore.pOrders));
@@ -67,11 +95,6 @@ for (const lang of ['es', 'fr']) {
       assert.ok(csv.rows.every((row) => typeof row[1] === 'number'));
       await page.locator('#dataMapBtn').click();
       await page.locator('#closeModal').waitFor(); await page.locator('#closeModal').click();
-      await page.evaluate(() => { location.hash = '#service'; });
-      assert.ok(await until(page, '#qTabs [data-k="All"]', 15000));
-      assert.equal(await page.locator('#qTabs [data-k="All"]').innerText(), lang === 'fr' ? 'Tous' : 'Todos');
-      await page.locator('#queue .qrow').first().click();
-      assert.ok(await until(page, '#customer [data-order], #cust [data-order], #service [data-order]', 8000));
       await page.evaluate(() => { location.hash = '#limits'; });
       assert.ok(await until(page, '#lGauges .lg', 15000));
       await page.keyboard.press('a');
@@ -101,7 +124,7 @@ for (const theme of ['standard','slds-light','slds-dark']) {
 test('Command localization: locale override is ignored, matching Service, and unsupported language falls back', { skip: UI.skip(pw), timeout: 30000 }, async () => {
   const s = await openSession(pw, 'command-i18n-mixed', { path: '/?demo=1&lang=en&locale=fr-FR', time: T0 });
   try {
-    await ready(s.page); assert.equal(await s.page.locator('#refresh').innerText(), 'Refresh');
+    await ready(s.page); assert.equal(await s.page.locator('#refresh').getAttribute('aria-label'), 'Refresh');
     const result = await s.page.evaluate(async () => {
       const { num } = await import(new URL('console-kit.js', document.baseURI).href);
       const formatter = new Intl.NumberFormat('en');
@@ -111,7 +134,7 @@ test('Command localization: locale override is ignored, matching Service, and un
     assert.equal(result.actual, result.expected);
     await s.page.goto(s.url + '/?demo=1&lang=ja&locale=ja-JP'); await ready(s.page);
     assert.equal(await s.page.locator('html').getAttribute('lang'), 'en');
-    assert.equal(await s.page.locator('#refresh').innerText(), 'Refresh');
+    assert.equal(await s.page.locator('#refresh').getAttribute('aria-label'), 'Refresh');
     assert.deepEqual(s.problems, []);
   } finally { await s.close(); }
 });

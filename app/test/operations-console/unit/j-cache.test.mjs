@@ -210,7 +210,7 @@ test('the page wires it around every sign-in mode, and demo never reaches it', (
   assert.match(html, /money=record/);
   assert.match(html, /result\?\.currency/);
   const fetchFn = html.slice(html.indexOf('async function jFetch('), html.indexOf('const jc = makeJCache'));
-  for (const s of ['if (PLATFORM)', 'if (BROWSER)', 'await fetch(url, opts)']) assert.ok(fetchFn.includes(s), s);
+  for (const s of ['if (PLATFORM)', 'if (BROWSER)', 'await fetch(url, { ...opts, headers })']) assert.ok(fetchFn.includes(s), s);
   assert.match(html, /async function load\(\) \{\n {2}jc\.clear\(\);/);
   assert.match(html, /function showGate\(s\) \{\n {2}S\.currency = null;\n {2}jc\.clear\(\);/);
   for (const re of [/DEMO \? demoOrder\(id\) : await j\(/, /DEMO \? demoHistory\(id\) : await j\(/, /DEMO \? demoRecord\(obj, id\) : await j\(/, /DEMO \? demoAccount\(id\) : await j\(/]) assert.match(consoleCode, re);

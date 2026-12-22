@@ -26,13 +26,13 @@ import { rawScale } from "../../support/console-guard.mjs";
 // `prop:value` → how many times the console writes it.
 const BASELINE = {
   'font-stretch:78%': 1, 'font-stretch:80%': 4, 'font-stretch:82%': 1, 'font-stretch:85%': 4,
-  'letter-spacing:.01em': 1, 'letter-spacing:.03em': 1, 'letter-spacing:.06em': 1, 'letter-spacing:.07em': 3, 'letter-spacing:.08em': 4, 'letter-spacing:.12em': 1,
-  'line-height:1': 3, 'line-height:1.2': 1, 'line-height:1.25': 1, 'line-height:1.45': 1, 'line-height:16px': 1,
+  'letter-spacing:.01em': 1, 'letter-spacing:.03em': 1, 'letter-spacing:.06em': 1, 'letter-spacing:.07em': 2, 'letter-spacing:.08em': 3, 'letter-spacing:.12em': 1,
+  'line-height:1': 3, 'line-height:1.2': 1, 'line-height:1.25': 1, 'line-height:1.45': 1,
   'z-index:1': 2, 'z-index:2': 1, 'z-index:3': 1, 'z-index:4': 1, 'z-index:6': 1, 'z-index:11': 1, 'z-index:30': 1, 'z-index:50': 1,
   'opacity:.12': 1, 'opacity:.14': 1, 'opacity:.3': 1, 'opacity:.35': 1, 'opacity:.4': 1, 'opacity:.7': 2, 'opacity:.8': 1, 'opacity:.85': 1, 'opacity:.9': 1,
 };
 const USE = {
-  'letter-spacing': '--label-track, --th-track or --section-track', 'line-height': '--lh-tight or --lh-body', 'font-stretch': '--stretch-title or --stretch-figure',
+  'letter-spacing': '--label-track, --th-track or --section-track', 'line-height': '--lh-tight, --lh-body or one of --lh-xs to --lh-4xl', 'font-stretch': '--stretch-title or --stretch-figure',
   'z-index': 'a --z-* token', opacity: 'a token from tokens.css, or ask for one',
 };
 
@@ -59,7 +59,7 @@ test('the console types no new letter-spacing, line-height, font-stretch, z-inde
 // A token that's in tokens.css should be on the design page (app/public/design/index.html) and in docs/shared/design-tokens.md, or
 // a person looking for it won't find it. These are the ones missing today; the list only shrinks, so a new token is documented.
 const NOT_ON_DESIGN_PAGE = (
-  '--scrim --shade --img-bg --sp-1 --sp-11 --radius-xl --radius-2xl --radius-pill --radius-round --r --fs-2xs --fs-lg --fs-xl ' +
+  '--scrim --shade --img-bg --sp-1 --sp-11 --radius-xl --radius-2xl --radius-pill --radius-round --r --fs-2xs --fs-xl ' +
   '--fs-2xl --fs-3xl --fs-hero --fw-normal --fw-medium --fw-bold --fw-black --stretch-title --dur-med --dur-slow --ease-pop ' +
   '--ease-settle --z-raised --z-float --z-scrim --z-drawer --z-agent --z-menu --z-toast --z-full --tint-on --tint-row --chart-hover ' +
   '--chart-mark-line '
@@ -67,7 +67,7 @@ const NOT_ON_DESIGN_PAGE = (
 const NOT_IN_DOC = (
   '--d2 --d3 --d4 --d5 --ramp2 --ramp3 --st2 --st3 --st-o2 --radius-sm --radius-md --radius-lg --radius-xl --radius-2xl --radius-pill ' +
   '--radius-round --fs-2xs --fs-xs --fs-sm --fs-md --fs-base --fs-body --fs-lg --fs-xl --fs-2xl --fs-3xl --fs-4xl --fs-kpi --fs-hero ' +
-  '--fw-medium --fw-semibold --fw-display --fw-bold --fw-black --btn-primary-ink --btn-danger-ink --btn-sm-size --btn-lg-size ' +
+  '--fw-medium --fw-semibold --fw-bold --fw-black --btn-primary-ink --btn-danger-ink --btn-sm-size --btn-lg-size ' +
   '--tag-square-pad --tag-square-radius --tag-square-bg --tag-square-weight '
 ).trim().split(' ');
 

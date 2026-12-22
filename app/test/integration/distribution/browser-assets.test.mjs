@@ -42,7 +42,7 @@ test('legacy and canonical browser URLs share the running page state', { skip },
     await openOn(page, server.url + '/?demo=1');
     assert.ok(await until(page, '#app:not(.hide):not(.loading) .kpi'));
     assert.equal(await sameState(page), true);
-    assert.equal(await page.locator('#app .brand h1').innerText(), 'Salesforce Order Management Operations Console');
+    assert.equal(await page.locator('#app .brand h1').innerText(), 'OMS Console');
     assert.match(await page.title(), /^Salesforce Order Management Operations Console$/);
     assert.doesNotMatch(await page.locator('body').innerText(), /\bSOM\b|Command Center/);
   } finally { await context.close(); await browser.close(); server.stop(); }
@@ -74,7 +74,7 @@ test('the hosted console resolves all modules under a subpath and use the canoni
     await openOn(page, base + '?demo=1');
     assert.ok(await until(page, '#app:not(.hide):not(.loading) .kpi'));
     assert.equal(await sameState(page), true);
-    assert.equal(await page.locator('#app .brand h1').innerText(), 'Salesforce Order Management Operations Console');
+    assert.equal(await page.locator('#app .brand h1').innerText(), 'OMS Console');
     assert.match(await page.title(), /^Salesforce Order Management Operations Console$/);
     assert.doesNotMatch(await page.locator('body').innerText(), /\bSOM\b|Command Center/);
     assert.equal(await page.evaluate(async () => (await import(new URL('om-config.js', document.baseURI).href)).CONFIG.clientId), 'fixture');

@@ -89,7 +89,7 @@ export const bad = (m) => { throw Object.assign(new Error(m), { code: 400 }); };
 export const okId = (v) => !v || ID_RE.test(v);
 // Omnichannel Inventory's availability lookup, a read the REST API makes as a POST (READ_ONLY_POSTS in om-http.js).
 export const OCI_AVAIL = '/commerce/oci/availability/availability-records/actions/get-availability';
-// An account as the customer drawer (console) and the Service tab's 360 read it.
+// Account fields shared by the Operations Console drawer and customer read endpoints.
 export const ACCOUNT_F = ['Id', 'Name', 'Type', 'Rating', 'Industry', 'AnnualRevenue', 'IsPersonAccount', 'PersonContactId', 'PersonEmail', 'Phone', 'PersonMobilePhone', 'BillingCity', 'BillingState', 'Owner.Name', 'CreatedDate'];
 
 // ---------- the Operations Console's and Dashboard's Store and Sales channel filters ----------

@@ -59,6 +59,32 @@ export const POLICY_ACTIONS = { return: 'return', rma: 'return', exchange: 'retu
 // overrides the policy on its panel (`overrideCancel: true` in the request), since the customer gets the replacement.
 export const ALSO_CANCELS = { edit: { override: false }, change: { override: false }, swap: { override: true } };
 const toCents = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const MAX_CHANGE_CENTS = 100_000_000_000;
+const asNumber = (value) => typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+function nonnegativeCents(value) {
+  const amount = asNumber(value), cents = Math.round(amount * 100);
+  return cents >= 0 && cents <= MAX_CHANGE_CENTS && cents / 100 === amount ? cents : NaN;
+}
+
+// An increase can keep an existing store promotion only when the gate supplied the order line it read.
+function keepsStoredPromotion(previous, qty, unit, total) {
+  if (!previous || asNumber(previous.qty) !== qty || qty <= 0) return false;
+  const unitUp = unit - nonnegativeCents(previous.unitPrice);
+  const totalUp = total - nonnegativeCents(previous.lineAmount);
+  return unitUp > 0 && totalUp === qty * unitUp;
+}
+
+export function changeLineTotal(quantity, unitPrice, supplied, previous = null) {
+  const qty = asNumber(quantity), unit = nonnegativeCents(unitPrice), calculated = qty * unit;
+  const total = supplied == null ? calculated : nonnegativeCents(supplied);
+  if (!Number.isSafeInteger(qty) || qty < 0 || !Number.isSafeInteger(total) || total > MAX_CHANGE_CENTS) {
+    throw Object.assign(new Error('Line amount must equal quantity times unit price and be between 0 and 1,000,000,000. Enter a whole quantity and a unit price in cents.'), { code: 400 });
+  }
+  if (!Number.isSafeInteger(unit) || (total !== calculated && !keepsStoredPromotion(previous, qty, unit, total))) {
+    throw Object.assign(new Error('Line amount must equal quantity times unit price. Choose a unit price in cents and enter any further discount as an adjustment.'), { code: 400 });
+  }
+  return total / 100;
+}
 const when = (v) => { const t = Date.parse(v || ''); return isFinite(t) ? t : null; };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // When a line's cancel window starts: when it came onto the order. That's the order's date for the lines it was placed with,
@@ -150,23 +176,97 @@ export function deliveriesOf(folis, ships, fos = []) {
   }
   return Object.fromEntries([...by].map(([id, x]) => [id, x.at ? { at: x.at, how: 'delivered' } : x.done ? { at: x.done, how: 'fulfilled' } : null]).filter(([, v]) => v));
 }
-// What agents have taken off the order since it was placed: adjustments made after the order summary was (its promotions came
-// with it, in the same minute), and unit prices lowered from the original order's. Positive amounts.
-/**
- * What agents have taken off an order since it was placed.
- * @param {object} o The order summary (`CreatedDate` or `OrderedDate`).
- * @param {object[]} lines Its lines, with `UnitPrice`, `Quantity` and `OriginalOrderItem.UnitPrice`.
- * @param {object[]} adjs Its adjustments (`CreatedDate`, `Amount`).
- * @returns {{total: number, adjustments: number, prices: number}} Positive amounts, in currency units.
- */
-export function discountedSince(o, lines, adjs) {
-  const made = when(o?.CreatedDate || o?.OrderedDate), after = made == null ? Infinity : made + 5 * 60e3;
-  const adjustments = (adjs || []).filter((a) => (when(a.CreatedDate) ?? -Infinity) > after).reduce((s, a) => s + Math.max(0, -(Number(a.Amount) || 0)), 0);
-  const prices = (lines || []).reduce((s, l) => {
-    const was = Number(l.OriginalOrderItem?.UnitPrice), now = Number(l.UnitPrice), q = Number(l.Quantity ?? l.QuantityOrdered) || 0;
-    return l.OriginalOrderItem?.UnitPrice != null && was > now + 0.005 ? s + (was - now) * q : s;
+// Unit price and line total describe the same principal. Compare both at the new quantity and
+// count the greater markdown once. This also preserves a line's original store rounding.
+function lineMarkdown(oldUnit, oldTotal, oldQty, unit, total, qty) {
+  const priceDrop = oldUnit == null || unit == null ? 0 : (oldUnit - unit) * qty;
+  const base = oldTotal != null && oldQty > 0 ? toCents(oldTotal * qty / oldQty) : toCents(oldUnit * qty);
+  return Math.max(0, priceDrop, total == null ? 0 : base - total);
+}
+
+// Positive tax attributable to units removed falls with the quantity. A tax credit can never
+// create extra budget by comparing it against a more negative projected baseline.
+function taxAtQuantity(amount, oldQty, qty) {
+  return amount > 0 && oldQty > 0 && qty != null && qty >= 0 && qty < oldQty ? toCents(amount * qty / oldQty) : amount;
+}
+
+const positiveTaxDrops = (byLine) => [...byLine.values()].reduce((sum, delta) => sum + Math.max(0, delta), 0);
+
+function originalTaxAmount(tax, orderId) {
+  const original = tax.OriginalOrderItemTaxLineItem;
+  const from = original?.OrderItem?.OrderId;
+  if (!from || !orderId) return null;
+  return from.slice(0, 15) === orderId.slice(0, 15) ? original.Amount : 0;
+}
+
+function historicalTax(taxes, byId, orderId) {
+  const byLine = new Map();
+  let unavailable = false;
+  for (const t of taxes) {
+    const l = byId.get(t.OrderItemSummaryId);
+    const base = originalTaxAmount(t, orderId);
+    if (!l || !knownNumber(base) || !knownNumber(t.Amount)) {
+      unavailable = true;
+      continue;
+    }
+    const before = taxAtQuantity(Number(base), l.OriginalOrderItem?.Quantity, l.Quantity ?? l.QuantityOrdered);
+    byLine.set(l.Id, (byLine.get(l.Id) || 0) + before - Number(t.Amount));
+  }
+  // A tax transfer between rows on one item contributes only its net reduction.
+  return { tax: positiveTaxDrops(byLine), unavailable };
+}
+
+// Describe can omit fields the user can't read. Missing amounts or dates cannot establish unused discount room.
+export const ADJUSTMENT_HISTORY_FIELDS = ['Id', 'OrderItemSummaryId', 'Amount', 'CreatedDate'];
+export const DISCOUNT_LINE_LIMIT = 2000;
+export const DISCOUNT_DETAIL_LIMIT = 6000;
+const PRINCIPAL_FIELDS = ['UnitPrice', 'TotalLineAmount', 'OriginalOrderItem.UnitPrice', 'OriginalOrderItem.TotalLineAmount', 'OriginalOrderItem.Quantity'];
+const knownNumber = (value) => Number.isFinite(asNumber(value));
+
+export function currentPrincipalFlags(line) {
+  if (!knownNumber(line.Quantity) || line.Quantity < 0 || !knownNumber(line.UnitPrice)) return { principalUnavailable: true, priceUnavailable: true };
+  return knownNumber(line.TotalLineAmount) ? {} : { principalUnavailable: true };
+}
+
+function principalHistoryKnown(line, fields) {
+  if (!knownNumber(line.Quantity) || line.Quantity < 0 || (fields && !fields.includes('Quantity'))) return false;
+  if (Number(line.Quantity) === 0) return true;
+  const original = line.OriginalOrderItem;
+  return knownNumber(line.UnitPrice) && knownNumber(line.TotalLineAmount) && (!fields || PRINCIPAL_FIELDS.every((field) => fields.includes(field)))
+    && knownNumber(original?.UnitPrice) && knownNumber(original?.TotalLineAmount) && knownNumber(original?.Quantity) && Number(original.Quantity) > 0;
+}
+
+function historicalAdjustments(rows, placed, byId) {
+  let amount = 0, unavailable = rows == null || !!rows.capped;
+  for (const row of rows || []) {
+    const at = when(row.CreatedDate), value = asNumber(row.Amount);
+    if (placed == null || at == null || !Number.isFinite(value) || !byId.has(row.OrderItemSummaryId)) {
+      unavailable = true;
+      continue;
+    }
+    if (at > placed + 5 * 60e3) amount += Math.max(0, -value);
+  }
+  return { amount, unavailable };
+}
+
+/** Discounts since placement, from the order's original principal and tax and its added adjustments. */
+export function discountedSince(o, lines, adjs, taxes = [], lineFields = null) {
+  const made = when(o?.CreatedDate || o?.OrderedDate);
+  const linesIncomplete = lines == null || !!lines.capped || lines.length > DISCOUNT_LINE_LIMIT;
+  const missingPrincipal = (lines || []).some((line) => !principalHistoryKnown(line, lineFields));
+  const byId = new Map(), prices = (lines || []).reduce((sum, l) => {
+    byId.set(l.Id, l);
+    const original = l.OriginalOrderItem;
+    return sum + lineMarkdown(original?.UnitPrice, original?.TotalLineAmount, original?.Quantity,
+      l.UnitPrice, l.TotalLineAmount, Number(l.Quantity ?? l.QuantityOrdered) || 0);
   }, 0);
-  return { total: toCents(adjustments + prices), adjustments: toCents(adjustments), prices: toCents(prices) };
+  const { amount: adjustments, unavailable: incompleteAdjustments } = historicalAdjustments(adjs, made, byId);
+  const history = historicalTax(taxes || [], byId, o?.OriginalOrderId);
+  const unavailable = taxes == null || taxes.capped || taxes.length > DISCOUNT_DETAIL_LIMIT || adjs?.length > DISCOUNT_DETAIL_LIMIT
+    || linesIncomplete || missingPrincipal || incompleteAdjustments || history.unavailable;
+  const { tax } = history;
+  return { total: toCents(adjustments + prices + tax), adjustments: toCents(adjustments), prices: toCents(prices), taxes: toCents(tax),
+    ...(unavailable && { unavailable: true }), ...(linesIncomplete && { linesIncomplete: true }) };
 }
 // What a change adds of a product the order already has, below that product's price: a move to a new ship-to (its line goes
 // down and the product goes in there), the same product re-added anywhere, or simply more of it. Every add (to any ship-to;
@@ -188,78 +288,224 @@ export function discountedSince(o, lines, adjs) {
 // characters (productKey); a blank one is no product, and matches nothing. SomServicePolicy.cls addedLower() applies the
 // same rule in-org, reading the parts as the New lines they are there.
 const productKey = (v) => (typeof v === 'string' && v.trim() ? v.slice(0, 15) : null);
-const amountOr0 = (v) => { const n = Number(v ?? 0); return isFinite(n) ? n : 0; };
+const amountOr0 = (v) => { const n = Number(v ?? 0); return isFinite(n) ? toCents(n) : 0; };
 const heldPrice = (l) => { const now = Number(l.unitPrice) || 0, was = l.originalUnit == null || l.originalUnit === '' ? NaN : Number(l.originalUnit); return isFinite(was) && was > now ? was : now; };
 function addedLower(action, d, b) {
-  const products = (d.lines || []).filter((l) => productKey(l.productId) && (!l.type || l.type === 'Product')), down = new Map(), onOrder = new Map();
-  const real = new Set((Array.isArray(d.components) ? d.components : []).map((c) => [productKey(c?.parentId), productKey(c?.childId)]).filter(([x, y]) => x && y).map(([x, y]) => `${x}|${y}`));
+  const products = (d.lines || []).filter((l) => productKey(l.productId) && (!l.type || l.type === 'Product'));
+  const swapped = action === 'swap';
+  const changes = changeRows(b, swapped);
+  const down = pricedRemovedUnits(products, changes, swapped);
+  const onOrder = heldPrices(products);
+  const adds = [...raisedUnits(products, swapped ? [] : changes), ...addedUnits(d.components, b.add)];
+  if (adds.some((a) => a.want > 0 && a.k && (d.discounted?.linesIncomplete || onOrder.get(a.k)?.unavailable))) return null;
+  adds.sort((x, y) => x.price - y.price);
+  return addedUnitsMarkdown(adds, onOrder, down);
+}
+
+function heldPrices(products) {
+  const onOrder = new Map();
   for (const l of products) {
     const k = productKey(l.productId), p = heldPrice(l), x = onOrder.get(k) || { live: null, all: null };
+    if (l.priceUnavailable || l.qty == null || l.unitPrice == null) x.unavailable = true;
     x.all = x.all == null ? p : Math.max(x.all, p);
     if ((Number(l.qty) || 0) > 0) x.live = x.live == null ? p : Math.max(x.live, p);
     onOrder.set(k, x);
   }
-  for (const x of action === 'swap' ? [].concat(Array.isArray(b.lines) ? b.lines : b.line || []) : Array.isArray(b.lines) ? b.lines : []) {
-    const l = products.find((y) => y.id === x?.id), q = Number(x?.quantity), by = !l || !isFinite(q) ? 0 : action === 'swap' ? q : (Number(l.qty) || 0) - q;
+  return onOrder;
+}
+
+function changeRows(b, swapped) {
+  if (Array.isArray(b.lines)) return b.lines;
+  return swapped ? [].concat(b.line || []) : [];
+}
+
+function pricedRemovedUnits(products, changes, swapped) {
+  const down = new Map();
+  for (const x of changes) {
+    const l = products.find((y) => y.id === x?.id), q = Number(x?.quantity);
+    if (!l || !isFinite(q)) continue;
+    const by = swapped ? q : (Number(l.qty) || 0) - q;
     if (!(by > 0)) continue;
     // Dearest first; lines at the same price in the request's order.
     const k = productKey(l.productId), ds = down.get(k) || [], price = Number(l.unitPrice) || 0, at = ds.findIndex((y) => y.price < price);
     ds.splice(at < 0 ? ds.length : at, 0, { price, left: by });
     down.set(k, ds);
   }
+  return down;
+}
+
+function raisedUnits(products, changes) {
   // Every add and its parts but its real components, cheapest first (adds at the same price in the request's order, an edit's
   // raised quantities before them). A raise (an edit's line taken to a new quantity above its quantity now) adds that many
   // units at the higher of its new unit price (else its own) and its price now, and what's left of it is held to that
   // line's own held price (`own`).
   const adds = [];
-  for (const x of action === 'swap' || !Array.isArray(b.lines) ? [] : b.lines) {
+  for (const x of changes) {
     const l = products.find((y) => y.id === x?.id), q = Number(x?.quantity), r = !l || !isFinite(q) ? 0 : q - (Number(l.qty) || 0);
     if (!(r > 0)) continue;
-    const now = Number(l.unitPrice) || 0, set = x.unitPrice == null || x.unitPrice === '' || !isFinite(Number(x.unitPrice)) ? now : Number(x.unitPrice);
+    const now = Number(l.unitPrice) || 0, set = x.unitPrice == null || x.unitPrice === '' || !isFinite(Number(x.unitPrice)) ? now : toCents(x.unitPrice);
     adds.push({ k: productKey(l.productId), price: Math.max(set, now), want: r, own: heldPrice(l) });
   }
-  for (const a of [].concat(b.add || [])) {
+  return adds;
+}
+
+function addedUnits(components, newLines) {
+  const real = new Set((Array.isArray(components) ? components : []).map((c) => [productKey(c?.parentId), productKey(c?.childId)]).filter(([x, y]) => x && y).map(([x, y]) => `${x}|${y}`));
+  const adds = [];
+  for (const a of [].concat(newLines || [])) {
     if (!a || a.kind === 'charge') continue;
     const q = amountOr0(a.quantity), main = productKey(a.productId);
     adds.push({ k: main, price: amountOr0(a.unitPrice), want: q });
-    for (const x of Array.isArray(a.parts) ? a.parts : []) {
-      const k = productKey(x?.productId);
-      if (main && k && real.has(`${main}|${k}`)) continue;
-      adds.push({ k, price: amountOr0(x?.unitPrice), want: x?.scale === 'Constant' ? amountOr0(x.quantity) : q * amountOr0(x?.quantity) });
-    }
+    adds.push(...addedPartUnits(a.parts, real, main, q));
   }
-  adds.sort((x, y) => x.price - y.price);
-  let off = 0;
-  for (const a of adds) {
-    if (!a.k || !onOrder.has(a.k)) continue;
-    let want = a.want;
-    for (const x of down.get(a.k) || []) {
-      if (!(want > 0)) break;
-      const u = Math.min(want, x.left);
-      x.left -= u; want -= u;
-      if (x.price > a.price + 0.005) off += (x.price - a.price) * u;
-    }
+  return adds;
+}
+
+function addedPartUnits(parts, real, main, q) {
+  const adds = [];
+  for (const x of Array.isArray(parts) ? parts : []) {
+    const k = productKey(x?.productId);
+    if (main && k && real.has(`${main}|${k}`)) continue;
+    adds.push({ k, price: amountOr0(x?.unitPrice), want: x?.scale === 'Constant' ? amountOr0(x.quantity) : q * amountOr0(x?.quantity) });
+  }
+  return adds;
+}
+
+function addedUnitsMarkdown(adds, onOrder, down) {
+  return adds.reduce((off, a) => {
+    if (!a.k || !onOrder.has(a.k)) return off;
     const p = onOrder.get(a.k), price = a.own ?? p.live ?? p.all;
-    if (want > 0 && price > a.price + 0.005) off += (price - a.price) * want;
+    return replacementMarkdown(a, down.get(a.k) || [], price, off);
+  }, 0);
+}
+
+function replacementMarkdown(a, removed, price, off) {
+  let want = a.want;
+  for (const x of removed) {
+    if (!(want > 0)) break;
+    const u = Math.min(want, x.left);
+    x.left -= u;
+    want -= u;
+    if (x.price > a.price + 0.005) off += (x.price - a.price) * u;
   }
+  if (want > 0 && price > a.price + 0.005) off += (price - a.price) * want;
   return off;
 }
+// Each order line contributes its own tax decrease, matching the cumulative calculation.
+// Replacing a tax row on the same line can preserve its total.
+export function taxMarkdown(action, all, b) {
+  const added = [].concat(b.add || []);
+  const rows = b.taxes || [], newTaxes = b.newTaxes || [];
+  if (!rows.length && !newTaxes.length && !added.some((a) => a?.tax)) return 0;
+  const lines = new Map(all.map((l) => [l.id, l]));
+  const quantities = retainedQuantities(action, lines, b.lines || [].concat(b.line || []));
+  const byLine = changedTaxByLine(all, rows, quantities);
+  if (!byLine || newTaxes.some((x) => !lines.has(x.lineId))) return null;
+  for (const x of newTaxes) byLine.set(x.lineId, (byLine.get(x.lineId) || 0) - toCents(x.amount));
+  for (const a of added) byLine.set(a, -addedTaxAmount(a));
+  return positiveTaxDrops(byLine);
+}
+
+function retainedQuantities(action, lines, changes) {
+  const quantities = new Map();
+  for (const x of changes) {
+    const l = lines.get(x.id);
+    if (l) quantities.set(x.id, action === 'swap' ? l.qty - Number(x.quantity) : Number(x.quantity));
+  }
+  return quantities;
+}
+
+function changedTaxByLine(all, rows, quantities) {
+  const existing = new Map();
+  for (const l of all) for (const t of l.taxLines || []) existing.set(t.id, { line: l, amount: t.amount });
+  const byLine = new Map();
+  for (const x of rows) {
+    const row = existing.get(x.id);
+    if (row?.amount == null || !Number.isFinite(Number(row.amount))) return null;
+    existing.delete(x.id); // An existing tax amount may be counted only once.
+    const id = row.line.id, previous = taxAtQuantity(Number(row.amount), row.line.qty, quantities.get(id));
+    byLine.set(id, (byLine.get(id) || 0) + previous - toCents(x.amount));
+  }
+  return byLine;
+}
+
+const addedTaxAmount = (a) => [].concat(a?.tax || []).reduce((sum, x) => sum + toCents(x.amount), 0);
 // How much an action takes off, from its request: a discount's lines, a credit's amount, an edit's lower prices and its
 // discounts (new ones and existing ones made bigger, less those made smaller). The prices it lowers are the order's own,
 // line or delivery charge, and what a change adds of a product the order already has below its price (addedLower).
-function offBy(action, d, b) {
-  const all = [...(d.lines || []), ...(d.charges || [])], L = (id) => all.find((l) => l.id === id);
+export function offBy(action, d, b) {
   if (action === 'credit') return toCents(b.amount);
-  if (action === 'adjust') return toCents((b.lines || []).reduce((s, x) => { const base = Number(L(x.id)?.adjusted ?? L(x.id)?.lineAmount) || 0;
-    return s + (b.kind === 'percent' ? base * Math.min(Number(x.value) || 0, 100) / 100 : Number(x.value) || 0); }, 0));
-  const lower = (b.lines || []).reduce((s, x) => { const l = L(x.id), was = Number(l?.unitPrice), now = Number(x.unitPrice);
-    return l && isFinite(now) && was > now + 0.005 ? s + (was - now) * (Number(x.quantity) || 0) : s; }, 0) + addedLower(action, d, b);
+  const all = [...(d.lines || []), ...(d.charges || [])];
+  const line = (id) => all.find((l) => l.id === id);
+  if (action === 'adjust') return adjustmentOff(b, line);
+  const taxes = taxMarkdown(action, all, b);
+  if (taxes == null) return null;
+  const principal = changedPrincipal(b, line, action === 'swap');
+  if (principal == null) return null;
+  const adjustments = editAdjustmentsOff(all, b);
+  if (adjustments == null) return null;
+  const addedPrincipal = [].concat(b.add || []).reduce((sum, a) => sum + addedLineMarkdown(a), 0);
+  const productMarkdown = addedLower(action, d, b);
+  if (productMarkdown == null) return null;
+  const lower = principal + addedPrincipal + productMarkdown;
+  return toCents(lower + taxes + adjustments);
+}
+
+function adjustmentOff(b, line) {
+  let cents = 0, remainder = 0;
+  for (const x of b.lines || []) {
+    const l = line(x.id);
+    if (!l) return null;
+    const value = Math.round(toCents(x.value) * 100);
+    if (b.kind !== 'percent') { cents += value; continue; }
+    const base = asNumber(l.adjusted ?? l.lineAmount);
+    if (!Number.isFinite(base)) return null;
+    const scaled = Math.round(Math.max(0, base) * 100) * Math.min(value, 10000);
+    cents += Math.floor(scaled / 10000);
+    remainder += scaled % 10000;
+  }
+  return (cents + Math.round(remainder / 10000)) / 100;
+}
+
+function changedPrincipal(b, line, swapped) {
+  const changes = b.lines || (swapped ? [].concat(b.line || []) : []);
+  if (changes.some((x) => {
+    const l = line(x.id);
+    return !l || l.principalUnavailable || (swapped && x.from != null && l.qty != null && Number(x.from) !== Number(l.qty));
+  })) return null;
+  return changes.reduce((sum, x) => sum + changedLineMarkdown(line(x.id), x, swapped), 0);
+}
+
+function changedLineMarkdown(l, x, swapped) {
+  const unit = x.unitPrice == null ? null : toCents(x.unitPrice);
+  const qty = swapped ? Number(l.qty ?? x.from ?? x.quantity) - Number(x.quantity) : x.quantity;
+  const supplied = swapped ? null : x.lineAmount;
+  let amount = unit == null ? null : toCents(qty * unit);
+  if (supplied != null) amount = toCents(supplied);
+  return lineMarkdown(l.unitPrice, l.lineAmount, l.qty, unit, amount, qty);
+}
+
+function addedLineMarkdown(a) {
+  const base = toCents(a.quantity * toCents(a.unitPrice));
+  return Math.max(0, base - (a.lineAmount == null ? base : toCents(a.lineAmount)));
+}
+
+function editAdjustmentsOff(all, b) {
   // Discounts made bigger or smaller and new ones (a swap's replacement brings its own, `add.adjustments`) count together, so a
   // discount a swap moves from the item to its replacement takes nothing more off.
-  const was = (id) => -(Number(all.flatMap((l) => l.adjustments || []).find((y) => y.id === id)?.amount) || 0);
-  const changed = (b.adjustments || []).reduce((s, x) => s + (Number(x.amount) || 0) - was(x.id), 0);
-  const added = [...(b.newAdjustments || []), ...[].concat(b.add || []).flatMap((a) => a?.adjustments || [])].reduce((s, x) => s + Math.max(0, Number(x.amount) || 0), 0);
-  return toCents(lower + Math.max(0, changed + added));
+  let changed = 0;
+  if (b.adjustments?.length) {
+    const amounts = new Map();
+    for (const line of all) for (const a of line.adjustments || []) amounts.set(a.id, asNumber(a.amount));
+    for (const x of b.adjustments) {
+      const previous = amounts.get(x.id);
+      if (!Number.isFinite(previous)) return null;
+      changed += toCents(x.amount) + previous;
+      amounts.delete(x.id);
+    }
+  }
+  const added = [...(b.newAdjustments || []), ...[].concat(b.add || []).flatMap((a) => a?.adjustments || [])].reduce((s, x) => s + Math.max(0, toCents(x.amount)), 0);
+  return Math.max(0, changed + added);
 }
 // What a policy says about an action on an order: null when no policy governs it, else the policy and, when the action goes
 // past it, why (`breach`) and whether that stops it (`block`) or only warns. `b` is the action's request; without it only what
@@ -291,41 +537,87 @@ export function policyCheck(action, d, b = null, { now = Date.now(), money = (v)
 function kindCheck(kind, action, d, b, now, money) {
   const p = d.policy?.[kind];
   if (!p) return null;
+  if (kind === 'adjust' && b) return adjustmentCheck(p, action, d, b, money);
+  let breach = null;
+  if (kind === 'return' && p.days != null) breach = returnBreach(p, d, b, now);
+  if (kind === 'cancel' && p.hours != null) breach = cancelBreach(p, d, b, now);
+  return { policy: p, kind, breach, block: !!breach && p.enforce === 'block' };
+}
+
+function returnBreach(p, d, b, now) {
   const days = (t) => Math.floor((now - t) / 864e5);
   const placed = when(d.order?.OrderedDate || d.order?.CreatedDate);
+  const lines = d.lines || [];
+  const ids = b ? (b.lines || []).map((x) => x.id) : lines.filter((l) => l.returnable > 0).map((l) => l.id);
+  const late = ids.map((id) => lines.find((l) => l.id === id)).filter(Boolean)
+    .map((l) => ({ l, ...returnWindowStart(p, l, placed) }))
+    .filter((x) => x.t != null && (now - x.t) / 864e5 > p.days);
+  if (!late.length || (!b && late.length !== ids.length)) return null;
+  const x = late.sort((a, c) => a.t - c.t)[0];
+  const ago = plural(days(x.t), 'day');
+  const what = x.how === 'placed' ? `This order was placed ${ago} ago` : `${x.l.name || 'An item'} was ${x.how} ${ago} ago`;
+  return `${what}, and returns are allowed for ${plural(p.days, 'day')} after ${p.from === 'order' ? 'the order' : 'delivery'}.`;
+}
+
+// The line's delivery starts its return window unless the policy starts it at placement.
+function returnWindowStart(p, l, placed) {
+  if (p.from === 'order' || !l?.deliveredAt) return { t: placed, how: 'placed' };
+  return { t: when(l.deliveredAt), how: l.delivery || 'delivered' };
+}
+
+function cancelBreach(p, d, b, now) {
+  const late = (x) => x.t != null && (now - x.t) / 36e5 > p.hours;
+  const lines = d.lines || [];
+  if (b) {
+    const named = (b.lines || []).filter((y) => Number(y?.quantity) > 0).map((y) => lines.find((l) => l.id === y.id)).filter(Boolean);
+    const x = (named.length ? named : [null]).map((l) => ({ l, ...cancelStart(l, d) })).filter(late).sort((y, z) => y.t - z.t)[0];
+    return x ? cancelWindow(p, x, now) : null;
+  }
+  // A line added by Edit or Swap can still be inside its own window after the order is past it.
+  const order = { l: null, t: when(d.order?.OrderedDate || d.order?.CreatedDate), how: 'placed' };
+  const fresh = lines.some((l) => canStillCancelAddedLine(l, d, late));
+  return late(order) && !fresh ? cancelWindow(p, order, now) : null;
+}
+
+function canStillCancelAddedLine(l, d, late) {
+  const start = cancelStart(l, d);
+  return (Number(l.cancelable) || 0) > 0 && start.how === 'added' && !late(start);
+}
+
+function adjustmentCheck(p, action, d, b, money) {
+  const off = offBy(action, d, b);
+  const capped = p.maxAmount != null || p.maxPercent != null;
+  const unknown = 'The order’s line and tax amounts or discount history could not be verified. Reload the order before applying a discount.';
+  if (off == null) return { kind: 'adjust', policy: p, breach: unknown, block: true };
   let breach = null;
-  if (kind === 'return' && p.days != null) {
-    // Each line's window starts when it was delivered (else fulfilled, else ordered, when that's all there is), unless the policy counts from the order.
-    const start = (l) => (p.from === 'order' || !l?.deliveredAt ? { t: placed, how: 'placed' } : { t: when(l.deliveredAt), how: l.delivery || 'delivered' });
-    const ids = b ? (b.lines || []).map((x) => x.id) : (d.lines || []).filter((l) => l.returnable > 0).map((l) => l.id);
-    const late = ids.map((id) => (d.lines || []).find((l) => l.id === id)).filter(Boolean).map((l) => ({ l, ...start(l) })).filter((x) => x.t != null && (now - x.t) / 864e5 > p.days);
-    if (late.length && (b || late.length === ids.length)) {
-      const x = late.sort((a, c) => a.t - c.t)[0], what = x.how === 'placed' ? `This order was placed ${plural(days(x.t), 'day')} ago` : `${x.l.name || 'An item'} was ${x.how} ${plural(days(x.t), 'day')} ago`;
-      breach = `${what}, and returns are allowed for ${plural(p.days, 'day')} after ${p.from === 'order' ? 'the order' : 'delivery'}.`;
-    }
-  }
-  if (kind === 'cancel' && p.hours != null) {
-    // Each line's window starts when it came onto the order (cancelStart). Without the inputs, the order's window: Cancel leaves
-    // the bar once the order is past it, unless a line Edit or Swap added is still inside its own and can be cancelled.
-    const late = (x) => x.t != null && (now - x.t) / 36e5 > p.hours;
-    let x;
-    if (b) {
-      const named = (b.lines || []).filter((y) => Number(y?.quantity) > 0).map((y) => (d.lines || []).find((l) => l.id === y.id)).filter(Boolean);
-      x = (named.length ? named : [null]).map((l) => ({ l, ...cancelStart(l, d) })).filter(late).sort((y, z) => y.t - z.t)[0] || null;
-    } else {
-      const order = { l: null, t: placed, how: 'placed' }, fresh = (d.lines || []).some((l) => (Number(l.cancelable) || 0) > 0 && cancelStart(l, d).how === 'added' && !late(cancelStart(l, d)));
-      x = late(order) && !fresh ? order : null;
-    }
-    if (x) breach = cancelWindow(p, x, now);
-  }
-  if (kind === 'adjust' && b) {
-    const off = offBy(action, d, b), before = Number(d.discounted?.total) || 0, total = toCents(before + off);
-    const base = (Number(d.order?.TotalAdjustedProductAmount) || (d.lines || []).reduce((s, l) => s + (Number(l.adjusted ?? l.lineAmount) || 0), 0)) + before;
-    const share = base > 0 ? total / base * 100 : null, so = before > 0.005 ? `With ${money(before)} already taken off this order, this ${money(off)} makes ${money(total)}` : `This takes ${money(off)} off`;
-    if (off > 0.005 && p.maxAmount != null && total > p.maxAmount + 0.005) breach = `${so}, and an order can get at most ${money(p.maxAmount)}.`;
-    else if (off > 0.005 && p.maxPercent != null && share != null && share > p.maxPercent + 0.005) breach = `${so}, ${share.toFixed(1)}% of the order's products, and an order can get at most ${p.maxPercent}%.`;
-  }
-  return { policy: p, kind, breach, block: !!breach && p.enforce === 'block' };
+  if (off > 0) breach = d.discounted?.unavailable && capped ? unknown : discountLimitBreach(p, d, off, money);
+  return { policy: p, kind: 'adjust', breach, block: !!breach && p.enforce === 'block' };
+}
+
+function discountLimitBreach(p, d, off, money) {
+  const currencyIssue = p.maxAmount != null && !matchingCurrencies(p, d.order)
+    ? 'The adjustment policy’s amount limit and the order must have the same currency to check this discount.' : null;
+  const before = Number(d.discounted?.total) || 0;
+  const total = toCents(before + off);
+  const so = before > 0.005 ? `With ${money(before)} already taken off this order, this ${money(off)} makes ${money(total)}` : `This takes ${money(off)} off`;
+  if (!currencyIssue && p.maxAmount != null && total > p.maxAmount + 0.005) return `${so}, and an order can get at most ${money(p.maxAmount)}.`;
+  const percentIssue = percentLimitBreach(p, d, total, before, so);
+  return [currencyIssue, percentIssue].filter(Boolean).join(' ') || null;
+}
+
+function percentLimitBreach(p, d, total, before, so) {
+  if (p.maxPercent == null) return null;
+  const products = d.order?.TotalAdjustedProductAmount ?? (d.lines || []).filter((l) => !l.type || l.type === 'Product').reduce((s, l) => s + (Number(l.adjusted ?? l.lineAmount) || 0), 0);
+  const base = Number(products) + before - (Number(d.discounted?.taxes) || 0);
+  if (base <= 0 || Number.isNaN(base)) return `${so}, and the policy allows no discount on an order with no product value.`;
+  const share = total / base * 100;
+  if (share > p.maxPercent + 0.005) return `${so}, ${share.toFixed(1)}% of the order's products, and an order can get at most ${p.maxPercent}%.`;
+  return null;
+}
+function matchingCurrencies(policy, order) {
+  if (!Object.hasOwn(policy, 'currency') && !Object.hasOwn(order || {}, 'CurrencyIsoCode')) return true;
+  const iso = String(policy.currency ?? '').trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(iso) && iso === String(order?.CurrencyIsoCode ?? '').trim().toUpperCase();
 }
 // A policy in one line, as the action and the console show it.
 /**
@@ -425,6 +717,16 @@ export function moneyState(f, { now = Date.now() } = {}) {
 export const STATUS_RE = /^[A-Za-z][\w .'()/-]{0,39}$/;
 export const WAREHOUSE_STATUS = /fulfil|clos|cancel|reject|ship|deliver|invoic/i;
 export const RETURN_NOT_SET = /^(pending exchange|closed)$/i;
+
+// Service can allocate a draft and move known picking and packing steps forward. A custom status has no known place in this sequence.
+const FO_STEPS = ['Allocated', 'Assigned', 'Printed', 'Pickpack', 'Pick Complete', 'Pack Complete'];
+export function fulfillmentStatusAllowed(category, current, next) {
+  const state = String(category ?? '').toUpperCase();
+  if (state === 'DRAFT') return current === 'Draft' && next === 'Allocated';
+  if (state !== 'ACTIVATED' && state !== 'FULFILLING') return false;
+  const from = FO_STEPS.indexOf(current);
+  return from >= 0 && FO_STEPS.indexOf(next) > from;
+}
 
 // A return order's lines still to come back, as the order read shapes them: not done, an order product (not its delivery
 // charge), with some expected. Receive return (service/returns.js) and Agentforce's fill (service/agent-fill.js) both go by it.

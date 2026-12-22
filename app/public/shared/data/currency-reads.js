@@ -5,14 +5,11 @@ export const MONEY_ROWS = 10000;
 export const MONEY_LIMIT_MESSAGE =
   'Monetary results unavailable for this range. Choose a shorter date range or narrower filter.';
 export function currencyReads(k) {
-  let cached = null,
-    flying = null,
-    generation = 0;
+  const cache = k.currencyCache ?? {};
   async function currencyContext() {
     const org = k.instanceUrl();
-    if (cached?.org === org && Date.now() - cached.at < 300000) return cached.value;
-    if (flying?.org === org) return flying.promise;
-    const gen = generation;
+    if (cache.cached?.org === org && Date.now() - cache.cached.at < 300000) return cache.cached.value;
+    if (cache.flying?.org === org) return cache.flying.promise;
     const promise = k
       .api('/connect/organization')
       .then((r) => {
@@ -23,14 +20,14 @@ export function currencyReads(k) {
           defaultCurrency: f.multiCurrency ? null : currencyCode(f.defaultCurrencyIsoCode),
         };
         if (value.mode === 'single' && !value.defaultCurrency) throw new Error('Currency settings unavailable');
-        if (gen === generation && k.instanceUrl() === org) cached = { org, at: Date.now(), value };
+        if (cache.flying?.promise === promise && k.instanceUrl() === org) cache.cached = { org, at: Date.now(), value };
         return value;
       })
       .catch(() => ({ mode: 'unknown', defaultCurrency: null }))
       .finally(() => {
-        if (flying?.promise === promise) flying = null;
+        if (cache.flying?.promise === promise) cache.flying = null;
       });
-    flying = { org, promise };
+    cache.flying = { org, promise };
     return promise;
   }
   async function moneyRows({ object, fields, where, onQuery }) {
@@ -145,9 +142,8 @@ export function currencyReads(k) {
     moneyRows,
     currencyResponse,
     resetCurrency: () => {
-      generation++;
-      cached = null;
-      flying = null;
+      cache.cached = null;
+      cache.flying = null;
     },
     routes: [['/api/currency', currencyContext]],
   };

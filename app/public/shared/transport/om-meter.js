@@ -78,90 +78,211 @@ export function normalize(e, now = Date.now) {
   return n;
 }
 
-const keyOf = (e) => `${e.t}|${e.path}|${e.ms}|${e.source || ''}`;
+const UNATTRIBUTED = 'unattributed';
+const isDiagnostic = (e) => e.source === 'service' || e.source === UNATTRIBUTED;
+const keyOf = (e) => `${e.t}|${e.path}|${e.ms}|${e.source || ''}|${e.status}`;
+// The time origin makes the high-resolution clock comparable across tabs.
+const epochMicros = () => Math.floor((performance.timeOrigin + performance.now()) * 1000);
+function compareKeys(a, b) {
+  const first = keyOf(a), second = keyOf(b);
+  return first < second ? -1 : Number(first > second);
+}
 const apexRows = (e) => e.apex?.rows ?? 0;
 // Nearest-rank percentile of a sorted array.
 const pct = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))] : 0);
 
-export function createMeter({ channel = 'som-meter', storageKey = 'som-meter', now = Date.now, storage = globalThis.localStorage, bc = globalThis.BroadcastChannel } = {}) {
-  let list = [];            // entries, oldest first by arrival
-  const seen = new Set();   // keys of what's in `list`
-  const subs = new Set();
+function ledgerExtremes(entries) {
+  let heaviest = null, slowest = null;
+  for (const entry of entries) {
+    if (!slowest || entry.ms > slowest.ms) slowest = entry;
+    if (apexRows(entry) > (heaviest ? apexRows(heaviest) : 0)) heaviest = entry;
+  }
+  return { heaviest, slowest };
+}
 
-  const prune = () => {
-    const from = now() - WINDOW_MS;
-    if (list.length <= CAP && list.every((e) => e.t >= from)) return;
-    list = list.filter((e) => e.t >= from).sort((a, b) => a.t - b.t).slice(-CAP);
+function summarizeEntries(all, t0, excludeSource) {
+  const counted = all.filter((e) => e.source !== UNATTRIBUTED && (!excludeSource || e.source !== excludeSource));
+  const perSecond = Array.from({ length: SECONDS }, (_, i) => ({ t: Math.floor(t0 / 1000) * 1000 - (SECONDS - 1 - i) * 1000, n: 0, errors: 0, ms: 0, apexRows: 0 }));
+  const perMinute = Array.from({ length: MINUTES }, (_, i) => ({ t: Math.floor(t0 / 60000) * 60000 - (MINUTES - 1 - i) * 60000, n: 0, errors: 0, ms: 0, apexRows: 0 }));
+  const bump = (b, e) => { b.n++; b.ms += e.ms; b.apexRows += apexRows(e); if (failed(e)) b.errors++; };
+  const byKind = {}, bySource = {};
+  for (const e of counted) {
+    const s = perSecond[Math.floor((e.t - perSecond[0].t) / 1000)], m = perMinute[Math.floor((e.t - perMinute[0].t) / 60000)];
+    if (s) bump(s, e);
+    if (m) bump(m, e);
+    const k = (byKind[e.kind] ||= { n: 0, errors: 0, ms: 0 });
+    k.n++; k.ms += e.ms; if (failed(e)) k.errors++;
+    if (e.source) bySource[e.source] = (bySource[e.source] || 0) + 1;
+  }
+  const ms = counted.map((e) => e.ms).sort((a, b) => a - b);
+  return {
+    at: t0, entries: all.slice(-RECENT).reverse(), perSecond, perMinute, byKind, bySource,
+    totals: { n: counted.length, errors: counted.filter(failed).length, p50: pct(ms, 0.5), p95: pct(ms, 0.95), peakRows: Math.max(0, ...counted.map(apexRows)) },
+    ...ledgerExtremes(all),
+  };
+}
+
+function createMeterLog(now, compare) {
+  let list = [];
+  const seen = new Set();
+
+  function replace(entries) {
+    list = entries;
     seen.clear();
     for (const e of list) seen.add(keyOf(e));
-  };
-  const persist = () => {
-    try { storage?.setItem(storageKey, JSON.stringify(list.slice(-STORED))); } catch { /* storage full or blocked: the meter still works in memory */ }
-  };
-  const add = (e) => {
-    const k = keyOf(e);
-    if (seen.has(k)) return false;
-    seen.add(k); list.push(e); prune();
-    return true;
-  };
-  const notify = (e) => { for (const fn of subs) { try { fn(e); } catch { /* one bad subscriber must not stop the others */ } } };
+  }
 
-  try { for (const e of JSON.parse(storage?.getItem(storageKey) || '[]')) add(normalize(e, now)); } catch { /* nothing stored, or unreadable */ }
-
-  let chan = null;
-  try {
-    chan = bc ? new bc(channel) : null;
-    chan?.unref?.(); // Node: an idle channel must not keep the process alive (browsers have no unref)
-    if (chan) chan.onmessage = (m) => {
-      if (!m?.data || typeof m.data !== 'object') return;
-      const e = { ...normalize(m.data, now), remote: true };
-      if (add(e)) { persist(); notify(e); }
-    };
-  } catch { chan = null; }
+  function prune() {
+    const from = now() - WINDOW_MS;
+    if (list.length > CAP || list.some((entry) => entry.t < from)) {
+      replace(list.filter((entry) => entry.t >= from).sort(compare).slice(-CAP));
+    }
+    return list;
+  }
 
   return {
-    record(entry) {
-      const e = normalize(entry, now);
-      if (!add(e)) return e;
-      persist();
-      try { chan?.postMessage(e); } catch { /* channel closed */ }
-      notify(e);
-      return e;
-    },
-    subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-    // Entries newer than `since` (ms), oldest first. server.mjs serves these at /api/meter.
-    entries(since = 0) { prune(); return list.filter((e) => e.t > since).sort((a, b) => a.t - b.t); },
-    snapshot() {
+    add(entry) {
+      const key = keyOf(entry);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      list.push(entry);
       prune();
-      const t0 = now(), all = [...list].sort((a, b) => a.t - b.t);
-      const perSecond = Array.from({ length: SECONDS }, (_, i) => ({ t: Math.floor(t0 / 1000) * 1000 - (SECONDS - 1 - i) * 1000, n: 0, errors: 0, ms: 0, apexRows: 0 }));
-      const perMinute = Array.from({ length: MINUTES }, (_, i) => ({ t: Math.floor(t0 / 60000) * 60000 - (MINUTES - 1 - i) * 60000, n: 0, errors: 0, ms: 0, apexRows: 0 }));
-      const bump = (b, e) => { b.n++; b.ms += e.ms; b.apexRows += apexRows(e); if (failed(e)) b.errors++; };
-      const byKind = {}, bySource = {};
-      for (const e of all) {
-        const s = perSecond[Math.floor((e.t - perSecond[0].t) / 1000)], m = perMinute[Math.floor((e.t - perMinute[0].t) / 60000)];
-        if (s) bump(s, e);
-        if (m) bump(m, e);
-        const k = (byKind[e.kind] ||= { n: 0, errors: 0, ms: 0 });
-        k.n++; k.ms += e.ms; if (failed(e)) k.errors++;
-        if (e.source) bySource[e.source] = (bySource[e.source] || 0) + 1;
-      }
-      const ms = all.map((e) => e.ms).sort((a, b) => a - b);
-      let heaviest = null, slowest = null;
-      for (const e of all) {
-        if (!slowest || e.ms > slowest.ms) slowest = e;
-        if (apexRows(e) > 0 && (!heaviest || apexRows(e) > apexRows(heaviest))) heaviest = e;
-      }
-      return {
-        at: t0, entries: all.slice(-RECENT).reverse(), perSecond, perMinute, byKind, bySource,
-        totals: { n: all.length, errors: all.filter(failed).length, p50: pct(ms, 0.5), p95: pct(ms, 0.95), peakRows: Math.max(0, ...all.map(apexRows)) },
-        heaviest, slowest,
+      return true;
+    },
+    prune,
+    values: () => list,
+    retainStored() {
+      if (list.length > STORED) replace(list.sort(compare).slice(-STORED));
+    },
+    reset() { list = []; seen.clear(); },
+  };
+}
+
+function meterStorage(storage, key, arrival, compare) {
+  return {
+    restore() {
+      try {
+        const entries = JSON.parse(storage?.getItem(key) ?? 'null');
+        return Array.isArray(entries) ? entries : null;
+      } catch { return null; }
+    },
+    save(entries) {
+      try {
+        if (!storage) return;
+        const latest = entries.length > STORED ? entries.slice().sort(compare).slice(-STORED) : entries;
+        storage.setItem(key, JSON.stringify(latest.map((entry) => ({ ...entry, arrival: arrival.get(entry) }))));
+      } catch { /* storage full or blocked */ }
+    },
+    clear() {
+      try { storage?.removeItem(key); } catch { /* nothing to clear */ }
+    },
+  };
+}
+
+function openMeterChannel(Channel, name, receive) {
+  let channel = null;
+  try {
+    if (Channel) {
+      channel = new Channel(name);
+      channel.unref?.(); // An idle channel must not keep Node running.
+      channel.onmessage = (message) => {
+        const data = message?.data;
+        if (data && typeof data === 'object') receive(data);
       };
+    }
+  } catch { channel = null; }
+  return {
+    send(entry) {
+      try { channel?.postMessage(entry); } catch { /* channel closed */ }
+    },
+    close() {
+      try { channel?.close(); } catch { /* already closed */ }
+    },
+  };
+}
+
+function notifySubscribers(subscribers, entry) {
+  for (const subscriber of subscribers) {
+    try { subscriber(entry); } catch { /* one bad subscriber must not stop the others */ }
+  }
+}
+
+function createMeterHistory(now, compare, persistence, legacyEntries, restore) {
+  const log = createMeterLog(now, compare);
+  // Older tabs can continue writing to the shared key after the split.
+  // Import both histories, keeping the split version of overlapping entries.
+  const saved = persistence.restore() ?? [];
+  for (const entry of [...saved, ...legacyEntries]) log.add(restore(entry));
+  log.retainStored();
+  return {
+    add(entry) {
+      if (!log.add(entry)) return false;
+      persistence.save(log.values());
+      return true;
+    },
+    entries: log.prune,
+    reset() {
+      log.reset();
+      persistence.clear();
+    },
+  };
+}
+
+export function createMeter({ channel = 'som-meter', storageKey = 'som-meter', now = Date.now, arrivalNow = epochMicros, storage = globalThis.localStorage, bc = globalThis.BroadcastChannel } = {}) {
+  // Keep arrival order across both histories when requests share a timestamp.
+  const arrival = new WeakMap();
+  const compare = (a, b) => a.t - b.t || arrival.get(a) - arrival.get(b) || compareKeys(a, b);
+  const legacy = meterStorage(storage, storageKey, arrival, compare);
+  const saved = (legacy.restore() ?? []).map((entry, index) => ({
+    ...entry, source: entry?.source || UNATTRIBUTED, arrival: index,
+  }));
+  let nextArrival = saved.length;
+  function remember(entry, receivedOrder) {
+    const order = Number.isSafeInteger(receivedOrder) && receivedOrder >= 0 && receivedOrder < Number.MAX_SAFE_INTEGER ? receivedOrder : 0;
+    arrival.set(entry, order);
+    nextArrival = Math.max(nextArrival, order + 1);
+    return entry;
+  }
+
+  const restore = (entry) => remember(normalize(entry, now), entry?.arrival);
+  const consoleHistory = createMeterHistory(now, compare, meterStorage(storage, `${storageKey}:console`, arrival, compare), saved.filter((entry) => !isDiagnostic(entry)), restore);
+  const diagnosticHistory = createMeterHistory(now, compare, meterStorage(storage, `${storageKey}:service`, arrival, compare), saved.filter(isDiagnostic), restore);
+  const add = (entry, order) => (isDiagnostic(entry) ? diagnosticHistory : consoleHistory).add(remember(entry, order));
+  const entries = () => [...consoleHistory.entries(), ...diagnosticHistory.entries()].sort(compare);
+  const subscribers = new Set();
+
+  const peer = openMeterChannel(bc, channel, (data) => {
+    const entry = { ...normalize({ ...data, source: data.source || UNATTRIBUTED }, now), remote: true };
+    if (add(entry, data.arrival)) notifySubscribers(subscribers, entry);
+  });
+
+  return {
+    record(input) {
+      const entry = normalize(input, now);
+      const order = Math.max(nextArrival, arrivalNow());
+      if (add(entry, order)) {
+        peer.send({ ...entry, arrival: order });
+        notifySubscribers(subscribers, entry);
+      }
+      return entry;
+    },
+    subscribe(fn) {
+      subscribers.add(fn);
+      return () => subscribers.delete(fn);
+    },
+    // Entries newer than `since` (ms), oldest first. server.mjs serves these at /api/meter.
+    entries(since = 0) {
+      return entries().filter((e) => e.t > since);
+    },
+    // Filtering the aggregates leaves the request ledger intact.
+    snapshot({ excludeSource } = {}) {
+      return summarizeEntries(entries(), now(), excludeSource);
     },
     reset() {
-      list = []; seen.clear();
-      try { storage?.removeItem(storageKey); } catch { /* nothing to clear */ }
+      consoleHistory.reset();
+      diagnosticHistory.reset();
+      legacy.clear();
     },
-    close() { try { chan?.close(); } catch { /* already closed */ } },
+    close: peer.close,
   };
 }

@@ -38,7 +38,7 @@ export const routingFacts = (r, x) => english(() => {
 
 // page: the console's functions and constants this part uses.
 export function createDrawers(page) {
-  const { DOMAINS, MODES, clearProduct, j, mapZone, moveQueue, openQueueItem, pill, place, renderMap, resetZoom, setDTab, setLive, setMode,
+  const { MODES, activeMode, clearProduct, focusOnMap, j, mapOnPage, mapZone, pill, place, renderMap, resetZoom, setLive, setMode,
     shortDate, statusColor, toggleFull, zoomBy } = page;
   // ---------- order drawer ----------
   const STEPS = ['Created', 'Approved', 'Fulfilling', 'Fulfilled'];
@@ -89,7 +89,7 @@ export function createDrawers(page) {
     const rows = list.map((f) => {
       const to = f.FulfilledToState || f.FulfilledToCountry ? ` → ${esc([f.FulfilledToCity, f.FulfilledToState, f.FulfilledToCountry].filter(Boolean).join(', '))}` : '';
       const focus = f.FulfilledFromLocationId ? `<button class="linkbtn" data-loc="${esc(f.FulfilledFromLocationId)}">${htmlMsg("drawers.focus_on_map")}</button>` : '';
-      return `<tr ${recAttr('FulfillmentOrder', f.Id)}><td><b>${esc(f.FulfillmentOrderNumber)}</b><div class="muted">${esc(f.FulfilledFromLocation?.Name || '')}${to}</div></td><td><span class="pill"><s style="background:${statusColor(f.Status)}"></s>${esc(f.Status)}</span></td><td class="num">${focus}</td></tr>`;
+      return `<tr ${recAttr('FulfillmentOrder', f.Id)}><td><b class="record-link">${esc(f.FulfillmentOrderNumber)}</b><div class="muted">${esc(f.FulfilledFromLocation?.Name || '')}${to}</div></td><td><span class="pill"><s style="background:${statusColor(f.Status)}"></s>${esc(f.Status)}</span></td><td class="num">${focus}</td></tr>`;
     }).join('');
     const body = list.length ? drawerTable(rows) : `<div class="muted">${htmlMsg("drawers.not_routed_yet")}</div>`;
     return `<h3>${htmlMsg("drawers.fulfillment_orders")}</h3>` + body;
@@ -100,7 +100,7 @@ export function createDrawers(page) {
   }
   function orderReturnRow(r) {
     const lines = r.lines.map(orderReturnLine).join('<br>') || msg("drawers.no_product_lines");
-    return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b>${esc(r.ReturnOrderNumber)}</b><div class="muted">${lines}</div></td><td><span class="pill"><s style="background:${statusColor(r.Status)}"></s>${esc(r.Status)}</span></td><td class="num">${money(r.GrandTotalAmount, r.CurrencyIsoCode)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
+    return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b class="record-link">${esc(r.ReturnOrderNumber)}</b><div class="muted">${lines}</div></td><td><span class="pill"><s style="background:${statusColor(r.Status)}"></s>${esc(r.Status)}</span></td><td class="num">${money(r.GrandTotalAmount, r.CurrencyIsoCode)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
   }
   function orderReturns(list) {
     if (!list) return '';
@@ -374,8 +374,28 @@ export function createDrawers(page) {
   const recAttr = (obj, id) => id ? `data-rec="${obj}:${esc(id)}" tabindex="0"` : 'style="cursor:default"';
   const dHead = (noun, number, status) => `<div class="hd"><div>${dStack.length ? `<button class="linkbtn" id="dBack" style="margin-bottom:var(--sp-3)">${htmlMsg("drawers.back")}</button>` : ''}<div class="muted">${esc(noun)}</div><b>${esc(number || '—')}</b>${status ? ` <span class="pill" style="vertical-align:4px"><s style="background:${statusColor(status)}"></s>${esc(status)}</span>` : ''}</div><button id="closeDrawer" aria-label="${htmlMsg("drawers.close")}">✕</button></div>`;
   const when = (d) => d ? new Date(d).toLocaleString(locale()) : '';
-  const exItems = (list) => list?.length ? list.map((e) => `<div class="item" role="button" ${recAttr('ProcessException', e.Id)}><i class="edge ${esc(e.Severity)}"></i><span class="sev ${esc(e.Severity)}">${esc(e.Severity || '—')}</span><div><div class="t">${esc(e.Category || msg("drawers.exception"))}${e.ProcessExceptionNumber ? ` <span class="muted">· ${esc(e.ProcessExceptionNumber)}</span>` : ''}</div><div class="s">${esc(e.Message || '')}</div></div><span class="pill">${esc(e.Status)}</span></div>`).join('') : `<div class="muted">${htmlMsg("drawers.none")}</div>`;
-  const caseRows = (list) => list.length ? `<table><tbody>${list.map((c) => `<tr ${recAttr('Case', c.Id)}><td><b>${esc(c.CaseNumber)}</b><div class="muted">${esc(c.Subject || '')}</div></td><td>${pill(c.Status)}</td><td class="muted">${esc(c.Priority || '')}</td><td class="muted">${ago(c.CreatedDate)}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.no_cases_on_this_order")}</div>`;
+  function exItems(list) {
+    if (!list?.length) return `<div class="muted">${htmlMsg("drawers.none")}</div>`;
+    return list.map((e) => {
+      const number = e.ProcessExceptionNumber ? ` · <span class="record-link">${esc(e.ProcessExceptionNumber)}</span>` : '';
+      return `<div class="item" role="button" ${recAttr('ProcessException', e.Id)}><i class="edge ${esc(e.Severity)}"></i><span class="sev ${esc(e.Severity)}">${esc(e.Severity || '—')}</span><div><div class="t">${esc(e.Category || msg("drawers.exception"))}${number}</div><div class="s">${esc(e.Message || '')}</div></div><span class="pill">${esc(e.Status)}</span></div>`;
+    }).join('');
+  }
+  function caseRows(list) {
+    if (!list.length) return `<div class="muted">${htmlMsg("drawers.no_cases_on_this_order")}</div>`;
+    const rows = list.map((c) => `<tr ${recAttr('Case', c.Id)}><td><b class="record-link">${esc(c.CaseNumber)}</b><div class="muted">${esc(c.Subject || '')}</div></td><td>${pill(c.Status)}</td><td class="muted">${esc(c.Priority || '')}</td><td class="muted">${ago(c.CreatedDate)}</td></tr>`).join('');
+    return drawerTable(rows);
+  }
+  function shipmentRows(list) {
+    if (!list.length) return `<div class="muted">${htmlMsg("drawers.not_shipped_yet")}</div>`;
+    const rows = list.map((h) => {
+      let delivery = '';
+      if (h.ActualDeliveryDate) delivery = msg("drawers.delivered", { v0: shortDate(h.ActualDeliveryDate) });
+      else if (h.ExpectedDeliveryDate) delivery = `ETA ${shortDate(h.ExpectedDeliveryDate)}`;
+      return `<tr ${recAttr('Shipment', h.Id)}><td><b class="record-link">${esc(h.ShipmentNumber)}</b><div class="muted">${esc([h.Provider, h.TrackingNumber].filter(Boolean).join(' · '))}</div></td><td>${pill(h.Status)}</td><td class="muted">${delivery}</td></tr>`;
+    }).join('');
+    return drawerTable(rows);
+  }
   const prodCell = (l) => `${esc(l.Product2?.Name || msg("drawers.item"))}${l.Product2?.ProductCode ? `<div class="muted mono">${esc(l.Product2.ProductCode)}</div>` : ''}`;
   // Fact values are plain text and get escaped; H() marks one that is already markup (money, place, links).
   const H = (html) => html ? { html } : null, factVal = (v) => v?.html ?? esc(v);
@@ -408,7 +428,7 @@ export function createDrawers(page) {
       extra: (r) => r.FulfilledFromLocationId ? `<p><button class="linkbtn" data-loc="${esc(r.FulfilledFromLocationId)}">${htmlMsg("drawers.focus_on_map_2", { v1: r.FulfilledFromLocation?.Name || 'location' })}</button></p>` : '',
       related: { routing: ["@i18n:drawers.why_this_location", routingView],
         lines: ["@i18n:drawers.line_items", (l) => l.length ? `<table><thead><tr><th>${htmlMsg("drawers.item")}</th><th class="num">${htmlMsg("drawers.qty")}</th><th class="num">${htmlMsg("drawers.ordered")}</th><th class="num">${htmlMsg("drawers.total")}</th></tr></thead><tbody>${l.map((i) => `<tr style="cursor:default"><td>${prodCell(i)}</td><td class="num">${num(i.Quantity)}</td><td class="num">${num(i.OriginalQuantity)}</td><td class="num">${money(i.TotalPrice, i.CurrencyIsoCode)}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.none")}</div>`],
-        shipments: ["@i18n:drawers.shipments", (l) => l.length ? `<table><tbody>${l.map((h) => `<tr ${recAttr('Shipment', h.Id)}><td><b>${esc(h.ShipmentNumber)}</b><div class="muted">${esc([h.Provider, h.TrackingNumber].filter(Boolean).join(' · '))}</div></td><td>${pill(h.Status)}</td><td class="muted">${h.ActualDeliveryDate ? msg("drawers.delivered", { v0: shortDate(h.ActualDeliveryDate) }) : h.ExpectedDeliveryDate ? `ETA ${shortDate(h.ExpectedDeliveryDate)}` : ''}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">${htmlMsg("drawers.not_shipped_yet")}</div>`],
+        shipments: ["@i18n:drawers.shipments", shipmentRows],
         exceptions: ["@i18n:drawers.process_exceptions", exItems] } },
     Shipment: { noun: "@i18n:display.shipment", num: (r) => r.ShipmentNumber,
       facts: (r) => [[msg("drawers.carrier"), r.Provider], [msg("drawers.tracking"), r.TrackingNumber && H(/^https:\/\//i.test(r.TrackingUrl || '') ? `<a href="${esc(r.TrackingUrl)}" target="_blank" rel="noopener">${esc(r.TrackingNumber)} ↗</a>` : `<span class="mono">${esc(r.TrackingNumber)}</span>`)], [msg("drawers.ship_to"), H(place(r.ShipToName, r.ShipToCity, r.ShipToState))], ['ETA', when(r.ExpectedDeliveryDate)], [msg("drawers.delivered_2"), when(r.ActualDeliveryDate)], ['Created', when(r.CreatedDate)]],
@@ -426,7 +446,7 @@ export function createDrawers(page) {
     if (!links.length) return '';
     const rows = links.map(([noun, obj, id, number, status, sub]) => {
       const text = sub ? `<div class="muted">${esc(sub)}</div>` : '';
-      return `<tr ${recAttr(obj, id)}><td><div class="muted">${esc(noun)}</div><b>${esc(number || id)}</b>${text}</td><td class="num">${status ? pill(status) : ''}</td></tr>`;
+      return `<tr ${recAttr(obj, id)}><td><div class="muted">${esc(noun)}</div><b class="record-link">${esc(number || id)}</b>${text}</td><td class="num">${status ? pill(status) : ''}</td></tr>`;
     }).join('');
     return `<h3>${htmlMsg("drawers.linked_records")}</h3>` + drawerTable(rows);
   }
@@ -529,7 +549,7 @@ export function createDrawers(page) {
   }
   function accountOrders(list) {
     if (!list) return '';
-    const rows = list.map((o) => `<tr ${recAttr('OrderSummary', o.Id)}><td><b>${esc(o.OrderNumber)}</b><div class="muted">${esc(o.SalesChannel?.SalesChannelName || '')}</div></td><td>${pill(o.Status)}</td><td class="num">${money(o.GrandTotalAmount, o.CurrencyIsoCode)}</td><td class="muted">${ago(o.OrderedDate || o.CreatedDate)}</td></tr>`).join('');
+    const rows = list.map((o) => `<tr ${recAttr('OrderSummary', o.Id)}><td><b class="record-link">${esc(o.OrderNumber)}</b><div class="muted">${esc(o.SalesChannel?.SalesChannelName || '')}</div></td><td>${pill(o.Status)}</td><td class="num">${money(o.GrandTotalAmount, o.CurrencyIsoCode)}</td><td class="muted">${ago(o.OrderedDate || o.CreatedDate)}</td></tr>`).join('');
     const body = list.length ? drawerTable(rows) : `<div class="muted">${htmlMsg("drawers.no_orders")}</div>`;
     return `<h3>${htmlMsg("drawers.recent_orders")}</h3>` + body;
   }
@@ -537,7 +557,7 @@ export function createDrawers(page) {
     if (!rt?.recent?.length) return '';
     const rows = rt.recent.map((r) => {
       const order = r.OrderSummary?.OrderNumber ? msg("drawers.order_2", { v0: esc(r.OrderSummary.OrderNumber) }) : '';
-      return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b>${esc(r.ReturnOrderNumber)}</b><div class="muted">${order}</div></td><td>${pill(r.Status)}</td><td class="num">${money(r.GrandTotalAmount, r.CurrencyIsoCode)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
+      return `<tr ${recAttr('ReturnOrder', r.Id)}><td><b class="record-link">${esc(r.ReturnOrderNumber)}</b><div class="muted">${order}</div></td><td>${pill(r.Status)}</td><td class="num">${money(r.GrandTotalAmount, r.CurrencyIsoCode)}</td><td class="muted">${ago(r.CreatedDate)}</td></tr>`;
     }).join('');
     return `<h3>${htmlMsg("drawers.recent_returns")}</h3>` + drawerTable(rows);
   }
@@ -588,8 +608,8 @@ export function createDrawers(page) {
     d.querySelectorAll('[data-rec]').forEach((el) => el.onclick = (e) => { if (e.target.closest('button,a')) { return; } const [o, i] = el.dataset.rec.split(':'); drill(o, i); });
     d.querySelectorAll('[data-acct]').forEach((b) => b.onclick = () => drill('Account', b.dataset.acct));
     d.querySelectorAll('[data-loc]').forEach((b) => b.onclick = () => {
-      const c = S.geo.clusters.find((k) => k.items.some((l) => l.id === b.dataset.loc || l.id.slice(0, 15) === b.dataset.loc.slice(0, 15)));
-      closeDrawer(); if (c) { S.focusKey = c.key; renderMap(); }
+      closeDrawer();
+      focusOnMap(b.dataset.loc);
     });
     const bk = d.querySelector('#dBack'); if (bk) bk.onclick = back;
   }
@@ -634,31 +654,26 @@ export function createDrawers(page) {
       if (!e.repeat) t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     }
   });
+  const inputShortcut = (e) => e.target.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"])');
   function viewShortcuts(e) {
-    if ((e.key === 'v' || e.key === 'V') && !e.metaKey && !e.ctrlKey && !$('#app').classList.contains('hide') && !e.target.closest('input,select,textarea')) setMode(MODES[(MODES.indexOf(S.mode) + 1) % MODES.length]);
-    if ((e.key === 'a' || e.key === 'A') && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#app').classList.contains('hide') && !e.target.closest('input,select,textarea')) S.agent?.toggle();
+    if ((e.key === 'v' || e.key === 'V') && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#app').classList.contains('hide') && !inputShortcut(e)) {
+      setMode(MODES[(MODES.indexOf(activeMode()) + 1) % MODES.length]);
+      $('#mode [aria-current="page"]')?.focus();
+    }
+    if ((e.key === 'a' || e.key === 'A') && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#app').classList.contains('hide') && !inputShortcut(e)) S.agent?.toggle();
   }
   function escapeShortcut() {
-    if (S.agent?.isOpen()) S.agent.close(); else if (mapZone().classList.contains('maxi')) toggleFull(); else if (!$('#modal').classList.contains('hide')) closeModal(); else if (!$('#drawer').classList.contains('hide')) closeDrawer(); else if (S.focusKey) { S.focusKey = null; renderMap(); } else if (S.prod) clearProduct();
+    if (S.agent?.isOpen()) S.agent.close(); else if (mapOnPage() && mapZone().classList.contains('maxi')) toggleFull(); else if (!$('#modal').classList.contains('hide')) closeModal(); else if (!$('#drawer').classList.contains('hide')) closeDrawer(); else if (mapOnPage() && S.focusKey) { S.focusKey = null; renderMap(); } else if (mapOnPage() && S.prod) clearProduct();
   }
   function mapShortcut(e) {
-    if (S.mode === 'console' && ['+', '=', '-', '_', '0', 'f', 'F'].includes(e.key) && !e.metaKey && !e.ctrlKey && !$('#app').classList.contains('hide') && !e.target.closest('input,select,textarea') && $('#drawer').classList.contains('hide') && $('#modal').classList.contains('hide') && !$('#mapwrap').closest('.hide')) { if (e.key === 'f' || e.key === 'F') toggleFull(); else if (e.key === '0') resetZoom(); else zoomBy(e.key === '+' || e.key === '=' ? 2 : 0.5); }
-  }
-  function dashboardShortcut(e) {
-    if (S.mode === 'dashboard' && /^[1-9]$/.test(e.key) && e.key <= DOMAINS.length && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest('input,select,textarea') && $('#drawer').classList.contains('hide') && $('#modal').classList.contains('hide')) setDTab(DOMAINS[e.key - 1][0]);
-  }
-  function serviceShortcuts(e) {
-    if (S.mode === 'service' && (e.key === 'j' || e.key === 'k' || e.key === 'Enter') && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#app').classList.contains('hide') && !e.target.closest('input,select,textarea,button,a') && $('#drawer').classList.contains('hide') && $('#modal').classList.contains('hide')) { e.preventDefault(); if (e.key === 'Enter') { if (S.qSel) openQueueItem(S.qSel); } else moveQueue(e.key === 'j' ? 1 : -1); }
-    if (e.key === '/' && S.mode === 'service' && !e.metaKey && !e.ctrlKey && !$('#app').classList.contains('hide') && !e.target.closest('input,select,textarea') && $('#drawer').classList.contains('hide') && $('#modal').classList.contains('hide')) { e.preventDefault(); $('#svcSearch').focus(); }
+    if (mapOnPage() && ['+', '=', '-', '_', '0', 'f', 'F'].includes(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#app').classList.contains('hide') && !inputShortcut(e) && $('#drawer').classList.contains('hide') && $('#modal').classList.contains('hide')) { if (e.key === 'f' || e.key === 'F') toggleFull(); else if (e.key === '0') resetZoom(); else zoomBy(e.key === '+' || e.key === '=' ? 2 : 0.5); }
   }
   function shortcuts(e) {
     if (e.defaultPrevented) return; // a control handled the key itself (the timeline's rows, the queue, a chart)
     viewShortcuts(e);
     if (e.key === 'Escape') escapeShortcut();
     mapShortcut(e);
-    dashboardShortcut(e);
-    serviceShortcuts(e);
-    if (e.key === ' ' && !$('#app').classList.contains('hide') && !e.target.closest('input,select,textarea,button,summary')) { e.preventDefault(); setLive(!S.live); }
+    if (e.key === ' ' && !$('#app').classList.contains('hide') && !inputShortcut(e) && !e.target.closest('button,summary,a[href]')) { e.preventDefault(); setLive(!S.live); }
   }
   document.addEventListener('keydown', shortcuts);
 

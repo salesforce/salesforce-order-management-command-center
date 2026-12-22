@@ -1,6 +1,6 @@
 # Operations Console
 
-Owns the Operations Console, Dashboard, Limits, data map, drawers and read-only Service Console tab.
+Owns the Operations Console, Dashboard, Limits, data map and shared drawers.
 
 - Code: `app/public/operations-console/`.
 - Tests: `app/test/operations-console/{unit,integration,ui}/`; browser journeys are grouped by view.

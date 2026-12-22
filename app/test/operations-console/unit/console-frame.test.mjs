@@ -21,12 +21,12 @@ import { frameUrl } from "../../../../org/console-app/force-app/main/default/lwc
 
 const read = (p) => readFileSync(new URL(`../../../../org/${p}`, import.meta.url), 'utf8');
 const APP = 'https://acme--c.my.salesforce.app/app/c__SOM_Console';
-const ID = '1OsWs00000D8PZdKAN';
+const ID = '1Os000000000003CAA';
 
 test('the frame opens the console at the record page\'s order', () => {
   assert.equal(frameUrl(APP, ID, 'details'), `${APP}?order=${ID}&view=details`);
   assert.equal(frameUrl(APP, ID, 'timeline'), `${APP}?order=${ID}&view=timeline`);
-  assert.equal(frameUrl(APP, '1OsWs00000D8PZd', undefined), `${APP}?order=1OsWs00000D8PZd`);
+  assert.equal(frameUrl(APP, '1Os000000000003', undefined), `${APP}?order=1Os000000000003`);
   // No usable Id (App Builder's preview has none): the console's own start page, with no view.
   assert.equal(frameUrl(APP, undefined, 'details'), APP);
   assert.equal(frameUrl(APP, 'x"><script>', 'details'), APP);

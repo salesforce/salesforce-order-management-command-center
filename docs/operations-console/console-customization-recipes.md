@@ -3,7 +3,7 @@
 These recipes help specify future customer changes. They are documentation, not implemented capabilities or authorization
 to change the application. Follow the requested scope: a documentation-only task may describe these steps but must not
 execute production edits. Start with the [workflow](changing-the-console.md),
-[existing interfaces](console-interfaces.md) and console rules in [CLAUDE.md](../../CLAUDE.md).
+[existing interfaces](console-interfaces.md) and console rules in [contributor guide](../../CONTRIBUTING.md).
 
 Use the workflow's brief for every recipe: target, current/desired result, permitted changes, reference, data semantics,
 preserved behavior and verification. Ask the tool to inspect the current source first and identify gaps that need a
@@ -19,7 +19,7 @@ or sketch helps define composition; identify the properties it illustrates rathe
 [design-tokens.md](../shared/design-tokens.md) for semantic values, and the existing `/design/` reference. The Standard theme and
 the two SLDS themes all need consideration. Shared token changes also affect the design reference page.
 
-**Example request:** "In Dashboard → Orders, improve the light-theme hierarchy of [panels] to match [reference]. Preserve
+**Example request:** "In sidebar Orders, improve the light-theme hierarchy of [panels] to match [reference]. Preserve
 the displayed data, panel order, dimensions and interactions. Use existing surface, text, border, spacing and type tokens.
 Identify any shared-token change separately before editing; keep the other themes outside the change."
 
@@ -120,11 +120,10 @@ fixture so both appearance and meaning can be checked.
 
 ## Change a shared drawer or customer detail
 
-Specify the entry point (map, Dashboard or Service Console), record type, section/tab and field/interaction. State how
+Specify the entry point (map or Dashboard), record type, section/tab and field/interaction. State how
 the drawer opens/closes, where focus returns and how loading/failure states should behave.
 
-**Inspect:** `console-drawers.js` for order/record drawers; `console-service-view.js` for the customer 360;
-`console-jcache.js` for eligible cached reads; the relevant read-model and sample functions. A shared drawer change can
+**Inspect:** `console-drawers.js` for order/record drawers; `console-jcache.js` for eligible cached reads; the relevant read-model and sample functions. A shared drawer change can
 affect several views. Keep `openOrder`, `openRecord`, `enterLayer` and their existing sequence/focus handling intact.
 
 **Example request:** "In the [record type] drawer's [section], show [detail] beside [existing field]. Preserve all other

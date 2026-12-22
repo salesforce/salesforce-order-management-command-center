@@ -16,38 +16,121 @@
  */
 /* Page behavior: enter/leave Dashboard, all domain routes and shortcuts, customer/order drawers, product handoff and layout. */
 import assert from 'node:assert/strict';
-import { loadPlaywright, WIDE, NARROW } from "../../../../tools/browser-kit.mjs";
-import { dashTest, chooseDomain, choosePeriod, data, n, text } from "./dashboard-kit.mjs";
+import { test } from 'node:test';
+import { loadPlaywright, openSession, T0, UI, WIDE, NARROW } from "../../../../tools/browser-kit.mjs";
+import { analyticsHash, dashTest, chooseDomain, choosePeriod, data, n, text } from "./dashboard-kit.mjs";
 const pw = await loadPlaywright();
 const domains = ['orders', 'customers', 'fulfillment', 'payments', 'service', 'returns', 'products', 'policies'];
 
-dashTest(pw, 'orders', 'view controls routes and all eight keyboard shortcuts', async ({ page, step }) => {
-  assert.equal(await page.locator('#mode [aria-pressed="true"]').getAttribute('data-m'), 'dashboard');
+for (const viewport of [WIDE, { width: 390, height: 580 }]) {
+  test(`Sidebar Orders owns the analytics and KPI row at ${viewport.width}px`, { skip: UI.skip(pw), timeout: 60000 }, async () => {
+    const s = await openSession(pw, `sidebar-orders-${viewport.width}`, { path: '/?demo=1&lang=en', viewport, time: T0 });
+    const { page } = s;
+    const orders = page.locator('#mode').getByRole('link', { name: 'Orders', exact: true });
+    const customers = page.getByRole('link', { name: /^Customers(?:\s|$)/ });
+    const kpis = page.locator('#dTiles .kpi .l');
+    const checkOrders = async () => {
+      await page.locator('#pOrders svg').waitFor();
+      assert.equal(await orders.getAttribute('aria-current'), 'page');
+      assert.equal(await page.locator('#dTabs').count(), 0);
+      assert.deepEqual(await kpis.allTextContents(), ['Orders', 'Order value', 'Avg order value', 'Returns', 'Refunds issued', 'Process exceptions']);
+      for (const id of ['pChannels', 'pBasket', 'pCancel']) await page.locator('#' + id).waitFor();
+    };
+    try {
+      await page.locator('#kpis .kpi').first().waitFor();
+      if (viewport.width <= 700) await page.locator('#navToggle').click();
+      await orders.press('Enter');
+      await page.waitForURL((url) => url.hash === '#orders-analytics');
+      await checkOrders();
+      if (viewport.width <= 700) assert.equal(await page.locator('#navToggle').getAttribute('aria-expanded'), 'false');
+      await choosePeriod(page, 'ytd');
+      const ytd = await page.locator('#dTiles .kpi .v').allInnerTexts();
+      await page.keyboard.press('2');
+      assert.equal(new URL(page.url()).hash, '#orders-analytics', 'Dashboard tab shortcuts do not run on Orders');
+
+      await customers.click();
+      await page.locator('#mode [data-m="customers"][aria-current="page"]').waitFor();
+      assert.equal(new URL(page.url()).hash, '#customers');
+      assert.equal(await customers.getAttribute('aria-current'), 'page');
+      assert.equal(await page.locator('#mode [data-m="dashboard"]').count(), 0);
+      assert.equal(await kpis.count(), 0);
+      assert.equal(await text(page, '#dTitle'), 'Year to date');
+      await chooseDomain(page, 'fulfillment');
+
+      await page.goBack();
+      await page.goBack();
+      await checkOrders();
+      assert.deepEqual(await page.locator('#dTiles .kpi .v').allInnerTexts(), ytd);
+      await page.goForward();
+      await page.locator('#mode [data-m="customers"][aria-current="page"]').waitFor();
+      assert.equal(await kpis.count(), 0);
+      await orders.click();
+      await page.reload();
+      await checkOrders();
+      await page.goto(new URL('/?demo=1&lang=en#dashboard/orders', page.url()).href);
+      await checkOrders();
+      await page.goto(new URL('/?demo=1&lang=en#orders', page.url()).href);
+      await page.locator('#stream tbody tr').first().waitFor();
+      assert.equal(await page.locator('#dash').isVisible(), false);
+      if (viewport.width <= 700) {
+        await page.locator('#navToggle').click();
+        const nav = page.locator('#pageNav');
+        assert.ok(await nav.evaluate((element) => element.scrollHeight > element.clientHeight));
+        await nav.getByRole('link', { name: 'Policies', exact: true }).press('Enter');
+        await page.locator('#pPolReturn').waitFor();
+        assert.equal(await page.locator('#navToggle').getAttribute('aria-expanded'), 'false');
+        assert.equal(new URL(page.url()).hash, '#policies');
+      }
+      assert.deepEqual(s.problems, []);
+    } finally { await s.close(); }
+  });
+}
+
+dashTest(pw, 'customers', 'sidebar links preserve reporting controls and legacy routes', async ({ page, step }) => {
+  const current = page.locator('#mode [aria-current="page"]');
+  const links = page.locator('#mode [data-analytics]');
+  assert.equal(await current.getAttribute('data-m'), 'customers');
   assert.ok(await page.locator('#period').isVisible());
   assert.ok(await page.locator('#range').isHidden());
   assert.ok(await page.locator('.grid').isHidden());
-  assert.deepEqual(await page.locator('#dTabs [role="tab"]').evaluateAll((es) => es.map((e) => e.firstChild.textContent)), ['Orders', 'Customers', 'Fulfillment', 'Payments', 'Service', 'Returns', 'Products', 'Policies']);
-  const d = await data(page), expectedCounts = [d.tiles.data.orders.cur, d.customers.data.count.cur, d.tiles.data.fos.cur, null, d.tiles.data.exceptions.cur, d.tiles.data.returns.cur, d.prodTotals.data.cur.n, null];
-  assert.deepEqual(await page.locator('#dTabs button').evaluateAll((es) => es.map((e) => e.querySelector('small')?.textContent ?? null)), expectedCounts.map((v) => v == null ? null : n(v)));
-  for (const [i, domain] of domains.entries()) {
-    await step(() => page.keyboard.press(String(i + 1)));
-    assert.equal(await page.locator('#dTabs [aria-selected="true"]').getAttribute('data-t'), domain);
-    assert.equal(await page.locator('#dTabs [aria-selected="true"]').count(), 1);
-    assert.equal(new URL(page.url()).hash, `#dashboard/${domain}`);
-    assert.equal(await page.locator('#dash').evaluate((e) => e.scrollTop), 0, 'switching domain scrolls to its start');
+  assert.equal(await page.locator('#dTabs').count(), 0);
+  const labels = ['Orders', 'Customers', 'Fulfillment', 'Payments', 'Service', 'Returns', 'Products', 'Policies'];
+  assert.deepEqual(await links.locator('.ux-nav-label').allTextContents(), labels);
+  const d = await data(page);
+  const expectedCounts = [null, d.customers.data.count.cur, d.tiles.data.fos.cur, null, d.tiles.data.exceptions.cur, d.tiles.data.returns.cur, d.prodTotals.data.cur.n, null];
+  assert.deepEqual(await links.evaluateAll((elements) => elements.map((element) => element.querySelector('small')?.textContent ?? null)), expectedCounts.map((value) => value == null ? null : n(value)));
+  const sidebar = page.locator('#pageNav');
+  for (const expanded of [false, true]) {
+    assert.equal(await page.locator('#navToggle').getAttribute('aria-expanded'), String(expanded));
+    for (const [index, label] of labels.entries()) {
+      const count = expectedCounts[index];
+      const name = count == null ? label : `${label} ${n(count)}`;
+      assert.equal(await sidebar.getByRole('link', { name, exact: true }).count(), 1, `${name}, sidebar expanded: ${expanded}`);
+    }
+    await page.locator('#navToggle').click();
+  }
+  for (const domain of domains.slice(1)) {
+    const link = page.locator(`#mode [data-m="${domain}"]`);
+    assert.equal(await link.evaluate((element) => element.hash), analyticsHash(domain));
+    await page.evaluate((value) => { location.hash = '#dashboard/' + value; }, domain);
+    await link.and(current).waitFor();
+    await step(() => link.press('Enter'));
+    assert.equal(new URL(page.url()).hash, analyticsHash(domain));
+    assert.equal(await current.count(), 1);
+    assert.equal(await text(page, '#analyticsTitle'), await link.getAttribute('title'));
+    assert.equal(await page.locator('#dash').evaluate((e) => e.scrollTop), 0, 'switching view scrolls to its start');
   }
   await page.reload();
   await page.locator('#pPolReturn').waitFor();
-  assert.equal(await page.locator('#dTabs [aria-selected="true"]').getAttribute('data-t'), 'policies');
-  const customerTab = page.locator('#dTabs [data-t="customers"]');
-  await customerTab.focus(); await page.keyboard.press('Enter');
-  assert.ok(await customerTab.evaluate((e) => e === document.activeElement));
+  assert.equal(await current.getAttribute('data-m'), 'policies');
+  await page.keyboard.press('2');
+  assert.equal(await current.getAttribute('data-m'), 'policies', 'the former tab shortcuts are retired');
+  await page.evaluate(() => { location.hash = '#dashboard'; });
+  await page.locator('#mode [data-m="customers"][aria-current="page"]').waitFor();
   await step(() => page.locator('#mode [data-m="console"]').click());
   assert.ok(await page.locator('#dash').isHidden());
   assert.ok(await page.locator('#range').isVisible());
   assert.ok(await page.locator('#period').isHidden());
-  await step(() => page.locator('#mode [data-m="dashboard"]').click());
-  assert.equal(new URL(page.url()).hash, '#dashboard/customers');
 });
 
 dashTest(pw, 'customers', 'account rankings open matching drawers by mouse Enter and Space', async ({ page, step }) => {
@@ -63,7 +146,7 @@ dashTest(pw, 'customers', 'account rankings open matching drawers by mouse Enter
     await page.keyboard.press('Escape');
     assert.ok(await page.locator('#drawer').isHidden());
     assert.ok(await row.evaluate((e) => e === document.activeElement), 'focus returns to its row');
-    assert.equal(new URL(page.url()).hash, '#dashboard/customers');
+    assert.equal(new URL(page.url()).hash, '#customers');
   }
 });
 
@@ -101,9 +184,9 @@ dashTest(pw, 'customers', 'whole page workflow reaches product inventory and ret
   assert.ok(await page.locator('#dash').isHidden());
   assert.equal(await page.locator('#pq').inputValue(), product);
   assert.ok((await text(page, '#legend')).includes(product));
-  await step(() => page.locator('#mode [data-m="dashboard"]').click());
+  await step(() => page.locator('#mode [data-m="products"]').click());
   assert.equal(await text(page, '#dTitle'), 'Year to date');
-  assert.equal(await page.locator('#dTabs [aria-selected="true"]').getAttribute('data-t'), 'products');
+  assert.equal(await page.locator('#mode [aria-current="page"]').getAttribute('data-m'), 'products');
   assert.ok(await page.locator('#drawer').isHidden());
 });
 
@@ -120,6 +203,9 @@ for (const viewport of [WIDE, NARROW]) dashTest(pw, 'orders', `${viewport.width}
     const last = page.locator('#dGrid .zone').last();
     await last.scrollIntoViewIfNeeded();
     assert.ok(await last.isVisible());
-    assert.ok(await page.locator('#dash').evaluate((e) => e.scrollTop > 0), `${domain}: can scroll to last panel`);
+    assert.ok(await last.evaluate((panel) => {
+      const bounds = panel.getBoundingClientRect(), scrollport = panel.closest('#dash').getBoundingClientRect();
+      return bounds.top < scrollport.bottom && bounds.bottom > scrollport.top;
+    }), `${domain}: last panel can be brought into view`);
   }
 }, { viewport });

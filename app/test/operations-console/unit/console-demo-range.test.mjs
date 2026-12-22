@@ -19,7 +19,7 @@
  *
  * Purpose
  *   The Console's sample data (?demo=1) has to react to the range buttons, as the page does against an org: otherwise a demo can't
- *   show that picking 7 days changes anything. This is the data's own rulebook; the UI test (operations-console/ui/operation-console/kpis-range.test.mjs)
+ *   show that picking 7 days changes anything. This is the data's own rulebook; the UI test (operations-console/ui/map-view/kpis-range.test.mjs)
  *   checks the page shows it. The 90-day figures are the ones the sample data was written for.
  *
  * Steps

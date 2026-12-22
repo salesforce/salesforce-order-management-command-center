@@ -24,8 +24,8 @@ const ACTIVE = "SELECT Id FROM BotDefinition WHERE DeveloperName = 'OM_Console_A
 const withVersions = (rows) => fakeOrg({ objects: [...Object.keys(SCHEMA), 'BotDefinition', 'BotVersion'], schema: { BotDefinition: BOT, BotVersion: [{ name: 'Id' }, { name: 'BotDefinitionId' }, { name: 'Status' }] }, queries: [[/FROM BotDefinition/, rows]] });
 
 test('agentInfo asks for an Active version when BotVersion is in the org', async () => {
-  const org = withVersions([{ Id: '0XxWs000001NmPxKAK' }]);
-  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0XxWs000001NmPxKAK' } });
+  const org = withVersions([{ Id: '0Xx000000000004CAA' }]);
+  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0Xx000000000004CAA' } });
   assert.deepEqual(org.soql(), [ACTIVE]);
 });
 
@@ -39,13 +39,13 @@ test('a miss is asked again, so an agent activated later is found', async () => 
   let rows = [];
   const org = fakeOrg({ objects: [...Object.keys(SCHEMA), 'BotDefinition', 'BotVersion'], schema: { BotDefinition: BOT, BotVersion: [{ name: 'Id' }] }, queries: [[/FROM BotDefinition/, () => rows]] });
   assert.deepEqual(await org.core.route('/api/agent/info'), { agent: null });
-  rows = [{ Id: '0XxWs000001NmPxKAK' }];
-  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0XxWs000001NmPxKAK' } });
+  rows = [{ Id: '0Xx000000000004CAA' }];
+  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0Xx000000000004CAA' } });
 });
 
 test('agentInfo looks the agent up by developer name', async () => {
-  const org = fakeOrg({ objects: [...Object.keys(SCHEMA), 'BotDefinition'], schema: { BotDefinition: BOT }, queries: [[/FROM BotDefinition/, [{ Id: '0XxWs000001NmPxKAK' }]]] });
-  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0XxWs000001NmPxKAK' } });
+  const org = fakeOrg({ objects: [...Object.keys(SCHEMA), 'BotDefinition'], schema: { BotDefinition: BOT }, queries: [[/FROM BotDefinition/, [{ Id: '0Xx000000000004CAA' }]]] });
+  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0Xx000000000004CAA' } });
   assert.deepEqual(org.soql(), [SOQL]);
 });
 
@@ -61,8 +61,8 @@ test('agentInfo is null when BotDefinition is not in the org, without querying',
 });
 
 test('a found agent is kept, so later calls do not query again', async () => {
-  const org = fakeOrg({ objects: [...Object.keys(SCHEMA), 'BotDefinition'], schema: { BotDefinition: BOT }, queries: [[/FROM BotDefinition/, [{ Id: '0XxWs000001NmPxKAK' }]]] });
+  const org = fakeOrg({ objects: [...Object.keys(SCHEMA), 'BotDefinition'], schema: { BotDefinition: BOT }, queries: [[/FROM BotDefinition/, [{ Id: '0Xx000000000004CAA' }]]] });
   await org.core.route('/api/agent/info');
-  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0XxWs000001NmPxKAK' } });
+  assert.deepEqual(await org.core.route('/api/agent/info'), { agent: { id: '0Xx000000000004CAA' } });
   assert.equal(org.soql().length, 1);
 });

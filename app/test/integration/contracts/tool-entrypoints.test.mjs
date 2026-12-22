@@ -27,9 +27,9 @@ test('both golden entry points retain all console scenarios without loading a br
   const names = tool('shared/golden.mjs', ['--list']);
   assert.equal(tool('golden.mjs', ['--list']), names);
   const rows = names.trim().split('\n');
-  assert.equal(rows.length, 79); assert.equal(new Set(rows).size, 79);
+  assert.equal(rows.length, 72); assert.equal(new Set(rows).size, 72);
   assert.equal(rows.filter((row) => row.startsWith('service-center.')).length, 0);
-  for (const name of ['console.initial', 'dash.orders.mtd', 'service.initial', 'limits.initial', 'gate.browser', 'route.mode-cycle']) assert.ok(rows.includes(name), name);
+  for (const name of ['console.initial', 'dash.orders.mtd', 'limits.initial', 'gate.browser', 'route.service-hash', 'route.mode-cycle']) assert.ok(rows.includes(name), name);
 });
 test('both Agentforce comparison entry points preserve saved-run results and require no org connection', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-agent-entry-'));

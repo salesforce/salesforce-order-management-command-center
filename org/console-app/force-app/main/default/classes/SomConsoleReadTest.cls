@@ -57,6 +57,85 @@ private class SomConsoleReadTest {
     }
 
     @IsTest
+    static void refusesReadOptionsBeforeExecution() {
+        for (String option : new List<String>{ 'WITH SYSTEM_MODE', 'WITH USER_MODE', 'FOR UPDATE', 'ALL ROWS' }) {
+            try {
+                SomConsoleRead.requireReadOptions('SELECT Id FROM Account ' + option);
+                Assert.fail('Expected the validator to refuse the read option');
+            } catch (IllegalArgumentException e) {
+                Assert.areEqual('This read does not support access, locking, tracking or deleted-record options', e.getMessage());
+            }
+        }
+        SomConsoleRead.requireReadOptions('SELECT Id FROM Account WHERE Name = \'Sample for update\'');
+    }
+
+    @IsTest
+    static void confinesQueriesToConsoleObjectsAndFlatResults() {
+        String allowed = 'SELECT Id FROM Account WHERE Id IN (SELECT AccountId FROM Case)';
+        Assert.areEqual('SELECT Id ', SomConsoleRead.validateReadObjects(allowed));
+        for (String q : new List<String>{
+            'SELECT Id FROM NotAConsoleObject__c',
+            'SELECT Id FROM Account WHERE Id IN (SELECT AccountId FROM NotAConsoleObject__c)',
+            'SELECT Id, (SELECT Id FROM Cases) FROM Account'
+        }) {
+            try {
+                SomConsoleRead.validateReadObjects(q);
+                Assert.fail('Expected the query shape to be refused');
+            } catch (IllegalArgumentException e) {
+                Assert.isTrue(e.getMessage().contains('console reads'));
+            }
+        }
+    }
+
+    @IsTest
+    static void checksConsoleRelationshipPathsWithinEachRead() {
+        for (String read : new List<String>{
+            'SELECT Account.Name FROM Case',
+            'SELECT Owner.Name FROM Account',
+            'SELECT Owner.Name, Owner.Type FROM Case',
+            'SELECT Owner.Name FROM LiveChatTranscript',
+            'SELECT Owner.Name FROM MessagingSession',
+            'SELECT Owner.Name FROM ProcessException',
+            'SELECT Owner.Name FROM VoiceCall',
+            'SELECT Profile.Name, UserRole.Name FROM User',
+            'SELECT AttachedTo.Name, AttachedTo.Type FROM ProcessException',
+            'SELECT Id FROM Account WHERE Id IN (SELECT AccountId FROM Case WHERE Account.Name = \'\')'
+        }) {
+            Assert.isTrue(SomConsoleRead.validateReadObjects(read).startsWith('SELECT'), read);
+        }
+        try {
+            SomConsoleRead.validateReadPath('user', 'profile.fixturefield');
+            Assert.fail('Only the existing profile label is approved');
+        } catch (IllegalArgumentException e) {
+            Assert.isTrue(e.getMessage().contains('console reads'));
+        }
+        RestResponse denied = call('query', new Map<String, String>{ 'q' => 'SELECT TYPEOF' });
+        Assert.areEqual(400, denied.statusCode);
+        Assert.isTrue(denied.responseBody.toString().contains('TYPEOF is not available in console reads'));
+        SomConsoleRead.requireReadOptions('SELECT Id FROM Account WHERE Name = \'TYPEOF\'');
+    }
+
+    @IsTest
+    static void boundsPlainAndGroupedQueriesWithoutBreakingSmallPages() {
+        String rows = 'SELECT Id FROM Account';
+        String groups = 'SELECT Status, COUNT(Id) FROM Case GROUP BY Status';
+        String total = 'SELECT COUNT(Id) FROM Account';
+        Assert.areEqual(rows + ' LIMIT 2001', SomConsoleRead.cappedRead(rows, false, false));
+        Assert.areEqual(rows + ' LIMIT 10', SomConsoleRead.cappedRead(rows + ' LIMIT 10', false, false));
+        Assert.areEqual(rows + ' LIMIT 2001 OFFSET 2', SomConsoleRead.cappedRead(rows + ' LIMIT 3000 OFFSET 2', false, false));
+        Assert.areEqual(rows + ' LIMIT 2001 OFFSET 2', SomConsoleRead.cappedRead(rows + ' OFFSET 2', false, false));
+        Assert.areEqual(groups + ' LIMIT 2000', SomConsoleRead.cappedRead(groups, true, false));
+        String callerLimit = groups + ' LIMIT 2000';
+        String relayLimit = SomConsoleRead.cappedRead(callerLimit, true, false);
+        Assert.areEqual(callerLimit, relayLimit);
+        Assert.isTrue(SomConsoleRead.readComplete(2000, relayLimit != callerLimit), 'caller-requested group limit is complete');
+        Assert.isFalse(SomConsoleRead.readComplete(2000, relayLimit != groups), 'relay-capped groups may have more rows');
+        Assert.isTrue(SomConsoleRead.readComplete(1999, true));
+        Assert.isFalse(SomConsoleRead.readComplete(2001, false));
+        Assert.areEqual(total, SomConsoleRead.cappedRead(total, false, true));
+    }
+
+    @IsTest
     static void describesObjectsAndReports404ForMissingOnes() {
         RestResponse res = call('describe/User', null);
         Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(res.responseBody.toString());
@@ -109,9 +188,11 @@ private class SomConsoleReadTest {
     static void capsResultsAtTheRestBatchSize() {
         Assert.areEqual(2000, SomConsoleRead.BATCH);
         List<Pricebook2> books = new List<Pricebook2>();
-        for (Integer i = 0; i <= SomConsoleRead.BATCH; i++) books.add(new Pricebook2(Name = 'Zyxw Cap ' + i));
+        for (Integer i = 0; i < SomConsoleRead.BATCH + 2; i++) books.add(new Pricebook2(Name = 'Zyxw Cap ' + i));
         insert books;
+        Integer rowsBefore = Limits.getQueryRows();
         Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(SomConsoleRead.query('SELECT Id FROM Pricebook2 WHERE Name LIKE \'Zyxw Cap %\''));
+        Assert.areEqual(SomConsoleRead.BATCH + 1, Limits.getQueryRows() - rowsBefore);
         Assert.areEqual(SomConsoleRead.BATCH + 1, body.get('totalSize'));
         Assert.areEqual(false, body.get('done'));
         Assert.areEqual(SomConsoleRead.BATCH, ((List<Object>) body.get('records')).size());
@@ -182,6 +263,7 @@ private class SomConsoleReadTest {
         Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         System.assertEquals(Type.forName('SomConsoleConnect') != null, body.get('connect'));
         System.assertEquals(Schema.getGlobalDescribe().containsKey('som_return_policy__c'), body.get('policies'));
+        System.assertEquals(Schema.getGlobalDescribe().containsKey('PaymentLink'), body.get('paymentLinks'));
         System.assertEquals(UserInfo.isMultiCurrencyOrganization(), body.get('multiCurrency'));
         System.assertEquals(UserInfo.isMultiCurrencyOrganization() ? null : UserInfo.getDefaultCurrency(), body.get('defaultCurrencyIsoCode'));
     }
@@ -286,12 +368,12 @@ private class SomConsoleReadTest {
         RestContext.request = new RestRequest();
         RestContext.response = new RestResponse();
         RestContext.request.requestBody = Blob.valueOf('{"items":['
-            + '{"products":{"store":"0ZEB0000000LYyWOAW","account":"001Ws00004443vsIAA","searchTerm":"chai","page":0,"pageSize":12,"sort":"x"}},'
-            + '{"products":{"store":"bad","account":"001Ws00004443vsIAA","searchTerm":"chai","page":0,"pageSize":12}},'
-            + '{"products":{"store":"0ZEB0000000LYyWOAW","account":"001Ws00004443vsIAA","searchTerm":"c","page":0,"pageSize":12}},'
-            + '{"product":{"store":"0ZEB0000000LYyWOAW","account":"001Ws00004443vsIAA","sku":"a/b"}},'
-            + '{"product":{"store":"0ZEB0000000LYyWOAW","account":"001Ws00004443vsIAA","sku":"6010013-6","excludeMedia":true}},'
-            + '{"products":{"store":"0ZEB0000000LYyWOAW","account":"001Ws00004443vsIAA","searchTerm":"chai","page":0,"pageSize":12}}]}');
+            + '{"products":{"store":"0ZEB0000000LYyWOAW","account":"001000000000015AAA","searchTerm":"chai","page":0,"pageSize":12,"sort":"x"}},'
+            + '{"products":{"store":"bad","account":"001000000000015AAA","searchTerm":"chai","page":0,"pageSize":12}},'
+            + '{"products":{"store":"0ZEB0000000LYyWOAW","account":"001000000000015AAA","searchTerm":"c","page":0,"pageSize":12}},'
+            + '{"product":{"store":"0ZEB0000000LYyWOAW","account":"001000000000015AAA","sku":"a/b"}},'
+            + '{"product":{"store":"0ZEB0000000LYyWOAW","account":"001000000000015AAA","sku":"6010013-6","excludeMedia":true}},'
+            + '{"products":{"store":"0ZEB0000000LYyWOAW","account":"001000000000015AAA","searchTerm":"chai","page":0,"pageSize":12}}]}');
         SomConsoleRead.batch();
         List<Object> results = (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString())).get('results');
         System.assertEquals(6, results.size());

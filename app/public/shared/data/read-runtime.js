@@ -18,6 +18,12 @@ import { SCOPE_PATH, scopeCond, UNSCOPED } from './om-core-util.js';
 // Shared read-only request, batching and schema-cache runtime. App profiles supply their query reader and providers.
 import { readOnlyPost, isTooSlow, tooSlow } from '../transport/om-http.js';
 
+export const SOM_FEATURES = '/services/apexrest/somconsole/features';
+const CART_LINK_STATE = '/services/apexrest/somservice/paynow/active';
+export const cartLinkStatePath = (cart) => `${CART_LINK_STATE}/${cart}`;
+export const isApexReadPath = (path) => path === SOM_FEATURES
+  || (path.startsWith(`${CART_LINK_STATE}/`) && /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(path.slice(CART_LINK_STATE.length + 1)));
+
 // Providers are created once against one kit, then connected before any route runs. Dependencies are lazy across providers.
 function registerExports(area, name, exports) {
   for (const key of Object.keys(area).filter((key) => key !== 'routes')) {
@@ -53,7 +59,7 @@ export function assembleProviders(kit, providers) {
   return areas;
 }
 
-export function createReadRuntime({ request, instanceUrl, apiVersion = () => null, createReader, nativePayNowStores }, providers) {
+export function createReadRuntime({ request, instanceUrl, apiVersion = () => null, createReader, nativePayNowStores, metadataCache = {} }, providers) {
   const api = (p, post) => {
     if (post !== undefined && !readOnlyPost(p, post)) throw new Error(`Refusing to POST to ${p}: this app is read-only`);
     return request(p, post);
@@ -109,10 +115,10 @@ export function createReadRuntime({ request, instanceUrl, apiVersion = () => nul
 
   // ---------- schema-tolerant field selection ----------
   // OM field availability varies by edition/release, so every query only selects fields the org actually has.
-  const describeCache = new Map();
+  const describeCache = (metadataCache.describes ??= new Map());
   async function describe(sobject) {
     if (!describeCache.has(sobject)) {
-      describeCache.set(sobject, get(`/sobjects/${sobject}/describe`).then((d) => {
+      const pending = get(`/sobjects/${sobject}/describe`).then((d) => {
         const fields = new Set(d.fields.map((f) => f.name));
         const rels = new Set(d.fields.filter((f) => f.relationshipName).map((f) => f.relationshipName));
         const to = Object.fromEntries(d.fields.filter((f) => f.relationshipName).map((f) => [f.relationshipName, f.referenceTo || []]));
@@ -123,9 +129,10 @@ export function createReadRuntime({ request, instanceUrl, apiVersion = () => nul
         return { fields, rels, to, lists, createable: d.createable, recordTypes };
       }).catch((e) => {
         // Only a 404 means the org lacks the object; anything else (API limit, network) is retried on the next load.
-        if (e.httpStatus !== 404) describeCache.delete(sobject);
+        if (e.httpStatus !== 404 && describeCache.get(sobject) === pending) describeCache.delete(sobject);
         return null;
-      }));
+      });
+      describeCache.set(sobject, pending);
     }
     return describeCache.get(sobject);
   }
@@ -171,7 +178,8 @@ export function createReadRuntime({ request, instanceUrl, apiVersion = () => nul
     return { on, scope: { store: scope.store || null, channel: scope.channel || null }, can, where, and: (o) => ' AND ' + cond(o), clause: (o) => ' WHERE ' + cond(o) };
   }
 
-  const k = { api, get, soql, allRows, describe, has, readDescribe, read, pick, safe, agg, capped, hasCap, CAP, ORDER_LINES, instanceUrl, apiVersion, caseOrderRel, scoper, nativePayNowStores };
+  const currencyCache = (metadataCache.currency ??= {});
+  const k = { api, get, soql, allRows, describe, has, readDescribe, read, pick, safe, agg, capped, hasCap, CAP, ORDER_LINES, instanceUrl, apiVersion, caseOrderRel, scoper, nativePayNowStores, currencyCache };
   const areas = assembleProviders(k, providers);
 
   // GET routes the page calls, answered in-process. Errors carry .code like the server's HTTP status. A route is [path, or a
@@ -190,5 +198,6 @@ export function createReadRuntime({ request, instanceUrl, apiVersion = () => nul
     throw Object.assign(new Error('Not found'), { code: 404 });
   }
 
-  return { route, policyFacts: k.policyFacts, bundleFacts: k.bundleFacts, paymentFacts: k.paymentFacts, productFacts: k.productFacts, paylinkFacts: k.payLinkFacts, paylinkRead: k.csPayLink, pictureFacts: k.pictureFacts, reset: () => { describeCache.clear(); k.resetPolicies?.(); k.resetCurrency?.(); } };
+  return { route, policyFacts: k.policyFacts, raiseLines: k.raiseLines, bundleFacts: k.bundleFacts, paymentFacts: k.paymentFacts, fulfillmentOrderState: k.fulfillmentOrderState, reshipFacts: k.reshipFacts,
+    productFacts: k.productFacts, paylinkFacts: k.payLinkFacts, paylinkRead: k.csPayLink, cartHasActivePayLink: k.cartHasActivePayLink, pictureFacts: k.pictureFacts, reset: () => { describeCache.clear(); k.resetPolicies?.(); k.resetCurrency?.(); } };
 }

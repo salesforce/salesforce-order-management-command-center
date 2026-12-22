@@ -64,7 +64,7 @@ panelTest(pw, 'redrawing the focused control keeps focus in the open drawer or d
   await open(page, 'OrderSummary', (await orders(page))[0].Id);
   for (const layer of ['#drawer', '#modal']) {
     if (layer === '#modal') {
-      await page.locator('#mode [data-m="dashboard"]').click();
+      await page.locator('#mode [data-m="customers"]').click();
       await page.locator('#dataMapBtn').click();
     }
     const control = page.locator(`${layer} button`).first();
@@ -78,8 +78,7 @@ panelTest(pw, 'redrawing the focused control keeps focus in the open drawer or d
 });
 
 panelTest(pw, 'drill and close preserve Dashboard period domain and scroll', async ({ page, step }) => {
-  await page.locator('#mode [data-m="dashboard"]').click();
-  await page.locator('#dTabs [data-t="customers"]').click();
+  await page.locator('#mode [data-m="customers"]').click();
   await page.locator('#period [data-v="ytd"]').click();
   const row = page.locator('#pTopSpend tr[data-acct]').first();
   await row.waitFor(); await row.scrollIntoViewIfNeeded();
@@ -91,7 +90,7 @@ panelTest(pw, 'drill and close preserve Dashboard period domain and scroll', asy
   await page.keyboard.press('Escape');
   assert.equal(new URL(page.url()).hash, hash);
   assert.equal(await page.locator('#period [aria-pressed="true"]').getAttribute('data-v'), 'ytd');
-  assert.equal(await page.locator('#dTabs [aria-selected="true"]').getAttribute('data-t'), 'customers');
+  assert.equal(await page.locator('#mode [aria-current="page"]').getAttribute('data-m'), 'customers');
   assert.equal(await page.locator('#dash').evaluate((e) => e.scrollTop), before);
   assert.ok(await row.evaluate((e) => e === document.activeElement));
 });
@@ -110,10 +109,12 @@ for (const viewport of [WIDE, { width: 390, height: 844 }]) panelTest(pw, `${vie
   }
 }, { viewport });
 
-for (const theme of ['standard', 'slds-light', 'slds-dark']) panelTest(pw, `${theme} drawer themes and accessibility`, async ({ page }) => {
+// Keep the immutable case identities for the migrated preferences while asserting their V4 target palettes.
+const themes = [{ name: 'standard', theme: 'sf-light' }, { name: 'slds-light', theme: 'sf-light' }, { name: 'slds-dark', theme: 'sf-dark' }];
+for (const { name, theme } of themes) panelTest(pw, `${name} drawer themes and accessibility`, async ({ page }) => {
   const id = (await orders(page))[0].Id;
   await open(page, 'OrderSummary', id);
-  assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), theme === 'standard' ? null : theme);
+  assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), theme);
   const colors = await page.locator('#drawer').evaluate((e) => { const probe = document.createElement('i'); probe.style.background = 'var(--panel)'; e.append(probe); const token = getComputedStyle(probe).backgroundColor; probe.remove(); return [getComputedStyle(e).backgroundColor, token]; });
   assert.equal(colors[0], colors[1]);
   for (const name of ['Details', 'Activity', 'Timeline']) {

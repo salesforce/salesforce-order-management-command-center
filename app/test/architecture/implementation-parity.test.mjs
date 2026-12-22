@@ -59,7 +59,11 @@ test('every unmixed UI, action, rule, read, style and asset keeps its baseline i
     const hash = createHash('sha256').update(/\.(?:js|html)$/.test(old) ? normalize(baselineSource(baselineSource(data.toString(), featurePatches[old]?.patches), sonarPatches[old]?.patches)) : data).digest('hex');
     assert.equal(hash, sha256, `${old}: implementation changed beyond its module location`);
   }
-  for (const old of Object.keys(features)) assert.ok(baseline.files[old], `${old}: feature entry must name an original implementation`);
+  for (const [old, feature] of Object.entries(features)) {
+    assert.ok(baseline.files[old], `${old}: feature entry must name an original implementation`);
+    assert.match(feature.workItem, /^W-\d+$/);
+    for (const item of feature.previousWorkItems || []) assert.match(item, /^W-\d+$/);
+  }
 });
 test('Sonar compatibility patches are explicit and cannot hide unrelated source changes', () => {
   assert.equal(Object.keys(sonarPatches).length, 4);

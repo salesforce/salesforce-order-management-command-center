@@ -16,21 +16,8 @@
  */
 import assert from 'node:assert/strict';
 import { loadPlaywright } from '../../../tools/browser-kit.mjs';
-import { serviceTest, sample, queueFixture } from './service-console/service-kit.mjs';
 import { limitsTest, apply } from './limits/limits-kit.mjs';
 const pw = await loadPlaywright();
-for (const lang of ['fr', 'es']) {
-  serviceTest(pw, `${lang} orphan case opens a Case record`, async ({ page, step }) => {
-    const d = await sample(page, 'demoService', '90d');
-    const bare = { ...d.items.find((x) => x.kind === 'case'), key: 'bare-case', account: null, order: null };
-    await queueFixture(page, { value: { ...d, items: [bare] } });
-    await step(() => page.locator('#queue [data-q]').click());
-    assert.equal(await page.locator('#drawer .hd .muted').textContent(), lang === 'fr' ? 'Requête' : 'Caso');
-    const record = await sample(page, 'demoRecord', 'Case', bare.id);
-    assert.equal(await page.locator('#drawer .hd b').textContent(), record.record.CaseNumber);
-    assert.ok(await page.locator('#c360 .chd').isHidden());
-  }, { path: `/?demo=1&lang=${lang}#service` });
-}
 for (const locale of ['fr-FR', 'es-ES', 'ar-EG']) {
   limitsTest(pw, `${locale} odometer separates grouping from rolling digits`, async ({ page, data }) => {
     for (const used of [123456, 123457, 1234567]) {

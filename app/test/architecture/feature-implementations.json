@@ -1,40 +1,75 @@
 {
+  "om-mode.js": {
+    "workItem": "W-25431269",
+    "previousWorkItems": ["W-25230235"],
+    "reason": "Keep browser OAuth for Service-only static hosting on loopback and use Salesforce CLI sign-in by default in the local Service-only source export.",
+    "sha256": "787c0408abe1d378f02088816a2f039f1a7383bc293022ae810e972fc3a101fc",
+    "tests": ["shared/unit/mode.test.mjs"]
+  },
   "console-dash-view.js": {
-    "workItem": "W-24978046",
-    "reason": "Report Command Center summaries in corporate currency with Salesforce-configured rates, original-currency breakdowns and a conversion indication; preserve single currency and Service.",
-    "sha256": "e463273672e5ad203874ba3e4b0b51e8968546581b6a778aace3aa797e2670ff",
+    "workItem": "W-25362776",
+    "previousWorkItems": ["W-25302541", "W-25258892", "W-25258408", "W-25110473", "W-25110472", "W-24978046"],
+    "reason": "Use dedicated status fills in dashboard badges and product performance bars. Refactor the policy and product renderers to reduce cognitive complexity. Localize complete policy rules for return windows and adjustment limits. W-25362776. Mark the actionable record names in analytics tables.",
+    "sha256": "7c8c259055352ab75244c009557945b91868ad5b23eafc24c1f548c554f7e16f",
     "tests": [
+      "operations-console/ui/side-panel/link-styles.test.mjs",
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/dashboard/products.test.mjs",
+      "operations-console/ui/dashboard/policies.test.mjs",
+      "operations-console/ui/dashboard/controls.test.mjs",
+      "operations-console/ui/dashboard/page.test.mjs",
+      "operations-console/unit/chart-shapes.test.mjs",
       "shared/unit/currency-conversion.test.mjs",
       "operations-console/unit/corporate-currency.test.mjs",
-      "operations-console/ui/dashboard/currency.test.mjs"
+      "operations-console/ui/dashboard/currency.test.mjs",
+      "operations-console/ui/dashboard/fulfillment.test.mjs",
+      "operations-console/ui/dashboard/service.test.mjs",
+      "operations-console/ui/dashboard/theme-a11y.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs"
+    ]
+  },
+  "console-charts.js": {
+    "workItem": "W-25110472",
+    "reason": "Apply token-driven chart geometry and shared pointer and keyboard stack-legend interaction with truthful empty, single-series, zero and mixed-sign rendering.",
+    "sha256": "e4cc9ac556ba5b9b686fe7f3f7d3d4e9b226edf6f806f07ef11e9accadf62252",
+    "tests": [
+      "operations-console/unit/chart-shapes.test.mjs",
+      "operations-console/unit/console-charts.test.mjs",
+      "operations-console/ui/dashboard/fulfillment.test.mjs",
+      "operations-console/ui/map-view/status-board.test.mjs"
     ]
   },
   "console-demo.js": {
-    "workItem": "W-25107077",
-    "reason": "Add the Canada example for the Operations map alongside the existing demo currency scenarios.",
-    "sha256": "e17482f7e93a81196efc3ff4643f4bbd75970f1ba3d1ce0b8e445ab7dd963bda",
+    "workItem": "W-25110473",
+    "previousWorkItems": ["W-25181947", "W-25107077"],
+    "reason": "Connect sample fulfillment drawers to their corresponding map locations.",
+    "sha256": "54d3472358b477890a75d717603600a2dbba6b06b58d3f075fe387536f671072",
     "tests": [
       "shared/unit/currency-conversion.test.mjs",
       "operations-console/unit/corporate-currency.test.mjs",
       "operations-console/ui/dashboard/currency.test.mjs",
       "operations-console/integration/world-countries.test.mjs",
       "operations-console/unit/world-map.test.mjs",
-      "operations-console/ui/operation-console/map-view.test.mjs"
+      "operations-console/ui/map-view/map-view.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs"
     ]
   },
   "console-drawers.js": {
-    "workItem": "W-24930990",
-    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
-    "sha256": "7b55b19fa7b4558931f89dc7a377297610185fea5c63805e2a78d725b7b9649e",
+    "workItem": "W-25362776",
+    "previousWorkItems": ["W-25258892", "W-25258408", "W-25110473", "W-25181947", "W-24930990"],
+    "reason": "Cycle all sidebar links in order and focus the selected link on keyboard navigation. W-25362776. Mark the actionable record labels in Side panel rows.",
+    "sha256": "645bcadfc12d266801ca3386466bdb2b9a3b7d9e8ef50456a54ffa221d0601d7",
     "tests": [
-      "shared/unit/currency.test.mjs",
-      "operations-console/integration/currency.test.mjs",
-      "operations-console/ui/dashboard/currency.test.mjs"
+      "operations-console/ui/side-panel/link-styles.test.mjs",
+      "operations-console/ui/dashboard/page.test.mjs",
+      "operations-console/unit/limits-view.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs",
+      "service-center/ui/agent-gate.test.mjs"
     ]
   },
   "console-jcache.js": {
     "workItem": "W-24930990",
-    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
+    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration. W-25181947 updates the customer-search comment for the retained shared read.",
     "sha256": "9d72e5744d2a554be5b61de91e9586020b7d0b3367903ea208bf5bcfca751b23",
     "tests": [
       "shared/unit/currency.test.mjs",
@@ -45,7 +80,7 @@
   "console-kit.js": {
     "workItem": "W-24978046",
     "reason": "Retain currency symbols for confirmed single-currency orgs and ISO codes for multi-currency or unknown org modes using the shared formatter.",
-    "sha256": "bdaad03040274ec08c629b8f13d90202f2da247d56a89190966e69c63c47661b",
+    "sha256": "e93f8d6f6d4dbd782ab4e6ae1ccecdb145e1115a1fbdaad473a57fa8e46161dc",
     "tests": [
       "shared/unit/currency.test.mjs",
       "operations-console/unit/console-currency.test.mjs",
@@ -53,39 +88,95 @@
     ]
   },
   "console-map-view.js": {
-    "workItem": "W-25107077",
-    "reason": "Share the org-country initial viewport and map presets across all layers, with viewport persistence, while retaining the existing currency breakdowns.",
-    "sha256": "e2a1a462308d2636d18983c74cebe7fac206f9be98d99c5645eebc4e622698a7",
+    "workItem": "W-25362776",
+    "previousWorkItems": ["W-25302541", "W-25203501", "W-24963943", "W-25110473", "W-25110472", "W-25107077"],
+    "reason": "Use status ink for warning text and dedicated fills for matching map and legend marks. Refactor location tooltip rendering to reduce cognitive complexity. W-25362776. Mark the actionable record IDs in Activity and Exceptions.",
+    "sha256": "8bad2c9f93e15f9e440a1572cce763f6ac4d7854816ac4522a66f4bbfea3ae27",
     "tests": [
+      "operations-console/ui/side-panel/link-styles.test.mjs",
       "shared/unit/currency-conversion.test.mjs",
       "operations-console/unit/corporate-currency.test.mjs",
       "operations-console/ui/dashboard/currency.test.mjs",
       "operations-console/integration/world-countries.test.mjs",
       "operations-console/unit/world-map.test.mjs",
-      "operations-console/ui/operation-console/map-view.test.mjs"
+      "operations-console/ui/map-view/map-view.test.mjs",
+      "operations-console/ui/map-view/status-board.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs",
+      "operations-console/ui/map-view/v4-integration.test.mjs",
+      "operations-console/ui/map-view/inventory-async.test.mjs",
+      "operations-console/ui/map-view/theme.test.mjs"
     ]
   },
-  "console-service-view.js": {
-    "workItem": "W-24930990",
-    "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
-    "sha256": "945dd257dcdc013dfe239ce2cbeba17b7819569f707e9ac073d4d9aa1ccbc07e",
-    "tests": [
-      "shared/unit/currency.test.mjs",
-      "operations-console/integration/currency.test.mjs",
-      "operations-console/ui/dashboard/currency.test.mjs"
-    ]
+  "console-panels.js": {
+    "workItem": "W-25110472",
+    "reason": "Add an accessible theme-aware CSV download icon without changing the stable export identifier or values.",
+    "sha256": "ae1d83277d073e8c0d00fb0a180d67d800b2efdae4b13a8588af641b4d7dd7ee",
+    "tests": ["operations-console/unit/panel-title.test.mjs"]
   },
   "index.html": {
-    "workItem": "W-25107077",
-    "reason": "Load the Company Information country for the Operations map and expose its shared presets, while retaining record-currency reporting.",
-    "sha256": "f7eeeead1e07ca5b741ae5c06f368d421d19a75a60e6e9fc51532b86cfe5b734",
+    "workItem": "W-25304809",
+    "previousWorkItems": ["W-25362776", "W-25363283", "W-25324804", "W-25302541", "W-25258892", "W-25258408", "W-24963943", "W-25110473", "W-25181947", "W-25110472", "W-25107077", "W-25110471"],
+    "reason": "Separate status text ink from fills in alerts, badges, map marks and limits indicators. W-25199720: Authenticate local API requests. W-25324804. Migrate the remaining status tints, indicators and limit projection marks to status fills. W-25363283: Remove the Graphite theme; Operations Console offers Light and Dark. W-25362776: Unify Console link, focus and row hover styles with existing tokens. W-25304809: Draw big numbers at the Light weight token, and load Archivo from its 300 face.",
+    "sha256": "2d1b0ca13e0f1dfa76b4f73e703aeced1362f09429c2249baaa5ccf5325abdbb",
     "tests": [
-      "shared/unit/currency.test.mjs",
-      "operations-console/integration/currency.test.mjs",
-      "operations-console/ui/dashboard/currency.test.mjs",
-      "operations-console/integration/world-countries.test.mjs",
-      "operations-console/unit/world-map.test.mjs",
-      "operations-console/ui/operation-console/map-view.test.mjs"
+      "shared/unit/tokens-weights.test.mjs",
+      "operations-console/ui/side-panel/link-styles.test.mjs",
+      "operations-console/unit/link-styles.test.mjs",
+      "operations-console/ui/dashboard/controls.test.mjs",
+      "operations-console/ui/dashboard/page.test.mjs",
+      "operations-console/unit/limits-view.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs",
+      "operations-console/ui/map-view/v4-integration.test.mjs",
+      "operations-console/ui/map-view/kpis-range.test.mjs",
+      "operations-console/ui/map-view/theme.test.mjs",
+      "operations-console/ui/authentication/hosted.test.mjs",
+      "operations-console/ui/map-view/filters.test.mjs",
+      "operations-console/ui/limits/page.test.mjs",
+      "operations-console/ui/localization.test.mjs",
+      "service-center/ui/agent-gate.test.mjs",
+      "operations-console/ui/limits/theme-a11y.test.mjs",
+      "integration/ui/local-connection.test.mjs",
+      "operations-console/unit/j-cache.test.mjs"
+    ]
+  },
+  "agent-panel.js": {
+    "workItem": "W-25199722",
+    "previousWorkItems": [
+      "W-25199716",
+      "W-25181947",
+      "W-25110471"
+    ],
+    "reason": "Offer mutation and navigation steps only through a user click and bind steps to the chat and screen where they were requested. End Agentforce sessions and discard the panel when the Service session ends.",
+    "sha256": "d128eb08d3e0f56e48312c3247baedcbcc77e456f86ac9ff09ebccdb1a998bb1",
+    "tests": [
+      "operations-console/ui/agentforce/context.test.mjs",
+      "shared/unit/agent-panel.test.mjs",
+      "integration/distribution/artifact-picker.test.mjs"
+    ]
+  },
+  "design/index.html": {
+    "workItem": "W-25304809",
+    "previousWorkItems": ["W-25363283", "W-25302541", "W-25110472", "W-25110471"],
+    "reason": "Show the paired status ink and fill tokens on the theme reference page. W-25363283: Remove the Graphite theme; Operations Console offers Light and Dark. W-25304809: Draw big numbers and the gauge value at the Light weight token, as Figma's text styles do. Load Archivo from its 300 face so Standard draws the Light weight.",
+    "sha256": "8f46eadd119bffe4a82baee35c6e413c2c03d58fa1d868ea9c1234910bc8821c",
+    "tests": ["operations-console/unit/chart-shapes.test.mjs", "shared/unit/themes.test.mjs", "shared/unit/tokens-ratchet.test.mjs", "shared/unit/tokens-weights.test.mjs",
+      "operations-console/ui/map-view/v4-integration.test.mjs"
+    ]
+  },
+  "om-meter.js": {
+    "workItem": "W-25181947",
+    "reason": "Keep Console and Service histories bounded, preserve arrival order across reloads, and retain unattributed saved and live peer requests in the diagnostic ledger only.",
+    "sha256": "e9553f7712b3ef7af2c4764f178b21aa84968d5c58003c3067dc75281baf3076",
+    "tests": ["operations-console/unit/limits.test.mjs", "operations-console/ui/limits/flow.test.mjs"]
+  },
+  "tokens.css": {
+    "workItem": "W-25304809",
+    "previousWorkItems": ["W-25363283", "W-25324804", "W-25302541", "W-25305399", "W-25110472", "W-25110471"],
+    "reason": "Define paired status ink and fill tokens and contrast-safe Light fills. Preserve the rem font-size and spacing scales from W-25305399, along with the shared column, grid and donut geometry tokens. W-25324804. Define the four Salesforce Dark status fill overrides. W-25363283: Remove the Graphite theme; Operations Console offers Light and Dark. W-25304809: One set of font weights in every theme, Light 300 and Semibold 600 as in Figma.",
+    "sha256": "eada243f2662044bc40ea0268e03f11ad06d7f349b29c532fbec03925a0fb162",
+    "tests": ["operations-console/unit/chart-shapes.test.mjs", "shared/unit/themes.test.mjs", "shared/unit/tokens-ratchet.test.mjs", "shared/unit/tokens-rem.test.mjs", "shared/unit/tokens-weights.test.mjs", "operations-console/ui/map-view/theme.test.mjs",
+      "operations-console/ui/map-view/v4-integration.test.mjs",
+      "operations-console/ui/limits/theme-a11y.test.mjs"
     ]
   },
   "om-core-dashboard.js": {
@@ -99,13 +190,40 @@
     ]
   },
   "om-reads.js": {
-    "workItem": "W-24930990",
+    "workItem": "W-25181947",
+    "previousWorkItems": ["W-24930990"],
     "reason": "Add explicit record currencies, original-currency reporting, demo scenarios, and opt-in Command Console integration.",
-    "sha256": "6645214219ce4067471884f71ef08cebea17ef10ced1f1310aa491e0e8a46cc9",
+    "sha256": "9993c9340fdde7cf1cfed10e687bee36d4313d64e3232aa8936edf7a78cc1daa",
     "tests": [
       "shared/unit/currency.test.mjs",
       "operations-console/integration/currency.test.mjs",
       "operations-console/ui/dashboard/currency.test.mjs"
     ]
+  },
+  "om-core-util.js": {
+    "workItem": "W-25181947",
+    "reason": "Update the shared account field comment after retiring the embedded Service tab.",
+    "sha256": "7878ae4f5b45daccf7d9296b545482daa0347b92d690288b27f5812b8b3c193d",
+    "tests": ["integration/contracts/reads.test.mjs", "operations-console/integration/currency.test.mjs"]
+  },
+  "om-rules.js": {
+    "workItem": "W-25199724",
+    "previousWorkItems": [
+      "W-25199714"
+    ],
+    "reason": "Keep the shared fulfillment transition allowlist alongside the existing cumulative adjustment policy.",
+    "sha256": "8b3c684c65c1c5b56eec55205d4067d3a220c611e3e13d4a6c36e49a8f63814e",
+    "tests": [
+      "shared/unit/fulfillment-status.test.mjs",
+      "shared/unit/money-state.test.mjs"
+    ]
+  },
+  "om-config.js": {
+    "workItem": "W-25199723",
+    "reason": "Pin the deployed OAuth client and require explicit opt-in for hosted Agentforce scopes.",
+    "tests": [
+      "integration/contracts/sign-in-screen.test.mjs"
+    ],
+    "sha256": "d4c120cda5f27a913b8c223a15dd772a62873d0806a531d3fcd24012f3cb9cff"
   }
 }

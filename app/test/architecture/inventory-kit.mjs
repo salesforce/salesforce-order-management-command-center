@@ -14,15 +14,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { chainMoves } from '../../tools/shared/test-moves.mjs';
+
 // File-level migration guard. Behavior/case parity remains covered by the existing suites and later contract work.
 const OWNERS = new Set(['operations-console', 'service-center', 'shared', 'architecture', 'integration']);
 const scopedOwner = (file) => file.match(/^app\/test\/([^/]+)\/.+\.test\.mjs$/)?.[1];
 
-export function inventoryProblems(baseline, current, { publicExport = false } = {}) {
+// `renames` (test-moves.json) chains later renames after the baseline's own moves.
+export function inventoryProblems(baseline, current, { publicExport = false, renames = {} } = {}) {
   const problems = [];
   const present = new Set(current), accounted = new Set();
   if (present.size !== current.length) problems.push('A test is listed more than once');
-  const moves = baseline.moves || {};
+  const moves = chainMoves(baseline.moves || {}, renames);
   for (const original of Object.keys(moves)) {
     if (!(original in baseline.testOwners)) problems.push(`Move names an unknown baseline test: ${original}`);
   }

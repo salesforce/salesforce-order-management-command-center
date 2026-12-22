@@ -26,6 +26,7 @@ test('localization review: hosted OAuth restores the language override before se
     await page.route(/\/(?:om-command-browser|operations-console\/transport\/browser)\.js(?:\?.*)?$/, (route) => route.fulfill({ contentType: 'text/javascript', body: `
 export async function completeLogin() { history.replaceState(null, '', '/?auth=browser&lang=fr-CA'); }
 export function status() { return { connected: true, username: 'test-user' }; }
+export function setMeterSource() {}
 export async function route(url) {
   (window.hostedReads ||= []).push(url);
   if (url.startsWith('/api/me')) return { language: 'es', locale: 'es_MX' };

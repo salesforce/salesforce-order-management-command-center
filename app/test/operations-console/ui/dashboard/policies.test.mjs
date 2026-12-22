@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 /* Policies: all rules, defaults and store assignments, per-panel CSV, and independence from period. */
+import assert from 'node:assert/strict';
 import { loadPlaywright } from "../../../../tools/browser-kit.mjs";
 import { panelTests, n, usd, table } from "./dashboard-kit.mjs";
 const pw = await loadPlaywright();
@@ -27,5 +28,10 @@ panelTests(pw, 'policies', [
   kind('return', 'pPolReturn', 'Return policies', 'Return policy'),
   kind('cancel', 'pPolCancel', 'Cancel policies', 'Cancel policy'),
   kind('adjust', 'pPolAdjust', 'Adjustment policies', 'Adjustment policy'),
-  ['pPolAssign', 'Store assignments', 'Store policy assignment', (p, d, b) => table(p, 'pPolAssign', ['Store', 'Return', 'Cancel', 'Adjustment'], b.assignments.map((a) => [a.store, ...['return', 'cancel', 'adjust'].map((k) => name(b, k, a[k]))])), (d, b) => [['store', 'return', 'cancel', 'adjustment'], ...b.assignments.map((a) => [a.store, ...['return', 'cancel', 'adjust'].map((k) => name(b, k, a[k]))])]],
+  ['pPolAssign', 'Store assignments', 'Store policy assignment', async (p, d, b) => {
+    const kinds = ['return', 'cancel', 'adjust'];
+    await table(p, 'pPolAssign', ['Store', 'Return', 'Cancel', 'Adjustment'], b.assignments.map((a) => [a.store, ...kinds.map((k) => name(b, k, a[k]))]));
+    const defaultCells = b.assignments.flatMap((a) => kinds.filter((k) => !a[k]).map(() => 'default'));
+    assert.deepEqual(await p.locator('#pPolAssign td .muted').allTextContents(), defaultCells);
+  }, (d, b) => [['store', 'return', 'cancel', 'adjustment'], ...b.assignments.map((a) => [a.store, ...['return', 'cancel', 'adjust'].map((k) => name(b, k, a[k]))])]],
 ]);

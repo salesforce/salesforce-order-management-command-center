@@ -17,7 +17,7 @@
 // Agentforce's Describe Object action: what it can query with Run Query (SomAgentQuery), so it writes SOQL from the org's own
 // schema instead of guessing. With no object it lists the Order Management objects this org has; with one, that object's
 // fields the user can read (name, label, type, what a lookup points to, active picklist values) and its child
-// relationships to other Order Management objects, for subqueries. Personal fields are left out, as Run Query refuses them.
+// relationships to other Order Management objects, for subqueries. Describe shares the field allowlist used by Run Query.
 // It reads metadata only: no query, no DML.
 public with sharing class SomAgentDescribe {
     @TestVisible static final Integer VALUES = 25; // picklist values per field
@@ -74,38 +74,53 @@ public with sharing class SomAgentDescribe {
     static String fields(String name) {
         Schema.DescribeSObjectResult d = Schema.describeSObjects(new List<String>{ name }, SObjectDescribeOptions.DEFERRED)[0];
         if (!d.isAccessible()) throw new IllegalArgumentException('You can\'t read ' + name + '.');
-        Set<String> allowed = SomAgentQuery.lower(SomAgentQuery.OBJECTS);
-        List<Object> fs = new List<Object>();
-        for (Schema.SObjectField sf : d.fields.getMap().values()) {
-            Schema.DescribeFieldResult f = sf.getDescribe();
-            if (!f.isAccessible() || SomAgentQuery.PERSONAL.matcher(f.getName()).matches()) continue;
-            Map<String, Object> one = new Map<String, Object>{ 'name' => f.getName(), 'label' => f.getLabel(), 'type' => String.valueOf(f.getType()).toLowerCase() };
-            List<String> to = new List<String>();
-            for (Schema.SObjectType t : f.getReferenceTo()) to.add(String.valueOf(t));
-            if (!to.isEmpty()) {
-                one.put('referenceTo', to);
-                one.put('relationshipName', f.getRelationshipName());
-            }
-            List<String> vals = new List<String>();
-            for (Schema.PicklistEntry p : f.getPicklistValues()) {
-                if (p.isActive() && vals.size() < VALUES) vals.add(p.getValue());
-            }
-            if (!vals.isEmpty()) one.put('values', vals);
-            fs.add(one);
-        }
-        List<Object> children = new List<Object>();
-        for (Schema.ChildRelationship c : d.getChildRelationships()) {
-            String child = String.valueOf(c.getChildSObject());
-            if (c.getRelationshipName() != null && allowed.contains(child.toLowerCase())) {
-                children.add(new Map<String, Object>{ 'relationshipName' => c.getRelationshipName(), 'object' => child, 'field' => String.valueOf(c.getField()) });
-            }
-        }
-        String out = JSON.serialize(new Map<String, Object>{ 'object' => name, 'label' => d.getLabel(), 'fields' => fs, 'childRelationships' => children });
+        List<Object> fs = fieldRows(name, d);
+        Map<String, Object> result = new Map<String, Object>{
+            'object' => name, 'label' => d.getLabel(), 'fields' => fs, 'childRelationships' => childRows(d)
+        };
+        String out = JSON.serialize(result);
         // A very wide object: drop the picklist values first, then cut.
         if (out.length() > CHARS) {
             for (Object o : fs) ((Map<String, Object>) o).remove('values');
-            out = JSON.serialize(new Map<String, Object>{ 'object' => name, 'label' => d.getLabel(), 'fields' => fs, 'childRelationships' => children });
+            out = JSON.serialize(result);
         }
         return out.length() > CHARS ? out.left(CHARS) : out;
+    }
+
+    static List<Object> fieldRows(String name, Schema.DescribeSObjectResult d) {
+        List<Object> fs = new List<Object>();
+        for (Schema.SObjectField sf : d.fields.getMap().values()) {
+            Schema.DescribeFieldResult f = sf.getDescribe();
+            if (!f.isAccessible() || !SomAgentQuery.allowsField(name, f.getName())) continue;
+            fs.add(fieldRow(f));
+        }
+        return fs;
+    }
+
+    static Map<String, Object> fieldRow(Schema.DescribeFieldResult f) {
+        Map<String, Object> one = new Map<String, Object>{ 'name' => f.getName(), 'label' => f.getLabel(), 'type' => String.valueOf(f.getType()).toLowerCase() };
+        List<String> to = new List<String>();
+        for (Schema.SObjectType t : f.getReferenceTo()) to.add(String.valueOf(t));
+        if (!to.isEmpty() && SomAgentQuery.OBJECTS.containsAll(to)) {
+            one.put('referenceTo', to);
+            one.put('relationshipName', f.getRelationshipName());
+        }
+        List<String> vals = new List<String>();
+        for (Schema.PicklistEntry p : f.getPicklistValues()) {
+            if (p.isActive() && vals.size() < VALUES) vals.add(p.getValue());
+        }
+        if (!vals.isEmpty()) one.put('values', vals);
+        return one;
+    }
+
+    static List<Object> childRows(Schema.DescribeSObjectResult d) {
+        List<Object> children = new List<Object>();
+        for (Schema.ChildRelationship c : d.getChildRelationships()) {
+            String child = String.valueOf(c.getChildSObject());
+            if (c.getRelationshipName() != null && c.getField().getDescribe().isAccessible() && SomAgentQuery.allowsField(child, String.valueOf(c.getField()))) {
+                children.add(new Map<String, Object>{ 'relationshipName' => c.getRelationshipName(), 'object' => child, 'field' => String.valueOf(c.getField()) });
+            }
+        }
+        return children;
     }
 }

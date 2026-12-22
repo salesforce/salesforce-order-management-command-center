@@ -16,7 +16,8 @@
  */
 /* Shared controls: chart keyboard/tooltips, Data map deduplication/escaping/focus, Ask context and refresh. No chat is sent. */
 import assert from 'node:assert/strict';
-import { loadPlaywright } from "../../../../tools/browser-kit.mjs";
+import { test } from 'node:test';
+import { loadPlaywright, openSession, UI } from "../../../../tools/browser-kit.mjs";
 import { dashTest, chooseDomain, choosePeriod, patch, data, n, text } from "./dashboard-kit.mjs";
 import { demoDash, demoFilters } from "../../../../public/operations-console/console-demo.js";
 const pw = await loadPlaywright();
@@ -70,6 +71,35 @@ dashTest(pw, 'orders', 'Data map lists unique sources safely and returns focus',
   }
 });
 
+test('Orders Data map becomes available after a failed initial load is retried', { skip: UI.skip(pw) }, async (t) => {
+  const session = await openSession(pw, 'orders-data-map-first-load', {
+    path: '/?demo=1&lang=en#orders-analytics',
+    setup: async (page) => {
+      await page.route('**/operations-console/console-demo.js', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()) + `
+const originalPayload = demoCurrencyPayload;
+demoCurrencyPayload = (...args) => {
+  if (args[0] === 'dashboard' && !globalThis.retryOrders) throw new Error('Orders data unavailable');
+  return originalPayload(...args);
+};` });
+      });
+    },
+  });
+  t.after(session.close);
+  const { page } = session;
+  const dataMap = page.locator('#dataMapBtn');
+  const retry = page.locator('#banner [data-retry]');
+  await retry.waitFor();
+  assert.ok(await dataMap.isDisabled());
+  await page.evaluate(() => { globalThis.retryOrders = true; });
+  await retry.click();
+  await page.locator('#pOrders svg').waitFor();
+  await dataMap.click();
+  await page.locator('#modal:not(.hide)').waitFor();
+  assert.deepEqual(session.problems, []);
+});
+
 dashTest(pw, 'orders', 'Ask names the selected public or private panel without sending', async ({ page, step }) => {
   for (const [domain, id, title, source, share] of [['orders', 'pBasket', 'Average basket', 'OrderItemSummary · products', true], ['customers', 'pTopSpend', 'Top accounts by spend', 'SUM(OrderSummary.GrandTotalAmount)', false], ['products', 'pProdDemand', 'Open fulfillment demand', 'FulfillmentOrderLineItem · open now', true]]) {
     await chooseDomain(page, domain);
@@ -91,13 +121,15 @@ dashTest(pw, 'products', 'Refresh restores data and Live controls keep selected 
   await step(() => page.locator('#refresh').click());
   assert.equal(await text(page, '#pProdSum .mini > div:first-child b'), n(d.prodTotals.data.cur.n));
   assert.equal(await page.locator('#every').inputValue(), 'off');
+  await page.locator('#theme .theme-btn').click();
   await step(() => page.locator('#every').selectOption('300'));
+  await page.keyboard.press('Escape');
   assert.equal(await text(page, '#live'), 'Live');
   await step(() => page.locator('#live').click());
   assert.equal(await text(page, '#live'), 'Paused');
   assert.equal(await page.locator('#every').inputValue(), 'off');
   assert.equal(await text(page, '#dTitle'), 'Year to date');
-  assert.equal(await page.locator('#dTabs [aria-selected="true"]').getAttribute('data-t'), 'products');
+  assert.equal(await page.locator('#mode [aria-current="page"]').getAttribute('data-m'), 'products');
 });
 
 dashTest(pw, 'orders', 'Store and Sales channel pickers narrow the tiles and the channel mix', async ({ page, step }) => {

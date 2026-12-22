@@ -1,6 +1,6 @@
 # Currency conversion in OMS Command Center
 
-The Operations and Dashboard views report monetary summaries in the corporate currency configured in Salesforce. Single-currency orgs retain symbols and existing calculations. Both Service experiences and individual record amounts retain their existing original-currency behavior.
+The Operations and Dashboard views report monetary summaries in the corporate currency configured in Salesforce. Single-currency orgs retain symbols and existing calculations. The standalone OM Service Console and individual record amounts retain their original currencies. Dashboard Service analytics follow the same corporate-currency reporting rules as the other Dashboard domains.
 
 This extends the original-currency reporting delivered in PRs 142 and 145. The original-currency breakdown remains available through native disclosures on KPI cards, tables and the persistent map legend. A compact info bubble beside converted KPI amounts explains conversion on hover or keyboard focus; there is no conversion accordion and no bubble when conversion has not occurred. Hover tooltips contain plain text rather than unreachable interactive controls. The earlier multi-currency documents describe the original implementation; this document describes the corporate-currency reporting extension.
 
@@ -30,7 +30,7 @@ Rates are the org's current standard rates, not historical order-date rates or m
 
 ## Demo URLs
 
-Append `#dashboard/orders` to open the KPI dashboard directly.
+Append `#orders-analytics` to open the Orders KPIs directly.
 
 | Query | Scenario |
 |---|---|
@@ -47,13 +47,13 @@ Append `#dashboard/orders` to open the KPI dashboard directly.
 | `?demo=1&demoCurrency=limit` | Existing completeness limit exceeded |
 | `?demo=1&demoCurrency=empty` | Empty selection; no invented AOV or conversion indication |
 
-Demo data uses the same report and conversion functions as live data. Demo rates are synthetic: with USD corporate, EUR/GBP 0.8, CAD 1.25 and JPY 100 units per USD. Service and order drawers use the original demo ledger.
+Demo data uses the same report and conversion functions as live data. Demo rates are synthetic: with USD corporate, EUR/GBP 0.8, CAD 1.25 and JPY 100 units per USD. The standalone OM Service Console and Operations Console order drawers display original-currency amounts in demo mode.
 
 ## Verification
 
 Unit tests cover rate direction, exact decimal handling, negative/zero amounts, invalid configuration, missing rates and data, refresh, single/unknown modes, filtered totals and AOV, combined rankings and preservation of original records. Fake-org integration tests exercise real read routes, paging/limits, denied configuration, rate refresh, geography isolation and legacy/Service isolation.
 
-Browser tests cover converted KPIs, original and converted CSVs, filter changes, foreign-only and corporate-only selections, GBP corporate currency, missing rates, hover/focus conversion tooltips, Escape dismissal, keyboard disclosures, original record drawers, both single-currency examples, unchanged embedded Service and all three themes. Run the full suite and require browser execution separately as documented in `changing-the-console.md`.
+Browser tests cover converted KPIs, original and converted CSVs, filter changes, foreign-only and corporate-only selections, GBP corporate currency, missing rates, hover/focus conversion tooltips, Escape dismissal, keyboard disclosures, original record drawers, both single-currency examples, and all three Operations Console themes. Dashboard coverage includes the Service analytics tab. Run the full suite and require browser execution separately as documented in `changing-the-console.md`.
 
 A real multi-currency Salesforce org still needs a release smoke check for CurrencyType visibility and representative totals in each supported live transport. Fake-org tests and demo tests do not establish that org-specific permissions or configuration are correct.
 
@@ -75,7 +75,7 @@ Use `?demo=1&demoCurrency=conversion-balances#dashboard/payments` to exercise no
 - Retain the combined Most frequent shoppers order-count ranking during rate/configuration failures. Mark monetary fields unavailable and withhold the main monetary CSV; original complete exports remain available.
 - Keep current-period and comparison-period conversion flags separate. Place comparison help beside a displayed converted comparison; a zero/missing comparison does not put an icon on an unconverted current amount.
 
-Additional demo queries: `demoCurrency=rounding-precision` (GBP 25.08 total from three EUR 10.03 orders), `metric-validation` (failed refund without a rate and null line-amount fallback), `ranking-breakdown` (a combined winner outside each source-currency top ten), `zero-comparison` and `converted-comparison`. Use these with `?demo=1&…#dashboard/orders`; the existing `rates-unavailable` scenario also exercises retained shopper counts under Customers.
+Additional demo queries: `demoCurrency=rounding-precision` (GBP 25.08 total from three EUR 10.03 orders), `metric-validation` (failed refund without a rate and null line-amount fallback), `ranking-breakdown` (a combined winner outside each source-currency top ten), `zero-comparison` and `converted-comparison`. Use these with `?demo=1&…#orders-analytics`. The `rates-unavailable` scenario also exercises retained shopper counts under Customers.
 
 
 Geographic money groups carry JSON-safe exact-value metadata alongside their rounded display value. Shared pooling reconstructs the exact amounts from this metadata, so combining cities or regions does not add already-rounded display values. Metadata stays out of table columns and CSV exports. Invalid precision metadata withholds the pooled result. Payment capture/refund percentages require an available numerator and nonzero available denominator; an unavailable amount is never treated as zero, while genuine zero percentages remain visible.

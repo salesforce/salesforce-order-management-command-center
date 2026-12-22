@@ -172,6 +172,6 @@ export const displayText = (value) => Object.hasOwn(DISPLAY_KEYS, value) ? t(DIS
 // The panel displays localized context, while only the English facts/fields go to the agent.
 export function localizedContext(make) {
   const visible = make(), machine = english(make);
-  const viewName = { console: 'Operations Console', dashboard: 'Dashboard', service: 'Service Console', limits: 'Org Limits' }[machine.view] || '';
+  const viewName = { console: 'Operations Console', dashboard: 'Dashboard', limits: 'Org Limits' }[machine.view] || '';
   return { ...machine, label: visible.label, who: visible.who || displayText(viewName) };
 }

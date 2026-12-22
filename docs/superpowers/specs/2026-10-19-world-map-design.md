@@ -4,7 +4,11 @@ The implemented technical specification and current staging evidence are in
 [World network map implementation](../../operations-console/world-network-map-implementation.md).
 The plan and dated progress below preserve the design history.
 
-Status: revised November 12, 2026. Implementation began with the world map update.
+Status: revised November 12, 2026 against `origin/main` at `fde99de` on
+`feature/world-map`. Implementation has started on
+`t/cc-fast-and-furious/w-24893092/world-network-map` for GUS W-24893092.
+It supersedes the October 19 design preserved in stash commit
+`8d1ca34ff318c87e25cc2d3cbeb711d05de584ed`.
 
 ## Outcome and retained decisions
 
@@ -227,7 +231,7 @@ intentional feature changes.
   case-path choice, no cross-country merging in any panel/intermediate join,
   country-only flow/inventory rows, scope filters and serialized truncation flags.
   Extend `integration/contracts/graphql-translate.test.mjs` for new query shapes.
-- Extend `operations-console/ui/operation-console/map-view.test.mjs`: international
+- Extend `operations-console/ui/map-view/map-view.test.mjs`: international
   layers and product overlay, accurate labels/totals, presets, fitted reset,
   responsive/full-screen clustering and stable selection. Check Enter/Space,
   Tab reach, keyboard zoom/reset, drawer focus restoration and redraw focus.
@@ -254,16 +258,18 @@ Configure `PLAYWRIGHT` using the exact version in `app/tools/playwright-core.ver
 and the existing browser harness setup, then require browser execution:
 
 ```sh
-REQUIRE_UI=1 HEADLESS=1 node --test app/test/operations-console/ui/operation-console/map-view.test.mjs
+REQUIRE_UI=1 HEADLESS=1 node --test app/test/operations-console/ui/map-view/map-view.test.mjs
 ```
 
 Skipped UI tests do not constitute browser validation. Exercise `?demo=1` in
-Operations Console hosting, then local and hosted transports with
-read-only data. For check-only in-org validation, use an authorized test org:
+combined and standalone Operations hosting, then local and hosted transports with
+read-only data. Recheck the old your-staging-org.my.salesforce.com examples against current data rather
+than assuming the October counts still hold. Check-only in-org validation, when
+credentials/tooling are available:
 
 ```sh
 cd org/console-app
-sf project deploy validate --target-org <test-org-alias> --test-level RunSpecifiedTests --tests SomConsoleReadTest
+sf project deploy validate --target-org your-staging-org.my.salesforce.com --test-level RunSpecifiedTests --tests SomConsoleReadTest
 ```
 
 Real deployment and pushing remain separate user-authorized actions. This plan
@@ -279,7 +285,7 @@ the feature complete. Report unavailable browser or org validation explicitly.
 
 ## Implementation progress — November 13, 2026
 
-The world map update includes:
+Implemented in draft PR #140 for W-24893092:
 
 - Offline Equal Earth world geography, country aliases and subdivision resolution
   for all ten detailed countries, with country-level destinations elsewhere.

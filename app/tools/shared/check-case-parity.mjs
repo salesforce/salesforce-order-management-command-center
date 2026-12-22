@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_URL } from '../../public/source-layout.js';
+import { chainMoves } from './test-moves.mjs';
 
 const ARCHITECTURE = new URL('test/architecture/', APP_URL);
 const baseline = JSON.parse(fs.readFileSync(new URL('case-baseline.json', ARCHITECTURE)));
@@ -26,9 +27,21 @@ const inventory = JSON.parse(fs.readFileSync(new URL('refactor-baseline.json', A
 const ROOT = new URL('../', APP_URL);
 const publicExport = ['.gitattributes', '.strata.yml', 'app/tools/internal/'].every((p) => !fs.existsSync(new URL(p, ROOT)));
 const baselineFiles = Object.fromEntries(Object.entries(baseline.files).filter(([file]) => !(publicExport && inventory.sourceOnlyTests.includes(file))));
-const kits = ['dashboard/dashboard-kit.mjs', 'limits/limits-kit.mjs', 'service-console/service-kit.mjs', 'side-panel/side-panel-kit.mjs'];
+const kits = ['dashboard/dashboard-kit.mjs', 'limits/limits-kit.mjs', 'side-panel/side-panel-kit.mjs'];
 const supportMoves = Object.fromEntries(kits.map((p) => ['app/test/om-command-center/' + p, 'app/test/operations-console/ui/' + p]));
-export const baselineMoves = { ...inventory.moves, ...supportMoves };
+export const baselineMoves = { ...chainMoves(inventory.moves), ...supportMoves };
+// W-25258408 retains these cases after moving Orders analytics to the sidebar.
+// dashTest registers them from the shared kit, which is the reporter's file path.
+const caseRenames = {
+  'app/test/operations-console/ui/dashboard/dashboard-kit.mjs': {
+    'Dashboard returns: every period updates cards dates grain and export': 'Dashboard orders: every period updates order KPIs and returns dates grain and export',
+    'Dashboard orders: view controls routes and all eight keyboard shortcuts': 'Dashboard customers: sidebar links preserve reporting controls and legacy routes',
+  },
+  // W-25363283 removes the Graphite theme, so the console offers Light and Dark only.
+  'app/test/shared/unit/themes.test.mjs': {
+    'both theme controls offer the three themes': 'both theme controls offer Light and Dark only, and no Graphite theme is left',
+  },
+};
 
 const caseKey = (file, nesting, name) => JSON.stringify([file, nesting, name]);
 function executedCases(records, errors) {
@@ -46,8 +59,10 @@ export function caseParity(records, { files = baselineFiles, moves = baselineMov
   let expected = 0;
   for (const [file, cases] of Object.entries(files)) for (const [nesting, name] of cases) {
     expected++;
-    const id = caseKey(moves[file] || file, nesting, name), left = actual.get(id) || 0;
-    if (!left) errors.push(`Missing baseline case: ${moves[file] || file}: ${name}`);
+    const currentFile = moves[file] || file;
+    const currentName = caseRenames[currentFile]?.[name] || name;
+    const id = caseKey(currentFile, nesting, currentName), left = actual.get(id) || 0;
+    if (!left) errors.push(`Missing baseline case: ${currentFile}: ${currentName}`);
     else actual.set(id, left - 1);
   }
   if (errors.length) throw new Error(errors.join('\n'));

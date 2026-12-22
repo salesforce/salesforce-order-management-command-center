@@ -23,6 +23,11 @@ export function conversionHint(report, key = 'currency') {
   return `<button type="button" class="linkbtn currency-info currency-conversion" data-currency-info-key="${esc(key)}" data-conversion-message="${esc(message)}" aria-label="${esc(label)}" aria-describedby="currencyConversionTip"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button>`;
 }
 const hintDocuments = new WeakMap();
+// A size token's value in px: the tokens are rem now, so a bare parseFloat would read 0.5rem as 0.5px.
+export function tokenPx(text, rootPx = 16) {
+  const n = parseFloat(text);
+  return Number.isFinite(n) ? (/rem\s*$/.test(text) ? n * rootPx : n) : 0;
+}
 function currencyHintController(tooltip) {
   let active = null, dismissed = null;
   const hide = () => { tooltip.classList.add('hide'); active = null; };
@@ -34,7 +39,7 @@ function currencyHintController(tooltip) {
     tooltip.textContent = button.dataset.conversionMessage;
     tooltip.classList.remove('hide');
     const rect = button.getBoundingClientRect(), box = tooltip.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp-4')) || 0;
+    const root = getComputedStyle(document.documentElement), gap = tokenPx(root.getPropertyValue('--sp-4'), parseFloat(root.fontSize));
     tooltip.style.left = `${Math.max(gap, Math.min(rect.left, innerWidth - box.width - gap))}px`;
     const top = rect.bottom + box.height > innerHeight - gap ? rect.top - box.height : rect.bottom;
     tooltip.style.top = `${Math.max(gap, top)}px`;

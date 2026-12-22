@@ -253,8 +253,8 @@ asset merely because the Operations page now loads `world.js`.
 | Country-safe panel joins, paired case fields, optional schema, inventory | `app/test/operations-console/integration/world-countries.test.mjs` |
 | Outside-route validation, scope, schema, classification and caps | `app/test/operations-console/integration/outside-us.test.mjs` |
 | Shared US fallback rules | `app/test/shared/unit/map-address.test.mjs` |
-| Layers, flows, product selection, focus, zoom/reset, full screen, international presets and unplaced keyboard entry | `app/test/operations-console/ui/operation-console/map-view.test.mjs` |
-| Screenshot-based Canada/Mexico/Europe/Oceania placements without network coordinates; country collisions; Oaxaca tooltip; preset/reset totals | `app/test/operations-console/ui/operation-console/world-map-regressions.test.mjs` |
+| Layers, flows, product selection, focus, zoom/reset, full screen, international presets and unplaced keyboard entry | `app/test/operations-console/ui/map-view/map-view.test.mjs` |
+| Screenshot-based Canada/Mexico/Europe/Oceania placements without network coordinates; country collisions; Oaxaca tooltip; preset/reset totals | `app/test/operations-console/ui/map-view/world-map-regressions.test.mjs` |
 | Async drawer errors/empty/caps/stale reads, international order addresses, themes/accessibility | `app/test/operations-console/ui/side-panel/world-drawer.test.mjs` |
 
 The screenshot-based suite substitutes controlled demo payloads before the page
@@ -278,8 +278,8 @@ Run browser-required tests so a missing browser cannot silently count as coverag
 export PLAYWRIGHT=/path/to/node_modules/playwright-core/index.mjs
 export PLAYWRIGHT_BROWSERS_PATH=/path/to/installed-browsers
 REQUIRE_UI=1 HEADLESS=1 RECORD=0 node --test \
-  app/test/operations-console/ui/operation-console/world-map-regressions.test.mjs \
-  app/test/operations-console/ui/operation-console/map-view.test.mjs \
+  app/test/operations-console/ui/map-view/world-map-regressions.test.mjs \
+  app/test/operations-console/ui/map-view/map-view.test.mjs \
   app/test/operations-console/ui/side-panel/world-drawer.test.mjs
 REQUIRE_UI=1 HEADLESS=1 RECORD=0 node --test --test-concurrency=4 "app/test/**/*.test.mjs"
 npx eslint@10 .

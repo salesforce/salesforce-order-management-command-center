@@ -55,13 +55,11 @@ test('unknown record currency and missing rates withhold complete monetary summa
     assert.ok(d.tiles.data.orders.cur>0);
   }
 });
-test('map summaries convert but its order rows and Service summaries retain original values', async () => {
+test('map summaries convert but their order rows retain original values', async () => {
   const d=await demoCurrencyPayload('console','today',null,'multi');
   assert.equal(d.kpis.data.value.groups[0].value,'522.7');
   assert.equal(d.orderPool.find(r=>r.CurrencyIsoCode==='EUR').GrandTotalAmount,90);
   assert.equal(d.currencyMoney.reportingRows,undefined);
-  const svc=await payload('multi','service');
-  assert.equal(svc.currency.reporting,undefined);
 });
 test('original and converted reports share source reads and rank after conversion', async () => {
   let calls=0;

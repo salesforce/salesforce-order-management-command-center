@@ -21,12 +21,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OM design tokens</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..700&display=swap" rel="stylesheet">
 <script>
-// Same theme switch as the apps (localStorage omc.theme), so this page opens in the theme last used.
+// The token reference keeps its own preference so previewing a palette cannot change either app.
 (function () {
-  var t = 'standard';
-  try { var s = localStorage.getItem('omc.theme'); if (s === 'slds-light' || s === 'slds-dark') t = s; } catch (e) {}
+  var t = 'standard', valid = /^(standard|slds-light|slds-dark|sf-light|sf-dark)$/;
+  try { var s = localStorage.getItem('omc.designTheme') || localStorage.getItem('omc.theme.v2') || localStorage.getItem('omc.theme'); if (valid.test(s || '')) t = s; } catch (e) {}
   if (t !== 'standard') document.documentElement.dataset.theme = t;
 })();
 </script>
@@ -46,7 +46,7 @@ header .muted{font-size:var(--fs-md)}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button.on{background:var(--raise);color:var(--ink);font-weight:var(--fw-semibold);box-shadow:inset 0 -2px 0 var(--signal)}
 main{max-width:1180px;margin:0 auto;padding:var(--sp-10) var(--gutter) 64px;display:grid;gap:var(--sp-9)}
-h1{margin:0;font-size:var(--fs-4xl);font-stretch:82%;font-weight:var(--fw-display)}
+h1{margin:0;font-size:var(--fs-4xl);font-stretch:82%;font-weight:var(--fw-light)}
 h1+p{margin:var(--sp-2) 0 0;color:var(--ink2);max-width:760px}
 code{font:var(--fs-sm)/1.4 var(--font-mono);color:var(--signal2)}
 .muted{color:var(--muted)}
@@ -71,6 +71,7 @@ code{font:var(--fs-sm)/1.4 var(--font-mono);color:var(--signal2)}
 .radii div{width:86px;height:64px;border:1px solid var(--line2);background:var(--panel2);display:grid;place-items:end center;padding:var(--sp-2);font-size:var(--fs-3xs)}
 .types div{display:flex;align-items:baseline;gap:var(--sp-6);padding:var(--sp-2) 0;border-bottom:1px solid var(--line)}
 .types code{width:110px;flex:none}
+.types .lh{background:var(--chip)}
 .elev{display:flex;flex-wrap:wrap;gap:var(--sp-9)}
 .elev div{width:160px;height:80px;border-radius:var(--radius-lg);background:var(--panel);border:1px solid var(--line);display:grid;place-items:center}
 
@@ -108,7 +109,7 @@ code{font:var(--fs-sm)/1.4 var(--font-mono);color:var(--signal2)}
 .kpi{background:var(--card-bg);border:1px solid var(--card-line);border-radius:var(--card-radius);padding:12px 16px;position:relative;overflow:hidden;min-width:180px}
 .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,var(--line2))}
 .kpi .l{color:var(--muted);font-size:var(--label-size);text-transform:uppercase;letter-spacing:var(--label-track)}
-.kpi .v{font-size:var(--fs-kpi);font-weight:var(--fw-display);font-stretch:var(--stretch-figure);line-height:var(--lh-tight);margin-top:4px}
+.kpi .v{font-size:var(--fs-kpi);font-weight:var(--fw-light);font-stretch:var(--stretch-figure);line-height:var(--lh-tight);margin-top:4px}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-base)}
 th{text-align:left;font-weight:var(--th-weight);color:var(--th-ink);font-size:var(--th-size);text-transform:uppercase;letter-spacing:var(--th-track);padding:var(--cell-pad);border-bottom:1px solid var(--row-line)}
 td{padding:var(--cell-pad);border-bottom:1px solid var(--row-line)}
@@ -118,7 +119,7 @@ tbody tr:hover{background:var(--row-hover)}
 /* Charts */
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--sp-9)}
 .chart{width:100%;display:block;overflow:visible}
-.chart .grid-l{stroke:var(--chart-grid);stroke-width:1}
+.chart .grid-l{stroke:var(--chart-grid);stroke-width:var(--chart-grid-weight)}
 .chart .ax{fill:var(--chart-axis);font-size:var(--chart-axis-size)}
 .hb{display:grid;gap:7px}
 .hb .r{display:grid;grid-template-columns:110px 1fr 54px;gap:var(--sp-5);align-items:center;font-size:var(--fs-md)}
@@ -134,6 +135,7 @@ tbody tr:hover{background:var(--row-hover)}
 .ramp i{flex:1;height:26px;background:var(--c)}
 .ramp i:first-child{border-radius:var(--radius-sm) 0 0 var(--radius-sm)} .ramp i:last-child{border-radius:0 var(--radius-sm) var(--radius-sm) 0}
 .gauge{fill:none;stroke-width:10;stroke-linecap:round}
+.gauge-v{fill:var(--ink);font-weight:var(--fw-light);font-size:var(--fs-lg)}
 </style>
 </head>
 <body>
@@ -142,7 +144,7 @@ tbody tr:hover{background:var(--row-hover)}
   <b>OM design tokens</b>
   <span class="muted">tokens.css, shared by the Salesforce Order Management Operations Console and OM Service Console</span>
   <div class="seg" role="group" aria-label="Theme">
-    <button data-theme="standard">Standard</button><button data-theme="slds-light">Salesforce Light</button><button data-theme="slds-dark">Salesforce Dark</button>
+    <button data-theme="standard">Standard</button><button data-theme="slds-light">Salesforce Light</button><button data-theme="slds-dark">Salesforce Dark</button><button data-theme="sf-light">V4 Light</button><button data-theme="sf-dark">V4 Dark</button>
   </div>
 </header>
 <main>
@@ -213,7 +215,7 @@ tbody tr:hover{background:var(--row-hover)}
   </section>
 
   <section class="card"><h2>Charts</h2>
-    <p>Series take <code>--d1</code>…<code>--d6</code> in order. Order steps take <code>--st1</code>…<code>--st4</code>, then done, failed and warning; anything else <code>--st-o1</code>…<code>--st-o3</code>. Amounts on a map take the <code>--ramp</code>. Gridlines, axes and tracks are the <code>--chart-*</code> tokens.</p>
+    <p>Series take <code>--d1</code>…<code>--d6</code> in order. Order steps take <code>--st1</code>…<code>--st4</code>, then done, failed and warning; anything else <code>--st-o1</code>…<code>--st-o3</code>. Amounts on a map take the <code>--ramp</code>. Gridlines, axes and tracks are the <code>--chart-*</code> tokens. Shape and motion stay consistent through <code>--chart-hbar</code>, <code>--chart-col-gap</code>, <code>--chart-line</code>, <code>--chart-grid-weight</code>, <code>--chart-ring</code>, <code>--chart-ring-gap</code> and <code>--chart-ring-cap</code>.</p>
     <div class="charts">
       <div><h3>Columns, one series</h3><svg class="chart" id="cols" viewBox="0 0 360 170" role="img" aria-label="Sample column chart"></svg></div>
       <div><h3>Horizontal bars, categorical</h3><div class="hb" id="hbars"></div></div>
@@ -227,8 +229,10 @@ tbody tr:hover{background:var(--row-hover)}
     <h3>Space</h3><div class="scale" id="space"></div>
     <h3>Radius</h3><div class="radii" id="radii"></div>
     <h3>Type</h3><div class="types" id="types"></div>
+    <h3>Line height</h3><div class="types" id="leading"></div>
     <h3>Elevation</h3><div class="elev"><div style="box-shadow:var(--shadow-1)"><code>--shadow-1</code></div><div style="box-shadow:var(--shadow-2)"><code>--shadow-2</code></div><div style="box-shadow:var(--shadow-3)"><code>--shadow-3</code></div></div>
   </section>
+<section><h2>Operations Console V4 layout</h2><p><code>--ux-nav-width</code>, <code>--ux-nav-rail</code>, <code>--ux-nav-item</code>, <code>--ux-top-height</code>, <code>--ux-card-radius</code>, <code>--ux-page-size</code>, <code>--ux-icon-stroke</code>, <code>--ux-scope-width</code>, <code>--ux-overview-card</code>, <code>--ux-status-width</code>, <code>--ux-network-height</code>, <code>--ux-mix-size</code>, <code>--ux-exception-row</code></p></section>
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -237,6 +241,8 @@ const GROUPS = [
   ['Surfaces and lines', ['--bg', '--panel', '--panel2', '--raise', '--line', '--line2', '--chip', '--chip2']],
   ['Text', ['--ink', '--ink2', '--muted', '--on-accent']],
   ['Accents', ['--signal', '--signal2', '--green', '--amber', '--red', '--agent']],
+  ['Status text ink', ['--signal-ink', '--green-ink', '--amber-ink', '--red-ink']],
+  ['Status fills', ['--signal-fill', '--green-fill', '--amber-fill', '--red-fill']],
   ['Chart series', ['--d1', '--d2', '--d3', '--d4', '--d5', '--d6']],
   ['Order steps and status', ['--st1', '--st2', '--st3', '--st4', '--st-done', '--st-fail', '--st-warn', '--st-run', '--st-o1', '--st-o2', '--st-o3']],
   ['Sequential ramp', ['--ramp1', '--ramp2', '--ramp3', '--ramp4']],
@@ -246,11 +252,12 @@ function paint() {
   const t = document.documentElement.dataset.theme || 'standard';
   for (const b of document.querySelectorAll('.seg button')) { b.classList.toggle('on', b.dataset.theme === t); b.setAttribute('aria-pressed', b.dataset.theme === t); }
   $('#colours').innerHTML = GROUPS.map(([h, vs]) => `<h3>${h}</h3><div class="sw">${vs.map((v) => `<div class="s"><i style="--v:var(${v})"></i><span><code>${v}</code><small>${val(v)}</small></span></div>`).join('')}</div>`).join('');
-  for (const id of ['space', 'radii', 'types']) $('#' + id).innerHTML = SCALE[id]();
+  for (const id of ['space', 'radii', 'types', 'leading']) $('#' + id).innerHTML = SCALE[id]();
 }
 const SCALE = {
   space: () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `<code>--sp-${n}</code><div><div class="b" style="width:var(--sp-${n})"></div></div><span class="muted">${val('--sp-' + n)}</span>`).join(''),
   radii: () => ['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'pill'].map((n) => `<div style="border-radius:var(--radius-${n})"><code>--radius-${n}</code></div>`).join(''),
+  leading: () => ['--lh-xs', '--lh-sm', '--lh-md', '--lh-lg', '--lh-xl', '--lh-2xl', '--lh-3xl', '--lh-4xl'].map((n) => `<div><code>${n}</code><span class="lh" style="line-height:var(${n})">Order 00001234 shipped</span><span class="muted" style="margin-left:auto">${val(n)}</span></div>`).join(''),
   types: () => ['3xs', '2xs', 'xs', 'sm', 'md', 'base', 'body', 'lg', 'xl', '2xl', '3xl', '4xl', 'kpi'].map((n) => `<div><code>--fs-${n}</code><span style="font-size:var(--fs-${n})">Order 00001234 shipped</span><span class="muted" style="margin-left:auto">${val('--fs-' + n)}</span></div>`).join(''),
 };
 const STATUS = [['Created', '--st1'], ['Allocated', '--st2'], ['Fulfilling', '--st3'], ['Shipped', '--st4'], ['Delivered', '--st-done'], ['Cancelled', '--st-fail'], ['Exception', '--st-warn'], ['Other', '--st-o1']];
@@ -273,12 +280,12 @@ $('#stackKeys').innerHTML = ST.map(([k, n, c]) => `<span><s style="--c:var(${c})
 $('#ramp').innerHTML = [1, 2, 3, 4].map((n) => `<i style="--c:var(--ramp${n})"></i>`).join('');
 $('#gauges').innerHTML = [[46, '--signal'], [78, '--amber'], [96, '--red']].map(([p, c]) => {
   const r = 34, C = 2 * Math.PI * r;
-  return `<svg width="90" height="90" viewBox="0 0 90 90" role="img" aria-label="${p}%"><circle class="gauge" cx="45" cy="45" r="${r}" stroke="var(--chart-track)"/><circle class="gauge" cx="45" cy="45" r="${r}" stroke="var(${c})" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 45 45)"/><text x="45" y="50" text-anchor="middle" fill="var(--ink)" font-weight="650" font-size="16">${p}%</text></svg>`;
+  return `<svg width="90" height="90" viewBox="0 0 90 90" role="img" aria-label="${p}%"><circle class="gauge" cx="45" cy="45" r="${r}" stroke="var(--chart-track)"/><circle class="gauge" cx="45" cy="45" r="${r}" stroke="var(${c})" stroke-dasharray="${C * p / 100} ${C}" transform="rotate(-90 45 45)"/><text class="gauge-v" x="45" y="50" text-anchor="middle">${p}%</text></svg>`;
 }).join('');
 for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => {
   const t = b.dataset.theme;
   if (t === 'standard') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('omc.theme', t); } catch (e) {}
+  try { localStorage.setItem('omc.designTheme', t); } catch (e) {}
   paint();
 });
 for (const c of document.querySelectorAll('#chips .chip')) c.addEventListener('click', () => { for (const x of document.querySelectorAll('#chips .chip')) x.classList.toggle('on', x === c); });

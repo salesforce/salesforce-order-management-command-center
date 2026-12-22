@@ -26,6 +26,7 @@ import { esc } from './console-kit.js';
 export const AGENT = true;
 export const csvStore = {};
 export const askStore = {};
+const DOWNLOAD_ICON = '<svg class="dl-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>';
 // Strip complete markup without retrying a regex at every unmatched opening bracket.
 function titleText(value) {
   const text = String(value), parts = [];
@@ -42,7 +43,7 @@ function titleText(value) {
 export function panel(id, title, src, body, csv, cls = '', agent = false) {
   if (csv) csvStore[id] = csv; else delete csvStore[id];
   askStore[id] = { panel: englishText(titleText(title)), object: englishText(src), agent: agent === true };
-  return `<section class="zone ${cls}"><h2>${title} <span class="src">${esc(src)}</span><span class="right"><button class="linkbtn" data-ask="${id}" title="${htmlMsg("panels.ask_the_agent_about_this_panel")}">${htmlMsg("panels.ask")}</button>${csv ? `<button class="linkbtn" data-csv="${id}" title="${htmlMsg("panels.download_this_panel_as_csv")}">CSV</button>` : ''}</span></h2><div class="dbody" id="${id}">${body}</div></section>`;
+  return `<section class="zone ${cls}"><h2>${title} <span class="src">${esc(src)}</span><span class="right"><button class="linkbtn" data-ask="${id}" title="${htmlMsg("panels.ask_the_agent_about_this_panel")}">${htmlMsg("panels.ask")}</button>${csv ? `<button class="linkbtn" data-csv="${id}" title="${htmlMsg("panels.download_this_panel_as_csv")}">${DOWNLOAD_ICON}<span class="dl-t">CSV</span></button>` : ''}</span></h2><div class="dbody" id="${id}">${body}</div></section>`;
 }
 export const agentRows = (id) => (askStore[id]?.agent === true && csvStore[id]?.rows?.length ? csvStore[id] : null);
 // The asked panel's first rows as "col value" pairs; with none asked, one line per panel on the tab, top rows first.

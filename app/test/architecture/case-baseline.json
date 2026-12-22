@@ -1330,10 +1330,6 @@
       [
         0,
         "a superseded load that fails writes nothing"
-      ],
-      [
-        0,
-        "the dashboard labels from dash.period, the service queue from svc.range"
       ]
     ],
     "app/test/leaf-modules.test.mjs": [
@@ -1420,10 +1416,6 @@
       [
         0,
         "nice axis maximums"
-      ],
-      [
-        0,
-        "wiring: four modes, #limits and ?mode=limits open the view, V cycles through it, Live stays off until chosen"
       ],
       [
         0,
@@ -2336,176 +2328,6 @@
         "Operations Console walkthrough in demo mode"
       ]
     ],
-    "app/test/om-command-center/service-console/service-kit.mjs": [
-      [
-        0,
-        "Service Console: conversation metadata entries speakers options and linked records"
-      ],
-      [
-        0,
-        "Service Console: expanded conversation survives queue refresh and collapses accessibly"
-      ],
-      [
-        0,
-        "Service Console: conversation loading failure retry and unavailable text"
-      ],
-      [
-        0,
-        "Service Console: collapsed or previous-customer conversation replies stay hidden"
-      ],
-      [
-        0,
-        "Service Console: customer header and all summary badges match its payload"
-      ],
-      [
-        0,
-        "Service Console: attention groups contain the right cases exceptions and order links"
-      ],
-      [
-        0,
-        "Service Console: most-open customers rank correctly and Clear returns to the queue overview"
-      ],
-      [
-        0,
-        "Service Console: newest customer wins after a delayed success or failure and Clear cancels loading"
-      ],
-      [
-        0,
-        "Service Console: every order card shows matching number status total destination and items"
-      ],
-      [
-        0,
-        "Service Console: item cancellation return fulfillment and six-line cap stay distinct"
-      ],
-      [
-        0,
-        "Service Console: fulfillment stages stuck badges quantities and shipment dates match records"
-      ],
-      [
-        0,
-        "Service Console: unreleased canceled and missing fulfillment orders explain their state"
-      ],
-      [
-        0,
-        "Service Console: returns refunds closed cases and tracking links use matching records"
-      ],
-      [
-        0,
-        "Service Console: Service Console is the third view with queue-specific controls"
-      ],
-      [
-        0,
-        "Service Console: customer deep link reload and malformed links resolve safely"
-      ],
-      [
-        0,
-        "Service Console: queue search record drawer Clear and tab return form one workflow"
-      ],
-      [
-        0,
-        "Service Console: 1440px queue and customer fit and scroll independently"
-      ],
-      [
-        0,
-        "Service Console: 1024px queue and customer fit and scroll independently"
-      ],
-      [
-        0,
-        "Service Console: queue rows match priority order ownership and grouped exception counts"
-      ],
-      [
-        0,
-        "Service Console: kind owner and category filters combine and retain keyboard focus"
-      ],
-      [
-        0,
-        "Service Console: queue arrows j k Enter and Space select open and clamp at both ends"
-      ],
-      [
-        0,
-        "Service Console: records without customers fall back to order or case drawers"
-      ],
-      [
-        0,
-        "Service Console: all seven ranges refresh the queue and retain the selected customer"
-      ],
-      [
-        0,
-        "Service Console: queue scrolling and filtering keep the selected option valid"
-      ],
-      [
-        0,
-        "Service Console: customer search by name shows matching payload and opens the result"
-      ],
-      [
-        0,
-        "Service Console: customer search by email shows matching payload and opens the result"
-      ],
-      [
-        0,
-        "Service Console: customer search by phone shows matching payload and opens the result"
-      ],
-      [
-        0,
-        "Service Console: customer search by order number shows matching payload and opens the result"
-      ],
-      [
-        0,
-        "Service Console: search minimum length blank and no matches"
-      ],
-      [
-        0,
-        "Service Console: search arrows wrap and Enter chooses the highlighted result"
-      ],
-      [
-        0,
-        "Service Console: Enter searches before debounce and Escape then blur dismiss results"
-      ],
-      [
-        0,
-        "Service Console: late search success and failure cannot replace the newer query"
-      ],
-      [
-        0,
-        "Service Console: empty filtered and truncated queues have distinct messages"
-      ],
-      [
-        0,
-        "Service Console: missing objects invalid categories and partial errors preserve readable rows"
-      ],
-      [
-        0,
-        "Service Console: failed range retains the previous queue and Retry applies the new range"
-      ],
-      [
-        0,
-        "Service Console: customer not found and read failure recover through Back"
-      ],
-      [
-        0,
-        "Service Console: empty customer sections and unavailable objects remain explicit"
-      ],
-      [
-        0,
-        "Service Console: search failure renders safely and the next query recovers"
-      ],
-      [
-        0,
-        "Service Console: an expired customer session returns to sign-in"
-      ],
-      [
-        0,
-        "Service Console: standard theme tokens and component accessibility"
-      ],
-      [
-        0,
-        "Service Console: slds-light theme tokens and component accessibility"
-      ],
-      [
-        0,
-        "Service Console: slds-dark theme tokens and component accessibility"
-      ]
-    ],
     "app/test/om-command-center/side-panel/side-panel-kit.mjs": [
       [
         0,
@@ -3399,7 +3221,14 @@
   },
   "environment": {
     "timeZone": "UTC",
-    "unitCases": 1575,
-    "note": "Unit identities rerecorded from unchanged sourceCommit in UTC; the 234 browser identities are unchanged. Only two dynamic timestamp names differed; assertions and fixtures are unchanged."
-  }
+    "unitCases": 1573,
+    "note": "Unit identities were recorded from sourceCommit in UTC. W-25181947 explicitly retires two unit cases and 42 embedded Service Console browser cases with the removed tab; replacement retirement contracts are additional cases."
+  },
+  "retirements": [
+    {
+      "workItem": "W-25181947",
+      "reason": "Remove the embedded Service Console tab while preserving the standalone OM Service Console.",
+      "cases": 44
+    }
+  ]
 }

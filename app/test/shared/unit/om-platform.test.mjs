@@ -88,6 +88,18 @@ test('nothing but reads: POSTs and other resources are refused before any reques
   assert.equal(calls.length, 0);
 });
 
+test('Pay Now capabilities use the read bridge and refuse a POST before calling it', async () => {
+  const path = '/services/apexrest/somconsole/features';
+  const { calls, platform } = appDomain({ currencyFeatures: { paymentLinks: true } });
+  await assert.rejects(platform.request(path, {}), { httpStatus: 404 });
+  assert.equal(calls.length, 0);
+  assert.equal((await platform.request(path)).paymentLinks, true);
+  assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
+    ['GET', '/services/data/v68.0/ui-api/session/csrf'],
+    ['GET', path],
+  ]);
+});
+
 test('the two feature settings are answered from Apex (is SomConsoleConnect deployed), in the Tooling API shape; no other tooling read passes', async () => {
   const { platform } = appDomain();
   const q = (f, o) => `/tooling/query?q=${encodeURIComponent(`SELECT ${f} FROM ${o} LIMIT 1`)}`;
@@ -186,7 +198,7 @@ test('the duplicate check of a new customer goes to SomConsoleRead as a batch it
 
 test('Order Management’s product search and details go to SomConsoleRead as batch lookups; nothing calls Connect REST', async () => {
   const { calls, platform } = appDomain();
-  const WS = '0ZEB0000000H6ZjOAK', ACC = '001Ws00003vvKfbIAE';
+  const WS = '0ZEB0000000H6ZjOAK', ACC = '001000000000012AAA';
   const [search, details] = await Promise.all([platform.request(`/commerce/order-management/webstores/${WS}/products?searchTerm=chai&effectiveAccountId=${ACC}&page=0&pageSize=12`),
     platform.request(`/commerce/order-management/webstores/${WS}/products/6010000-6?effectiveAccountId=${ACC}&excludeMedia=true`)]);
   assert.deepEqual(search.asked, { store: WS, account: ACC, searchTerm: 'chai', page: 0, pageSize: 12 });
@@ -416,7 +428,7 @@ test('the console has no actions: enableActions, /api/cs/action, API access and 
   assert.throws(() => platform.enableActions(), (e) => e.code === 404 || e.httpStatus === 404);
   await assert.rejects(platform.route('/api/cs/action', { method: 'POST', body: JSON.stringify({ op: 'cancel.preview' }) }), (e) => (e.code ?? e.httpStatus) === 404);
   await assert.rejects(platform.route('/api/cs/api-access'), (e) => (e.code ?? e.httpStatus) === 404);
-  const FO = '0a3Ws000000AbCdIAK';
+  const FO = '0a3000000000001AAA';
   await assert.rejects(platform.request(`/commerce/fulfillment/fulfillment-orders/${FO}/routing-explanation`), (e) => e.httpStatus === 404);
   await assert.rejects(platform.request('/commerce/delivery/estimation-setup/alpine/estimate/bopis', { products: [] }), (e) => e.httpStatus === 404);
   assert.equal(calls.filter((c) => c.url.endsWith('/somservice/call')).length, 0, 'the console never calls the relay');

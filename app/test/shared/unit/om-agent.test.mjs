@@ -18,7 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAgent, isReadAction, parseReply, READ_ACTIONS, AGENT_API } from "../../../public/shared/agent/om-agent.js";
 
-const AGENT = '0XxWs000001NmPxKAK';
+const AGENT = '0Xx000000000004CAA';
 // A fake fetch that records calls and answers from a queue of [status, body] pairs.
 function fake(...replies) {
   const calls = [];

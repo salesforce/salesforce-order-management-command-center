@@ -22,8 +22,10 @@ import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHmac, randomBytes } from 'node:crypto';
 import { sourcePath, deploymentName, canonicalDocument, PUBLIC_SOURCES, APP_URL, legacyModule } from '../../public/source-layout.js';
-import { createConn } from './sf-conn.mjs';
+import { connectionChanged, createConn } from './sf-conn.mjs';
+import { createLocalSession } from './local-session.mjs';
 import { createAgent, agentMessage } from '../../public/shared/agent/om-agent.js';
 import { errorBody } from '../../public/shared/transport/om-http.js';
 import { createMeter } from '../../public/shared/transport/om-meter.js';
@@ -32,7 +34,7 @@ const LOGIN_URLS = { production: 'https://login.salesforce.com', sandbox: 'https
 export function loginArguments(env, customUrl, alias) {
   let url = Object.hasOwn(LOGIN_URLS, env) ? LOGIN_URLS[env] : null;
   if (env === 'custom') {
-    if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(my\.)?salesforce\.com\/?$/i.test(customUrl || '')) throw Object.assign(new Error('Custom URL must be an https://….my.salesforce.com domain'), { code: 400 });
+    if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.my\.salesforce\.com\/?$/i.test(customUrl || '')) throw Object.assign(new Error('Custom URL must be an https://….my.salesforce.com domain'), { code: 400 });
     url = customUrl.replace(/\/$/, '');
   }
   if (!url) throw Object.assign(new Error('Unknown login environment'), { code: 400 });
@@ -55,12 +57,65 @@ export async function readPublic(name, encoding) {
   return encoding ? text : Buffer.from(text);
 }
 
-export function startHost({ createCore, createActions, profile = 'combined', port = Number(process.env.PORT || 5178), connectionFactory = createConn }) {
+// Local order and record approvals are kept only in this server process. Store a keyed digest, not the request
+// (which can contain card data), and consume a matching key before dispatching a write.
+const APPROVAL_LIFETIME_MS = 5 * 60_000;
+const MAX_PENDING_APPROVALS = 128;
+function previewApprovals(actions) {
+  const operations = new Set(actions?.operations);
+  const previews = new Map();
+  const secret = randomBytes(32);
+  const sorted = (value) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]])) : value;
+  function fingerprint(operation, inputs, conn) {
+    if (!conn?.username || !conn?.instanceUrl) throw Object.assign(new Error('Sign in again before approving this action.'), { code: 401 });
+    const canonical = JSON.stringify([operation, conn.username, conn.instanceUrl, inputs], (_key, value) => sorted(value));
+    return createHmac('sha256', secret).update(canonical).digest('hex');
+  }
+
+  async function run(body, conn) {
+    const match = typeof body?.op === 'string' && /^([a-z]+)\.(preview|submit)$/.exec(body.op);
+    if (!match) return actions.run(body);
+    const [, family, phase] = match;
+    // Customer creation has its own duplicate check and explicit Create anyway review.
+    if (family === 'customer' || !operations.has(`${family}.preview`) || !operations.has(`${family}.submit`)) return actions.run(body);
+    const { op, confirm, approvalToken, ...inputs } = body;
+    const digest = fingerprint(family, inputs, conn);
+    if (phase === 'submit') {
+      const saved = previews.get(approvalToken);
+      if (confirm !== true || saved?.digest !== digest || saved.expires <= Date.now()) {
+        throw Object.assign(new Error('Preview and confirm this action again before submitting.'), { code: 409 });
+      }
+      previews.delete(approvalToken);
+      return actions.run({ ...inputs, op, confirm });
+    }
+    const preview = await actions.run({ ...inputs, op });
+    const token = randomBytes(24).toString('base64url');
+    const now = Date.now();
+    for (const [key, saved] of previews) if (saved.expires <= now) previews.delete(key);
+    if (previews.size >= MAX_PENDING_APPROVALS) previews.delete(previews.keys().next().value);
+    previews.set(token, { digest, expires: now + APPROVAL_LIFETIME_MS });
+    return { ...preview, approvalToken: token };
+  }
+  return { run, clear: () => previews.clear() };
+}
+
+function announceLocalSession(url, alias) {
+  console.log(`Salesforce Order Management Operations Console (org alias: ${alias})\nOpen this local session URL: ${url}`);
+}
+
+export function startHost({ createCore, createActions, profile = 'combined', port = Number(process.env.PORT || 5178),
+  connectionFactory = createConn, announce = announceLocalSession }) {
 const PORT = port;
 const ALIAS = process.env.OM_ORG_ALIAS || 'om-console';
-const HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
+const session = createLocalSession();
 // ---------- sf CLI auth ----------
 let loginProc = null;
+let loggingOut = false;
+let connectionKey = randomBytes(32);
+const connectionBusy = () => Boolean(loginProc) || loggingOut;
+const connectionProof = (c) => c?.username && c?.instanceUrl
+  ? createHmac('sha256', connectionKey).update(JSON.stringify([c.username, c.instanceUrl])).digest('base64url') : undefined;
 const sfc = connectionFactory({ alias: ALIAS, onConnect: () => core.reset() });
 const { sf, getConn, requireConn, api, send: sendRest, fetchRetry } = sfc;
 
@@ -68,7 +123,7 @@ const { sf, getConn, requireConn, api, send: sendRest, fetchRetry } = sfc;
 // The meter lives in this process, so it can't broadcast to tabs or persist: the page polls /api/meter instead.
 const meter = createMeter({ storage: null, bc: null });
 const callers = new AsyncLocalStorage();
-const SOURCES = [[/^\/api\/dashboard/, 'dashboard'], [/^\/api\/console/, 'console'], [/^\/api\/service/, 'service']];
+const SOURCES = [[/^\/api\/dashboard/, 'dashboard'], [/^\/api\/console/, 'console'], [/^\/api\/(?:service|cs)\//, 'service']];
 /**
  * A read through the connection, counted for the Limits view.
  * @param {string} p The request path.
@@ -86,9 +141,12 @@ async function meteredApi(p, post) {
 const core = createCore({ request: meteredApi, instanceUrl: () => sfc.current()?.instanceUrl, apiVersion: () => sfc.current()?.apiVersion });
 
 // The customer service app's writes (app/public/service): only the operations om-actions.js allows, each checked there.
-const actions = createActions?.({ send: (method, path, body) => sendRest(method, path, body), version: () => sfc.current()?.apiVersion, policy: (id, o) => core.policyFacts(id, o), bundles: (id, of) => core.bundleFacts(id, of),
+const actions = createActions?.({ send: (method, path, body, scope) => sendRest(method, path, body, true, scope), version: () => sfc.current()?.apiVersion, policy: (id, o) => core.policyFacts(id, o), raiseLines: (id, lines) => core.raiseLines(id, lines), bundles: (id, of) => core.bundleFacts(id, of),
+  fulfillmentOrderState: (id) => core.fulfillmentOrderState(id),
+  reshipFacts: (ids) => core.reshipFacts(ids),
   payments: (id) => core.paymentFacts(id), products: (store, account, sku) => core.productFacts(store, account, sku), pictures: (id, store, account) => core.pictureFacts(id, store, account),
-  paylinks: { facts: (store, account, cart) => core.paylinkFacts(store, account, cart), get: (id) => core.paylinkRead(id) } });
+  paylinks: { facts: (store, account, cart) => core.paylinkFacts(store, account, cart), get: (id) => core.paylinkRead(id), active: (cart) => core.cartHasActivePayLink(cart) } });
+const approvals = actions && previewApprovals(actions);
 
 // ---------- Agentforce ----------
 // The Agent API takes an agent token, not the sf session; the bootstrap endpoint swaps one for the other
@@ -163,12 +221,14 @@ function send(res, code, body, type = 'application/json') {
 
 /**
  * Handler of `GET /api/status`.
- * @returns {Promise<{alias: string, connected: boolean, username?: string, instanceUrl?: string, loginInProgress: boolean, error: string|null}>}
+ * @returns {Promise<{alias: string, connected: boolean, username?: string, instanceUrl?: string, connection?: string, loginInProgress: boolean, error: string|null}>}
  */
 async function status() {
+  const key = connectionKey;
   let c = null, error = null;
-  try { c = await getConn(true); } catch (e) { error = e.message; }
-  return { alias: ALIAS, connected: !!c, username: c?.username, instanceUrl: c?.instanceUrl, loginInProgress: !!loginProc, error };
+  try { if (!connectionBusy()) c = await getConn(true); } catch (e) { error = e.message; }
+  if (key !== connectionKey || connectionBusy()) c = null;
+  return { alias: ALIAS, connected: !!c, username: c?.username, instanceUrl: c?.instanceUrl, connection: connectionProof(c), loginInProgress: !!loginProc, error };
 }
 
 /**
@@ -179,7 +239,10 @@ async function status() {
  */
 function startLogin(env, customUrl) {
   if (loginProc) return;
+  if (loggingOut) throw connectionChanged();
   const args = loginArguments(env, customUrl, ALIAS);
+  approvals?.clear();
+  connectionKey = randomBytes(32);
   // Deliberately no --set-default / --set-default-dev-hub: other projects' default orgs stay untouched.
   loginProc = spawn('sf', args, { stdio: 'ignore', shell: false });
   loginProc.on('exit', () => { loginProc = null; sfc.clear(); });
@@ -242,21 +305,16 @@ async function serveOtherAssets(res, u, asset) {
 }
 async function servePublic(req, res, u) {
   const asset = u.pathname.slice(1);
+  const entry = u.pathname === '/' || u.pathname === '/index.html';
+  if (req.method === 'GET' && entry) res.setHeader('Referrer-Policy', 'no-referrer');
   if (serveProfile(res, u, asset)) return true;
   if (req.method !== 'GET') return false;
   const facade = Object.hasOwn(PUBLIC_SOURCES, asset) && asset.endsWith('.js') && legacyModule(asset);
   if (facade) return send(res, 200, facade, 'text/javascript; charset=utf-8');
   if (await serveCanonical(res, u, asset)) return true;
-  if (u.pathname === '/' || u.pathname === '/index.html') return send(res, 200, await readPublic('index.html', 'utf8'), 'text/html; charset=utf-8');
+  if (entry) return send(res, 200, await readPublic('index.html', 'utf8'), 'text/html; charset=utf-8');
   if (await serveServiceAssets(res, u)) return true;
   return serveOtherAssets(res, u, asset);
-}
-function apiGuard(req, res, u) {
-  // A page on another site can point its own hostname at 127.0.0.1 (DNS rebinding); only our own names may call the API.
-  if (u.pathname.startsWith('/api/') && !HOSTS.includes(req.headers.host)) return send(res, 403, { error: 'Unknown host refused' });
-  if (u.pathname.startsWith('/api/') && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') {
-    return send(res, 403, { error: 'Cross-origin request refused' });
-  }
 }
 async function serveAuth(req, res, u) {
   if (req.method === 'GET' && u.pathname === '/api/status') return send(res, 200, await status());
@@ -265,8 +323,11 @@ async function serveAuth(req, res, u) {
     return send(res, 202, { started: true });
   }
   if (req.method === 'POST' && u.pathname === '/api/logout') {
-    await sf(['org', 'logout', '--target-org', ALIAS, '--no-prompt']);
-    sfc.clear();
+    if (connectionBusy()) throw connectionChanged();
+    loggingOut = true;
+    connectionKey = randomBytes(32);
+    try { await sf(['org', 'logout', '--target-org', ALIAS, '--no-prompt']); }
+    finally { approvals?.clear(); sfc.clear(); loggingOut = false; }
     return send(res, 200, { ok: true });
   }
 }
@@ -280,16 +341,36 @@ async function serveAgent(req, res, u) {
   const em = req.method === 'DELETE' && u.pathname.match(/^\/api\/agent\/session\/([^/]+)$/);
   if (em) { await (await agent()).end(em[1]); return send(res, 200, { ok: true }); }
 }
+function actionConnectionProof(req, conn) {
+  const proof = req.headers['x-om-connection'];
+  if (proof == null && req.headers['x-om-source'] !== 'service') return null;
+  if (!proof || connectionBusy() || proof !== connectionProof(conn)) throw connectionChanged();
+  return proof;
+}
+function reportLocalReadFailure(body, error) {
+  const operation = body?.op;
+  if (typeof operation !== 'string' || !/^(reship|fostatus)\.(preview|submit)$/.test(operation) || error?.code !== 503 || !error.cause) return;
+  const causeStatus = [error.cause.httpStatus, error.cause.status, error.cause.code].find(Number.isInteger) ?? null;
+  console.warn(JSON.stringify({ event: 'service.action-state-read-failed', operation, causeStatus }));
+}
+async function runLocalAction(body, conn, proof) {
+  const key = connectionKey;
+  const active = () => key === connectionKey && !connectionBusy();
+  const run = () => approvals.run(body, conn);
+  try { return await (sfc.withConnection ? sfc.withConnection(conn, run, active) : run()); }
+  catch (e) {
+    if (proof && e?.unsure !== true && (!active() || proof !== connectionProof(sfc.current ? sfc.current() : conn))) throw connectionChanged();
+    reportLocalReadFailure(body, e);
+    throw e;
+  }
+}
 async function serveAction(req, res, u) {
   // Customer service actions: the app's only writes. The body is never logged (it can carry card details for the gateway).
   if (req.method === 'POST' && u.pathname === '/api/cs/action') {
     if (!actions) return send(res, 404, { error: 'Not found' });
-    // JSON only: a cross-site form or no-cors fetch can't send it without a CORS preflight, which this server never answers.
-    // That holds even in browsers that don't send Sec-Fetch-Site. An Origin, when sent, must be this server.
-    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'Send the action as JSON' });
-    if (req.headers.origin && !HOSTS.some((h) => req.headers.origin === `http://${h}`)) return send(res, 403, { error: 'Cross-origin request refused' });
-    await requireConn();
-    return send(res, 200, await actions.run(await readJson(req, 512 * 1024))); // a 2,000-line cancel is about 100 KB
+    const body = await readJson(req, 512 * 1024); // a 2,000-line cancel is about 100 KB
+    const conn = await requireConn();
+    return send(res, 200, await runLocalAction(body, conn, actionConnectionProof(req, conn)));
   }
 }
 async function serveReads(req, res, u) {
@@ -300,16 +381,31 @@ async function serveReads(req, res, u) {
   }
   if (req.method === 'GET' && u.pathname.startsWith('/api/')) {
     await requireConn();
-    const source = SOURCES.find(([re]) => re.test(u.pathname))?.[1];
+    const source = req.headers['x-om-source'] === 'service' ? 'service' : SOURCES.find(([re]) => re.test(u.pathname))?.[1];
     return send(res, 200, await callers.run(source, () => core.route(u.pathname + u.search)));
   }
 }
 
-const server = http.createServer(async (req, res) => {
-  const u = new URL(req.url, `http://${req.headers.host}`);
+function requestUrl(req) {
+  const { host } = req.headers;
+  if (!host || !req.url?.startsWith('/') || req.url.startsWith('//')) return null;
+  if (/[/\\\s?#@]/.test(host)) return null;
   try {
+    const origin = new URL(`http://${host}`);
+    const url = new URL(req.url, origin);
+    return url.origin === origin.origin ? url : null;
+  }
+  catch { return null; }
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const u = requestUrl(req);
+    if (!u) return send(res, 400, { error: 'Invalid request URL' });
+    if (session.open(req, res, u)) return;
+    const denial = session.apiDenial(req, u);
+    if (denial) return send(res, denial[0], { error: denial[1] });
     if (await servePublic(req, res, u)) return;
-    if (apiGuard(req, res, u)) return;
     if (await serveAuth(req, res, u)) return;
     if (await serveAgent(req, res, u)) return;
     if (await serveAction(req, res, u)) return;
@@ -323,8 +419,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  if (PORT === 0) HOSTS.push(`localhost:${server.address().port}`, `127.0.0.1:${server.address().port}`);
-  console.log(`Salesforce Order Management Operations Console → http://localhost:${server.address().port}  (org alias: ${ALIAS})`);
+  announce(session.launchUrl(server.address().port), ALIAS);
 });
 return server;
 }

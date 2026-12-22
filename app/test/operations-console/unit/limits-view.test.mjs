@@ -88,6 +88,10 @@ test('calls per minute and the trend arrow', () => {
   assert.deepEqual([[30, 20], [10, 20], [20, 20], [0, 0]].map(([a, b]) => L.limTrend(a, b)), ['▲', '▼', '■', '■']);
 });
 
+test('standalone Service requests have no flow source', () => {
+  assert.deepEqual(['console', 'dashboard', 'limits', 'service', 'unattributed', undefined].map(L.limSrcIdx), [0, 1, 2, -1, -1, 0]);
+});
+
 test('amounts: storage over a gigabyte reads in GB', () => {
   assert.equal(L.limAmt(15636, 'MB'), '15.3 GB');
   assert.equal(L.limAmt(500, 'MB'), '500 MB');
@@ -120,8 +124,10 @@ test('gauges: the five that matter, in order, skipping any the org does not repo
 });
 
 test('a request travels from its source, through its gateway, into the org', () => {
+  assert.deepEqual(L.LIM_SRC, ['console', 'dashboard', 'limits']);
+  assert.deepEqual(L.LIM_SRC_NAME, ['Ops Console', 'Dashboard', 'This tab']);
   const [x0, y0] = L.limPoint(1, 0, 1, 0), [x1, y1] = L.limPoint(1, 0, 1, 1);
-  assert.deepEqual([x0, y0], [150, L.limRows ? 110 : 0]);
+  assert.deepEqual([x0, y0], [150, 140]);
   assert.deepEqual([x1, y1], [570, 190]);
   const [gx, gy] = L.limPoint(2, 1, 0, 0.5);
   assert.deepEqual([gx, gy], [360, 140]); // mid-gateway
@@ -143,15 +149,20 @@ test('nice axis maximums', () => {
   assert.deepEqual([0, 3, 7, 12, 41, 130].map(L.limNice), [1, 5, 10, 20, 50, 200]);
 });
 
-test('wiring: four modes, #limits and ?mode=limits open the view, V cycles through it, Live stays off until chosen', () => {
+test('wiring: #limits and ?mode=limits open the view, V cycles through it, Live stays off until chosen', () => {
   const html = consoleText.replace(/ data-i18n(?:-attr)?="[^"]*"/g, ''); // the page and the console's views
-  assert.match(html, /const MODES = \['console', 'dashboard', 'service', 'limits'\]/);
-  assert.match(html, /<button data-m="limits">Limits<\/button>/);
+  assert.match(html, /const MODES = sidebarLinks\.map\(\(\{ mode \}\) => mode\)/);
+  assert.doesNotMatch(html, /<button data-m="service">/);
+  assert.doesNotMatch(html, /createServiceView|\/api\/service\/queue/);
+  assert.match(html, /if \(page === 'service'\) \{\s*history\.replaceState\(null, '', pageUrl\('', true\)\);\s*return \{ mode: 'console', page: 'overview' \}/);
+  assert.match(html, /url\.searchParams\.delete\('mode'\)/);
+  assert.match(html, /addEventListener\('hashchange', followLocation\)/);
+  assert.match(html, /<a href="#limits" data-m="limits"[^>]*>[\s\S]*?<span class="ux-nav-label">Limits<\/span><\/a>/);
   assert.match(html, /id="limits"/);
   assert.match(html, /get\('mode'\) === 'limits'/);
-  assert.match(html, /h === '#limits'/);
-  assert.match(html, /m === 'limits' \? '#limits'/);
-  assert.match(html, /MODES\[\(MODES\.indexOf\(S\.mode\) \+ 1\) % MODES\.length\]/);
+  assert.match(html, /page === 'limits'/);
+  assert.match(html, /mode === 'limits' \? '#limits'/);
+  assert.match(html, /MODES\[\(MODES\.indexOf\(activeMode\(\)\) \+ 1\) % MODES\.length\]/);
   assert.match(html, /if \(S\.mode === 'limits'\) limEnter\(\); else limLeave\(\)/);
   assert.match(html, /if \(m === 'limits'\) return limLoad\(\);/);
   assert.match(html, /S\.mode === 'limits' \? limitsContext\(\)/);
@@ -188,6 +199,6 @@ test('one auto-refresh picker in the top bar drives the view on screen, remember
   assert.match(html, /id="every"[^>]*>(<option value="(off|300|900|1800|3600)">[^<]+<\/option>){5}<\/select>/);
   assert.match(view, /localStorage\.getItem\(EVERY_KEY\[m\] \|\| `omc\.every\.\$\{m\}`\)/);
   assert.match(view, /EVERY_KEY = \{ limits: 'omc\.limitsEvery' \}/); // the Limits choice saved before this change still counts
-  assert.match(html, /syncMode\(\); syncEvery\(\);/); // switching views shows that view's interval
+  assert.match(html, /syncMode\(\); liveUI\(S\.live\); syncEvery\(\);/); // switching views shows that view's interval
   assert.match(html, /if \(e\.target\.value === 'off'\) return setLive\(false\)/);
 });

@@ -32,6 +32,7 @@
 // and a fulfillment order's routing explanation have no Apex method either; they're reads, and go through the relay's named
 // credential once the agent allows it (RELAY_READS). Only OM Service Console sends them: the console never calls the relay.
 import { isBlocked, BLOCKED_MESSAGE, REQUEST_MS, COMPOSITE_MS, tooSlow, isTooSlow, readInit, readBody, errorText } from './om-http.js';
+import { isApexReadPath } from '../data/read-runtime.js';
 import { CONFIG } from './om-config.js';
 import { translate as translateSoql, translateRows as translateRowsSoql, describeDoc as describeDocs } from './om-graphql.js';
 import { agentMessage } from '../agent/om-agent.js';
@@ -330,31 +331,23 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
     throw fail(Array.isArray(r?.body) ? r.body.map((e) => e.message).join('; ') : 'No answer for this lookup', r?.status ?? 500);
   }
 
-  // om-core.js asks for paths relative to /services/data/vXX.X. Only reads exist here.
-  async function request(p, post) {
-    const relay = RELAY_READS.find(([m, re]) => m === (post === undefined ? 'GET' : 'POST') && re.test(p));
-    if (relay) return relayRead(relay[0], p, post);
-    if (post !== undefined) {
-      if (p === OCI) return lookup({ inventory: post });
-      const est = p.match(ESTIMATE);
-      if (est) return lookup({ estimate: { setup: decodeURIComponent(est[1]), input: post } });
-      if (p === PREDUPE) return lookup({ duplicates: post });
-      throw fail('Not available inside Salesforce', 404);
-    }
-    const q = p.match(/^\/query\?q=(.+)$/);
-    if (q) {
-      const soql = decodeURIComponent(q[1]);
-      const t = translate(soql, SERIES.test(soql) ? { timeZone: await timeZone() } : undefined);
-      const viaApex = () => apex({ q: soql }, `${APEX}/query?q=${q[1]}`);
-      if (t) return graphql(t).catch((e) => (e.incomplete || e.unsupported ? viaApex() : Promise.reject(e)));
-      return graphqlReads ? rowRead(soql, q[1]) : viaApex();
-    }
-    const d = p.match(/^\/sobjects\/(\w+)\/describe$/);
-    if (d && graphqlReads) return describeRead(d[1]);
-    if (d) return apex({ describe: d[1] }, `${APEX}/describe/${d[1]}`);
-    // OM Service Console's customer search (SOSL). Until SomConsoleRead can search, this is a 404 and om-core falls back to SOQL.
-    const sr = p.match(/^\/search\?q=(.+)$/);
-    if (sr) return apex({ s: decodeURIComponent(sr[1]) }, `${APEX}/search?q=${sr[1]}`);
+  function postRead(p, post) {
+    if (p === OCI) return lookup({ inventory: post });
+    const est = p.match(ESTIMATE);
+    if (est) return lookup({ estimate: { setup: decodeURIComponent(est[1]), input: post } });
+    if (p === PREDUPE) return lookup({ duplicates: post });
+    throw fail('Not available inside Salesforce', 404);
+  }
+
+  async function queryRead(raw) {
+    const soql = decodeURIComponent(raw);
+    const t = translate(soql, SERIES.test(soql) ? { timeZone: await timeZone() } : undefined);
+    const viaApex = () => apex({ q: soql }, `${APEX}/query?q=${raw}`);
+    if (t) return graphql(t).catch((e) => (e.incomplete || e.unsupported ? viaApex() : Promise.reject(e)));
+    return graphqlReads ? rowRead(soql, raw) : viaApex();
+  }
+
+  function orgAndCommerceRead(p) {
     // The org's limits (REST /limits is closed to the app domain's session, so Apex's OrgLimits answers in its shape).
     // ?only=api is the live view's cheap poll: just the daily API request count.
     const lim = p.match(/^\/limits(\?only=api)?$/);
@@ -372,6 +365,10 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
         return { records: r.policies ? [{ DeveloperName: 'SOM_Return_Policy' }] : [] };
       });
     }
+    return commerceRead(p);
+  }
+
+  function commerceRead(p) {
     // A store's Experience Cloud site (where its CMS images come from): Connect's communities, which the app domain answers.
     const net = p.match(/^\/connect\/communities\/([A-Za-z0-9]{15,18})$/);
     if (net) return call(`${UI_API}/connect/communities/${net[1]}`);
@@ -382,6 +379,23 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
         : { products: { store, account, searchTerm: q.get('searchTerm') || '', page: Number(q.get('page') || 0), pageSize: Number(q.get('pageSize') || 12) } }, null);
     }
     throw fail('Not available inside Salesforce', 404);
+  }
+
+  // om-core.js asks for paths relative to /services/data/vXX.X. Only reads exist here.
+  async function request(p, post) {
+    const method = post === undefined ? 'GET' : 'POST';
+    const relay = RELAY_READS.find(([m, re]) => m === method && re.test(p));
+    if (relay) return relayRead(method, p, post);
+    if (post !== undefined) return postRead(p, post);
+    if (isApexReadPath(p)) return call(p);
+    const q = p.match(/^\/query\?q=(.+)$/);
+    if (q) return queryRead(q[1]);
+    const d = p.match(/^\/sobjects\/(\w+)\/describe$/);
+    if (d) return graphqlReads ? describeRead(d[1]) : apex({ describe: d[1] }, `${APEX}/describe/${d[1]}`);
+    // OM Service Console's customer search (SOSL). A missing bridge for search lets the read model fall back to SOQL.
+    const sr = p.match(/^\/search\?q=(.+)$/);
+    if (sr) return apex({ s: decodeURIComponent(sr[1]) }, `${APEX}/search?q=${sr[1]}`);
+    return orgAndCommerceRead(p);
   }
 
   // Record links go to the org's own domain: acme--c.my.salesforce.app → https://acme.my.salesforce.com.
@@ -474,9 +488,19 @@ export function createPlatform({ fetchImpl = (...a) => fetch(...a), host = () =>
     return method === 'POST' && url === '/api/cs/action' ? actionRoute(opts.body) : agentRoute(method, url, opts.body);
   }
 
-  const enableActions = () => { if (!loadActions) throw fail('Not available inside Salesforce', 404); actions ||= loadActions().then((m) => m.createActions({ send: sendAction, version: '68.0', payments: (id) => core.paymentFacts(id), policy: (id, o) => core.policyFacts(id, o), bundles: (id, of) => core.bundleFacts(id, of),
-    products: (store, account, sku) => core.productFacts(store, account, sku), pictures: (id, store, account) => core.pictureFacts(id, store, account),
-  paylinks: { facts: (store, account, cart) => core.paylinkFacts(store, account, cart), get: (id) => core.paylinkRead(id) } })); };
+  const enableActions = () => {
+    if (!loadActions) {
+      throw fail('Not available inside Salesforce', 404);
+    }
+    actions ||= loadActions().then((m) => m.createActions({
+      send: sendAction, version: '68.0', payments: (id) => core.paymentFacts(id), policy: (id, o) => core.policyFacts(id, o),
+      raiseLines: (id, lines) => core.raiseLines(id, lines), bundles: (id, of) => core.bundleFacts(id, of),
+      fulfillmentOrderState: (id) => core.fulfillmentOrderState(id),
+      reshipFacts: (ids) => core.reshipFacts(ids),
+      products: (store, account, sku) => core.productFacts(store, account, sku), pictures: (id, store, account) => core.pictureFacts(id, store, account),
+      paylinks: { facts: (store, account, cart) => core.paylinkFacts(store, account, cart), get: (id) => core.paylinkRead(id), active: (cart) => core.cartHasActivePayLink(cart) },
+    }));
+  };
   return { request, route, status, instanceUrl, enableActions };
 }
 

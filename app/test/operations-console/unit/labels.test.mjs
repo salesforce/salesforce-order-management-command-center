@@ -139,15 +139,10 @@ test('a superseded load that fails writes nothing', async () => {
   assert.equal(s.data.range, '30d');
 });
 
-test('the dashboard labels from dash.period, the service queue from svc.range', async () => {
+test('the dashboard failure label comes from dash.period', async () => {
   const d = rig({ mode: 'dashboard', period: 'qtd' });
   const a = d.load(); await tick(); d.ok(0, { period: 'mtd', at: '2026-10-23T10:00:00Z' }); await a;
   assert.equal(d.s.dash.period, 'mtd');
   const b = d.load(); await tick(); d.fail(1, new Error('boom')); await b;
   assert.equal(d.log.banners[0].head, "Couldn't load quarter to date. Showing month to date.");
-
-  const q = rig({ mode: 'service', range: 'all' });
-  const c = q.load(); await tick(); q.ok(0, { range: '90d', at: '2026-10-23T10:00:00Z' }); await c;
-  const e = q.load(); await tick(); q.fail(1, new Error('boom')); await e;
-  assert.equal(q.log.banners[0].head, "Couldn't load all open. Showing last 90 days.");
 });

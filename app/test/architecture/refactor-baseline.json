@@ -102,6 +102,7 @@
   },
   "sourceOnlyTests": [
     "app/test/ci-npm-config.test.mjs",
+    "app/test/contributor-guidance.test.mjs",
     "app/test/internal.test.mjs"
   ],
   "compatibilityExports": {

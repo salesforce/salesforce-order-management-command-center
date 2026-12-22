@@ -1,0 +1,33 @@
+{
+  "workItem": "W-25129729",
+  "note": "One-to-one renames of current paths, applied after refactor-baseline.json moves. `expected` pins how many files each folder was renamed from, so an omitted entry fails.",
+  "expected": {
+    "map-view": 15,
+    "customer-service-view": 8
+  },
+  "moves": {
+    "app/test/operations-console/ui/operation-console/activity-stream.test.mjs": "app/test/operations-console/ui/map-view/activity-stream.test.mjs",
+    "app/test/operations-console/ui/operation-console/data-races.test.mjs": "app/test/operations-console/ui/map-view/data-races.test.mjs",
+    "app/test/operations-console/ui/operation-console/exception-queue.test.mjs": "app/test/operations-console/ui/map-view/exception-queue.test.mjs",
+    "app/test/operations-console/ui/operation-console/filters.test.mjs": "app/test/operations-console/ui/map-view/filters.test.mjs",
+    "app/test/operations-console/ui/operation-console/inventory-async.test.mjs": "app/test/operations-console/ui/map-view/inventory-async.test.mjs",
+    "app/test/operations-console/ui/operation-console/kpis-range.test.mjs": "app/test/operations-console/ui/map-view/kpis-range.test.mjs",
+    "app/test/operations-console/ui/operation-console/live-refresh.test.mjs": "app/test/operations-console/ui/map-view/live-refresh.test.mjs",
+    "app/test/operations-console/ui/operation-console/map-view.test.mjs": "app/test/operations-console/ui/map-view/map-view.test.mjs",
+    "app/test/operations-console/ui/operation-console/navigation.test.mjs": "app/test/operations-console/ui/map-view/navigation.test.mjs",
+    "app/test/operations-console/ui/operation-console/refresh.test.mjs": "app/test/operations-console/ui/map-view/refresh.test.mjs",
+    "app/test/operations-console/ui/operation-console/status-board.test.mjs": "app/test/operations-console/ui/map-view/status-board.test.mjs",
+    "app/test/operations-console/ui/operation-console/theme.test.mjs": "app/test/operations-console/ui/map-view/theme.test.mjs",
+    "app/test/operations-console/ui/operation-console/v4-integration.test.mjs": "app/test/operations-console/ui/map-view/v4-integration.test.mjs",
+    "app/test/operations-console/ui/operation-console/walkthrough.test.mjs": "app/test/operations-console/ui/map-view/walkthrough.test.mjs",
+    "app/test/operations-console/ui/operation-console/world-map-regressions.test.mjs": "app/test/operations-console/ui/map-view/world-map-regressions.test.mjs",
+    "app/test/operations-console/ui/service-console/conversations.test.mjs": "app/test/operations-console/ui/customer-service-view/conversations.test.mjs",
+    "app/test/operations-console/ui/service-console/customer.test.mjs": "app/test/operations-console/ui/customer-service-view/customer.test.mjs",
+    "app/test/operations-console/ui/service-console/orders.test.mjs": "app/test/operations-console/ui/customer-service-view/orders.test.mjs",
+    "app/test/operations-console/ui/service-console/page.test.mjs": "app/test/operations-console/ui/customer-service-view/page.test.mjs",
+    "app/test/operations-console/ui/service-console/queue.test.mjs": "app/test/operations-console/ui/customer-service-view/queue.test.mjs",
+    "app/test/operations-console/ui/service-console/search.test.mjs": "app/test/operations-console/ui/customer-service-view/search.test.mjs",
+    "app/test/operations-console/ui/service-console/states.test.mjs": "app/test/operations-console/ui/customer-service-view/states.test.mjs",
+    "app/test/operations-console/ui/service-console/theme-a11y.test.mjs": "app/test/operations-console/ui/customer-service-view/theme-a11y.test.mjs"
+  }
+}

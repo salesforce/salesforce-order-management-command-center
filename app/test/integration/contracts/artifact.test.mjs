@@ -91,6 +91,7 @@ test('the edit view is one self-contained page: sample data, every script, modul
   assert.doesNotMatch(html, /__omcDef\('om-(core|browser|platform)\.js'/);
   assert.match(html, /__omcImport\('agent-panel\.js'\)/);
   assert.match(html, /OMC_EDIT/);
+  assert.doesNotMatch(html, /\bc360\b/, 'the generated artifact omits the retired customer view');
   assert.match(html, /#logout\{display:none\}/);
   assert.match(html, /fonts\.googleapis\.com/); // the one external host artifacts allow
   assert.ok(html.indexOf('<meta charset="utf-8">') < 1024, 'the charset declaration stays in the first 1024 bytes');
