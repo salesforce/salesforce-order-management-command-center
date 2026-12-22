@@ -23,6 +23,10 @@ const ratePanel = (id, title, key, field) => [id, title, `OrderItemSummary.Quant
   const x = d.prodTop.data;
   await bars(p, `#${id}`, x[key].map((r) => ({ ...r, s: `${n(r.units)} / ${n(r.ordered)}` })), { fmt: (v) => rate(v, 1), share: false });
   assert.ok((await text(p, `#${id} .note`)).includes(`at least ${n(x.floor)} units ordered`));
+  const tip = await p.locator(`#${id} [data-tip]`).first().getAttribute('data-tip');
+  const { units, ordered } = x[key][0];
+  assert.ok(tip.includes(`<span>Units ${field.toLowerCase()}</span><span>${n(units)}</span>`));
+  assert.ok(tip.includes(`<span>Units ordered</span><span>${n(ordered)}</span>`));
 }, (d) => [['product', field === 'Canceled' ? 'cancelled' : 'returned', 'ordered', 'rate'], ...d.prodTop.data[key].map((r) => [r.key, r.units, r.ordered, r.n])]];
 
 panelTests(pw, 'products', [

@@ -158,7 +158,7 @@ for (const [domain, key, panel, healthy] of [['orders', 'channels', 'pChannels',
     await patch(page, domain, { [key]: { ok: false, error: `${key} query failed` } });
     assert.equal(await text(page, `#${panel} .perr`), `${key} query failed`);
     if (healthy) assert.equal(await text(page, `#${healthy}`), before, 'other components remain usable');
-    assert.equal(await page.locator('#dTiles .kpi .l').count(), 6);
+    assert.equal(await page.locator('#dTiles .kpi .l').count(), domain === 'orders' ? 6 : 0);
     await patch(page, domain, { [key]: { ...original[key], capped: true } });
     assert.match(await text(page, `#${panel} .pcap`), /first 2,000 rows/);
     await clean(page);

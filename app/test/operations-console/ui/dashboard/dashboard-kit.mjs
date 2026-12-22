@@ -33,9 +33,12 @@ export const data = (page, period = 'mtd') => page.evaluate(async (p) => (await 
 export const policies = (page) => page.evaluate(async () => (await import(new URL('operations-console/console-demo.js', document.baseURI).href)).demoPolicies());
 export const text = async (page, sel) => (await page.locator(sel).innerText()).replace(/\s+/g, ' ').trim();
 
+export const analyticsHash = (domain) => ['orders', 'service'].includes(domain) ? '#' + domain + '-analytics' : '#' + domain;
+
 export function dashTest(pw, domain, name, run, options = {}) {
   test(`Dashboard ${domain}: ${name}`, { skip: UI.skip(pw), timeout: 30000 }, async () => {
-    const s = await openSession(pw, `dashboard-${domain}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`, { path: `/?demo=1#dashboard/${domain}`, viewport: WIDE, time: T0, ...options });
+    const hash = analyticsHash(domain);
+    const s = await openSession(pw, `dashboard-${domain}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`, { path: '/?demo=1' + hash, viewport: WIDE, time: T0, ...options });
     try {
       s.page.setDefaultTimeout(5000);
       assert.ok(await until(s.page, '#app:not(.loading):not(.hide) #dGrid .dbody', 15000), 'Dashboard loaded');
@@ -67,7 +70,7 @@ export function panelTests(pw, domain, panels) {
       await choosePeriod(page, p);
       const d = await data(page, p), b = domain === 'policies' ? await policies(page) : null;
       for (const [, , , check] of panels) await check(page, d, b);
-      assert.equal(await page.locator('#dTabs [aria-selected="true"]').getAttribute('data-t'), domain);
+      assert.equal(await selectedDomain(page), domain);
       if (policyRows) assert.deepEqual(await page.locator('#dGrid tbody').allTextContents(), policyRows, 'policies are independent of period');
     }
   });
@@ -79,9 +82,10 @@ export async function choosePeriod(page, period) {
   assert.equal(await page.locator('#period [aria-pressed="true"]').count(), 1);
 }
 export async function chooseDomain(page, domain) {
-  await page.locator(`#dTabs [data-t="${domain}"]`).click();
-  assert.equal(await page.locator('#dTabs [aria-selected="true"]').getAttribute('data-t'), domain);
+  await page.locator(`#mode [data-m="${domain}"]`).click();
+  assert.equal(await selectedDomain(page), domain);
 }
+const selectedDomain = (page) => page.locator('#mode [aria-current="page"]').getAttribute('data-m');
 // Only states absent from ordinary sample data are injected. Actual UI tab navigation causes the redraw.
 export async function patch(page, domain, fields, policyBook) {
   await page.evaluate(async ({ fields, policyBook }) => {
@@ -109,12 +113,46 @@ export async function table(page, id, headers, rows) {
   const got = await page.locator(`#${id} tbody tr`).evaluateAll((rs) => rs.map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim())));
   assert.deepEqual(got, rows.map((r) => r.map(String)), `${id}: every row and cell, in order`);
 }
-export async function stack(page, selector, rows) {
+export async function stack(page, selector, rows, { interaction = false } = {}) {
   const sorted = [...rows].sort((a, b) => b.n - a.n), total = sum(rows);
-  const got = await page.locator(`${selector} .stack`).evaluate((el) => ({ total: el.parentElement.querySelector('h3 b').textContent, segments: [...el.children].map((e) => [e.title, +e.style.flexGrow]), keys: [...el.parentElement.querySelectorAll('.keys span')].map((e) => e.textContent) }));
+  const got = await page.locator(`${selector} .stack`).evaluate((el) => ({ total: el.parentElement.querySelector('h3 b').textContent, segments: [...el.children].map((e) => [e.getAttribute('aria-label') || e.title, +e.style.flexGrow]), keys: [...el.parentElement.querySelectorAll('.keys > span')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()) }));
   assert.equal(got.total, n(total));
   assert.deepEqual(got.segments, sorted.map((r) => [`${r.key}: ${n(r.n)} (${pct(r.n / total)})`, r.n]), `${selector}: counts, shares and widths`);
-  assert.deepEqual(got.keys, sorted.map((r) => r.key + n(r.n)));
+  assert.deepEqual(got.keys, sorted.map((r) => `${r.key}${n(r.n)} ${pct(r.n / total)}`));
+  if (!interaction || sorted.length < 2) return;
+  const group = page.locator(`${selector} .sb > div`).first(), segments = group.locator('.stack i'), keys = group.locator('.keys > span');
+  await keys.first().hover();
+  assert.equal(await segments.first().evaluate((node) => node.classList.contains('hot')), true, `${selector}: pointer highlights the matching stack segment`);
+  assert.equal(await segments.nth(1).evaluate((node) => node.classList.contains('dim')), true, `${selector}: pointer dims the other stack segments`);
+  await keys.nth(1).focus();
+  assert.equal(await segments.nth(1).evaluate((node) => node.classList.contains('hot')), true, `${selector}: keyboard focus highlights the matching stack segment`);
+}
+
+export async function donut(page, selector, rows, { interaction = false } = {}) {
+  const sorted = [...rows].filter((r) => Number(r.n) > 0).sort((a, b) => b.n - a.n), total = sum(sorted);
+  const body = page.locator(`${selector} .dn-body`), svg = body.locator('svg.dn'), segments = body.locator('.dn-seg'), keys = body.locator('.dn-key');
+  assert.equal(await svg.getAttribute('role'), 'img');
+  assert.ok((await svg.getAttribute('aria-label')).includes(`${n(total)} in all`), `${selector}: donut names its total`);
+  assert.deepEqual(await segments.locator('title').allTextContents(), sorted.map((r) => `${r.key}: ${n(r.n)} (${pct(r.n / total)})`), `${selector}: every positive slice is named`);
+  assert.deepEqual(await keys.evaluateAll((items) => items.map((item) => [item.querySelector('.dn-k').textContent, item.querySelector('b').textContent, item.querySelector('.dn-p').textContent])), sorted.map((r) => [r.key, n(r.n), pct(r.n / total)]), `${selector}: legend values and shares`);
+  assert.ok((await segments.evaluateAll((items) => items.map((item) => Number(item.getAttribute('stroke-dasharray').split(' ')[0])))).every((length) => length > 0), `${selector}: every slice has visible geometry`);
+  if (!interaction || sorted.length < 2) return;
+  await keys.first().hover();
+  assert.ok(await segments.first().evaluate((item) => item.classList.contains('hot')), `${selector}: pointer highlights the matching slice`);
+  await keys.nth(1).focus();
+  assert.ok(await segments.nth(1).evaluate((item) => item.classList.contains('hot')), `${selector}: keyboard focus highlights the matching slice`);
+  const focusedKey = await keys.nth(1).elementHandle();
+  try {
+    assert.ok(await focusedKey.getAttribute('id'), `${selector}: the focused legend key has a stable id`);
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    // The original key already has focus while the resize handler is waiting to redraw.
+    await page.waitForFunction((key) => !key.isConnected && document.activeElement?.id === key.id, focusedKey, { timeout: 5000 });
+  } finally {
+    await focusedKey.dispose();
+  }
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('dn-key')), true, `${selector}: a redraw restores focus to the legend key`);
+  assert.equal(await svg.evaluate((item) => getComputedStyle(item).animationName), 'none', `${selector}: reduced motion disables the reveal`);
+  assert.equal(await body.evaluate((item) => item.scrollWidth <= item.clientWidth + 1), true, `${selector}: donut fits its panel`);
 }
 
 // An independent UTC calendar fills missing buckets with zero, including the current partial hour/day/month.

@@ -144,21 +144,21 @@ test('hosted, a kept session is held to the block list as it is now, at load and
 
 // A deployment's own om-config.js: the hosted sign-in falls back to its domain and consumer key, asks for what it leaves
 // empty, and an empty block list refuses nobody on any sign-in path.
-async function signIn(domain, clientId) {
+async function signIn(domain, clientId, includeScope = false) {
   const was = { location: globalThis.location };
   let went = null;
   try {
     globalThis.location = { search: '', pathname: '/', origin: 'http://localhost:5178', hash: '', assign: (u) => { went = new URL(u); } };
     await browser.login(domain, clientId);
-    return { domain: went.origin, clientId: went.searchParams.get('client_id') };
+    return { domain: went.origin, clientId: went.searchParams.get('client_id'), ...(includeScope && { scope: went.searchParams.get('scope') }) };
   } finally { Object.assign(globalThis, was); store.clear(); }
 }
 const withConfig = async (c, fn) => { const was = { ...CONFIG }; Object.assign(CONFIG, c); try { return await fn(); } finally { Object.assign(CONFIG, was); } };
 
 test('hosted, an empty My Domain and consumer key are the deployment’s own', () => withConfig({ domain: 'https://acme.my.salesforce.com', clientId: 'acme-key' }, async () => {
   assert.deepEqual(await signIn('', ''), { domain: 'https://acme.my.salesforce.com', clientId: 'acme-key' });
-  assert.deepEqual(await signIn(' https://other.my.salesforce.com/ ', ' other-key '), { domain: 'https://other.my.salesforce.com', clientId: 'other-key' });
-  assert.deepEqual(await signIn('https://other.my.salesforce.com///', 'k'), { domain: 'https://other.my.salesforce.com', clientId: 'k' });
+  assert.deepEqual(await signIn(' https://other.my.salesforce.com/ ', ' other-key '), { domain: 'https://other.my.salesforce.com', clientId: 'acme-key' });
+  assert.deepEqual(await signIn('https://other.my.salesforce.com///', 'k'), { domain: 'https://other.my.salesforce.com', clientId: 'acme-key' });
   const slashes = await signIn('https://other.my.salesforce.com' + '/'.repeat(1e5) + 'x', 'k').then(() => assert.fail('refused'), (e) => e);
   assert.equal(slashes.code, 400);
 }));
@@ -181,3 +181,10 @@ test('an empty block list refuses nobody, on every sign-in path', () => withConf
   const p = createPlatform({ host: () => 'blocked--c.my.salesforce.app', fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ username: 'someone@blocked.example' }) }) });
   assert.equal((await p.status()).connected, true);
 }));
+
+test('hosted requests Agentforce scopes only when enabled', async () => {
+  const domain = 'https://acme.my.salesforce.com';
+  const scopes = (agentEnabled) => withConfig({ clientId: 'approved', agentEnabled }, () => signIn(domain, 'override', true));
+  assert.deepEqual(await scopes(false), { domain, clientId: 'approved', scope: 'api refresh_token' });
+  assert.deepEqual(await scopes(true), { domain, clientId: 'approved', scope: 'api refresh_token chatbot_api sfap_api' });
+});

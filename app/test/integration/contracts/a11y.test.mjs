@@ -102,11 +102,10 @@ test('no stylesheet hides the focus ring without drawing another', () => {
 });
 
 test('console: what opens on a click can be reached and opened from the keyboard', () => {
-  // Rows that open a record or the customer 360 take focus; Enter or Space clicks them.
+  // Rows that open a record take focus; Enter or Space clicks them.
   assert.match(html, /const recAttr = \(obj, id\) => id \? `data-rec="\$\{obj\}:\$\{esc\(id\)\}" tabindex="0"`/);
   for (const row of [/data-id="\$\{esc\(r\.Id\)\}" tabindex="0"/, /<div class="item" data-id="\$\{esc\(e\.Id \|\| ''\)\}"\$\{e\.Id \? ' role="button" tabindex="0"' : ''\}>/,
-    /data-order="\$\{esc\(r\.id\)\}" tabindex="0"/, /<tr data-acct="\$\{esc\(r\.id\)\}" tabindex="0"/, /data-prod="\$\{esc\(r\.id\)\}" data-pname="\$\{esc\(r\.key\)\}" tabindex="0"/,
-    /<tr data-cust="\$\{esc\(c\.id\)\}" tabindex="0"/]) assert.match(html, row);
+    /data-order="\$\{esc\(r\.id\)\}" tabindex="0"/, /<tr data-acct="\$\{esc\(r\.id\)\}" tabindex="0"/, /data-prod="\$\{esc\(r\.id\)\}" data-pname="\$\{esc\(r\.key\)\}" tabindex="0"/]) assert.match(html, row);
   assert.match(html, /\(e\.key === 'Enter' \|\| e\.key === ' '\) && !e\.defaultPrevented && t\.getAttribute\?\.\('tabindex'\) === '0' && !t\.matches\(NATIVE\)/);
   // The map's locations are buttons with a name, and show their tooltip on focus; the map is a group of them, not a picture.
   assert.match(html, /data-node="\$\{c\.key\}" tabindex="0" role="button" aria-pressed="\$\{c\.key === S\.focusKey\}" aria-label="\$\{esc\(say\)\}"/);
@@ -114,17 +113,13 @@ test('console: what opens on a click can be reached and opened from the keyboard
   assert.match(html, /g\.onfocus = \(\) => \{ if \(g\.dataset\.node !== S\.focusKey\) showTip\(tipAt\(g\)/);
   // A card that opens a record says it's a button; a table row stays a row (the browser reports it as clickable).
   assert.match(html, /<div class="item" role="button" \$\{recAttr\('ProcessException', e\.Id\)\}>/);
-  assert.match(html, /<div class="fob" role="button" \$\{recAttr\('FulfillmentOrder', f\.Id\)\}>/);
   // The states' list beside the map is a list; each row takes focus and shows its state's tooltip.
   assert.match(html, /function legendRow\(r, mark, light, tip\) \{\n\s+r\.tabIndex = 0;/);
   assert.equal([...html.matchAll(/=> legendRow\(r, /g)].length, 3);
   assert.equal([...html.matchAll(/<div role="list" aria-label="\$\{esc\((L\.what|what)\)\}">/g)].length, 3, 'state, city and product legends');
   assert.match(html, /<div class="hb" role="list">/);
-  // Each location's hit circle is at least 25 px across on screen (2.5.8).
-  assert.match(html, /hitR = ctm\?\.a > 0 \? Math\.max\(20, 12\.5 \/ \(ctm\.a \/ zoomOf\(\)\)\) : 20;/);
-  // The team queue is a listbox: one tab stop, arrow keys, the selected row as its active descendant.
-  assert.match(html, /id="queue" role="listbox" tabindex="0"/);
-  assert.match(html, /setAttribute\('aria-activedescendant', `q-\$\{S\.qSel\}`\)/);
+  // Each location's hit circle is at least 24 px across on screen (2.5.8).
+  assert.match(html, /hitR = ctm\?\.a > 0 \? Math\.max\(28, 16 \/ \(ctm\.a \/ zoomOf\(\)\)\) : 28;/);
 });
 
 test('console: a column chart is one tab stop with a summary, and the arrow keys read its columns', () => {
@@ -135,14 +130,11 @@ test('console: a column chart is one tab stop with a summary, and the arrow keys
 });
 
 test('console: re-renders keep focus where it was', () => {
-  for (const name of ['Map', 'Exceptions', 'Stream', 'Dash', 'Customer', 'Hx']) assert.match(html, new RegExp(`function render${name}\\(\\) \\{ keepFocus\\(paint${name}\\); \\}\\n\\s*function paint${name}\\(\\) \\{`));
+  for (const name of ['Map', 'Exceptions', 'Stream', 'Dash', 'Hx']) assert.match(html, new RegExp(`function render${name}\\(\\) \\{ keepFocus\\(paint${name}\\); \\}\\n\\s*function paint${name}\\(\\) \\{`));
   assert.match(html, /function render\(\) \{ keepFocus\(\(\) => \{/);
 });
 
 test('console: a chip or segmented button says whether it is selected', () => {
-  const chips = [...html.matchAll(/<button class="chip \$\{[^}]*\? 'on' : ''\}"[^>]*>/g)];
-  assert.ok(chips.length >= 4, 'chip templates');
-  for (const m of chips) assert.match(m[0], /aria-pressed="\$\{/, m[0]);
   assert.doesNotMatch(html, /\$\('#(mode|range|period)'\)\.querySelectorAll\('button'\)\.forEach\(\(x\) => x\.classList\.toggle\('on'/);
   assert.match(html, /const pressed = \(b, on\) => \{ b\.classList\.toggle\('on', on\); b\.setAttribute\('aria-pressed', on\); \};/);
 });
@@ -178,10 +170,11 @@ const PAGES = [['console', html], ['design', design]];
 
 test('a banner, a main and an h1 a screen reader can jump to', () => {
   assert.match(html, /<main id="gate" class="gate hide">/, 'the sign-in screen is the main content while it shows');
-  assert.match(html, /<div id="app" class="app hide">\n {2}<header class="top">/, '#app is a div, so its header is the banner (inside a <section> it would not be)');
+  assert.match(html, /<div id="app" class="app hide">\n(?: {2}<aside class="ux-sidebar">[\s\S]*?<\/aside>\n)? {2}<header class="top">/, '#app is a div, so its header is the banner (inside a <section> it would not be)');
   assert.match(html, /<\/header>\n {2}<main id="content">/);
   assert.match(sheet(html), /\.app>main\{display:contents\}/, "the console's <main> is a landmark only; the grid lays out its children");
-  assert.match(html, /<div class="brand">.*<h1>Salesforce Order Management Operations Console<\/h1><\/div>/);
+  assert.match(html, /<header class="top">\s*<h1 class="sr-only">Salesforce Order Management Operations Console<\/h1>/);
+  assert.match(html, /<aside class="ux-sidebar">[\s\S]*?<nav class="page-nav"/, 'the page navigation is a separate landmark beside the banner');
 });
 
 test('placeholders use --muted, which reaches 4.5:1 on a field in every theme', () => {

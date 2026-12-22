@@ -28,6 +28,8 @@ How the tab worked:
 - **Who can see it:** everyone who opens the page sees the tab. Only users with `SOM_Console_Access` can open the console inside it.
 - **Fit:** the frame is as wide as the page's main column, so the order panel covers most of the console's dashboard.
 
+The `SOM_Console_App` trusted URL ships inactive. To use a record-page frame, set its `<endpointUrl>` to the app's exact origin and set the component's default URL for the same org. Run `node ../check-deploy-metadata.mjs force-app/main/default/cspTrustedSites force-app/main/default/lwc` from `org/console-app` before deploying the frame and trusted URL. Enable the trusted URL only for an org that uses the frame, after confirming the configured origin.
+
 **To put it back:**
 1. Retrieve the org's page and check it still matches this file.
 2. Add the tab and its facet from `39a3a46` again.

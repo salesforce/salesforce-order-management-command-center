@@ -26,10 +26,11 @@ import { bundleModule, LOADER } from "../../tools/build-artifact.mjs";
 import { sourcePath } from '../../public/source-layout.js';
 
 const PUBLIC = new URL("../../public/", import.meta.url);
-// Recorded from 9ce36e5bd630e35653a51181371923ce329301d2; HTTP and meter hashes refreshed only for approved product-name comments.
+// Recorded from 9ce36e5bd630e35653a51181371923ce329301d2. HTTP and meter include product-name updates.
+// W-25181947 gives Console and Service meter histories independent caps.
 const HASHES = {
   'om-http.js': '9d983a0ce7579b9ea7cf2e83479e5ebe3c0ce39290aed3ad6d188d4ef28e1939',
-  'om-meter.js': 'ab59714c6c7351af668a15bee71b12428a546986fde0620cef2fe27ee910948d',
+  'om-meter.js': 'e9553f7712b3ef7af2c4764f178b21aa84968d5c58003c3067dc75281baf3076',
   'om-graphql.js': '42f4a6f6beb3d4f0439f37f3882d72f6b59535b49d3a36a0ca92b459c6553b8b',
 };
 const temporary = (t) => {

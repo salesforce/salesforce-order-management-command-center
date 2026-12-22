@@ -40,3 +40,12 @@ Natural Earth data is public domain:
 https://www.naturalearthdata.com/about/terms-of-use/
 Input SHA-256 values are recorded in the generated file.
 The Equal Earth projection follows Savric, Patterson and Jenny (2018).
+
+Typography and design tokens
+----------------------------
+Pages can load Archivo, Atkinson Hyperlegible Next, and Literata from Google
+Fonts. Each font is distributed under the SIL Open Font License 1.1. No font
+files are bundled. See https://fonts.google.com/.
+
+The Salesforce themes use token values from the Salesforce Lightning Design
+System. See https://www.lightningdesignsystem.com/.

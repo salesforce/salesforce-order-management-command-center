@@ -56,6 +56,7 @@ export function styleFor(file) {
   if (/\.(m?js|css|cls)$/.test(base)) return 'block';
   if (/\.(ya?ml|py)$/.test(base)) return 'hash';
   if (/\.html$/.test(base)) return /(^|\/)lwc\//.test(file) ? 'lwc' : 'html';
+  if (file.startsWith('org/') && base.endsWith('-meta.xml')) return 'metadata-xml';
   if (/\.xml$/.test(base) || /^<\?xml/.test(readHead(file))) return 'xml';
   return null;
 }
@@ -64,12 +65,74 @@ function readHead(file) {
   try { return fs.readFileSync(path.join(ROOT, file), 'utf8').slice(0, 6); } catch { return ''; }
 }
 
-export const hasHeader = (text) => /SPDX-License-Identifier: Apache-2\.0/.test(text.slice(0, 1500));
+const LICENSE_HEADER = /SPDX-License-Identifier: Apache-2\.0/;
+const hasLeadingHeader = (text) => LICENSE_HEADER.test(text.slice(0, 1500));
 
-// The text with the header added in the place its format allows: after a shebang, an XML declaration or a doctype, and
-// inside an LWC template's root (a component's template has one root element).
+function skipXmlPreamble(text) {
+  let root = text.trimStart();
+  while (root.startsWith('<?') || root.startsWith('<!--')) {
+    const marker = root.startsWith('<?') ? '?>' : '-->';
+    const end = root.indexOf(marker);
+    if (end === -1) throw new Error('Salesforce metadata XML has an unterminated preamble');
+    root = root.slice(end + marker.length).trimStart();
+  }
+  return root;
+}
+
+function openingTagEnd(text, start) {
+  for (let at = start; at < text.length; at += 1) {
+    const char = text[at];
+    if (char === '>') return at;
+    if (char === '<') break;
+    if (char === '"' || char === "'") {
+      at = text.indexOf(char, at + 1);
+      if (at === -1) break;
+    }
+  }
+  throw new Error('Salesforce metadata XML has an unterminated opening root tag');
+}
+
+function metadataOpeningTag(text) {
+  const root = skipXmlPreamble(text);
+  const match = /^<([A-Za-z_][\w:.-]*)/.exec(root);
+  if (!match) throw new Error('Salesforce metadata XML is missing an opening root tag');
+
+  const [, name] = match;
+  const end = openingTagEnd(root, match[0].length);
+  return { name, offset: text.length - root.length + end + 1 };
+}
+
+function hasRootHeader(remaining) {
+  const firstChild = remaining.trimStart();
+  if (!firstChild.startsWith('<!--')) return false;
+  const end = firstChild.indexOf('-->');
+  return end !== -1 && LICENSE_HEADER.test(firstChild.slice(4, end));
+}
+
+export function hasHeader(text, style) {
+  if (hasLeadingHeader(text)) return true;
+  return style === 'metadata-xml' && hasRootHeader(text.slice(metadataOpeningTag(text).offset));
+}
+
+// A comment before the root can prevent Salesforce CLI from resolving decomposed metadata.
+function addMetadataHeader(text) {
+  const { name, offset } = metadataOpeningTag(text);
+  const opening = text.slice(0, offset);
+  const remaining = text.slice(offset);
+  if (hasRootHeader(remaining)) return text;
+
+  const newline = text.includes('\r\n') ? '\r\n' : '\n';
+  const header = markup().replace(/^/gm, '    ').replaceAll('\n', newline);
+  if (opening.endsWith('/>')) {
+    return `${opening.slice(0, -2).trimEnd()}>${newline}${header}${newline}</${name}>${remaining}`;
+  }
+  const separator = remaining.startsWith(newline) ? '' : newline;
+  return `${opening}${newline}${header}${separator}${remaining}`;
+}
+
+// The text with the header added in the place its format allows. Salesforce metadata and LWC templates keep it inside the root.
 export function addHeader(text, style) {
-  if (hasHeader(text)) return text;
+  if (hasLeadingHeader(text)) return text;
   const after = (re, header) => {
     const m = text.match(re);
     return m ? `${text.slice(0, m[0].length)}${header}\n${text.slice(m[0].length)}` : `${header}\n${text}`;
@@ -79,6 +142,7 @@ export function addHeader(text, style) {
     case 'hash': return after(/^#![^\n]*\n/, hashes());
     case 'xml': return after(/^<\?xml[^>]*\?>\n/, markup());
     case 'html': return after(/^<!doctype[^>]*>\n/i, markup());
+    case 'metadata-xml': return addMetadataHeader(text);
     case 'lwc': return after(/^<template>\n/, markup().replace(/^/gm, '    '));
     default: throw new Error(`no header style "${style}"`);
   }
@@ -98,7 +162,8 @@ export function releaseFiles() {
   return files.filter((f) => shipped(f) && !SKIP.has(f) && fs.existsSync(path.join(ROOT, f)) && styleFor(f));
 }
 
-export const missingHeaders = () => releaseFiles().filter((f) => !hasHeader(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+export const missingHeaders = () => releaseFiles().filter((f) =>
+  !hasHeader(fs.readFileSync(path.join(ROOT, f), 'utf8'), styleFor(f)));
 
 export function main() {
   const missing = missingHeaders();

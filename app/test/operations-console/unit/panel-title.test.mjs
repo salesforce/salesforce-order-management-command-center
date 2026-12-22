@@ -49,3 +49,11 @@ test('Agentforce panel source descriptors stay English while their screen captio
     assert.equal(JSON.parse(JSON.stringify(askStore[id])).object, 'Authorized → captured → invoiced → refunded');
   }
 });
+
+test('CSV controls keep their stable identifier and accessible label while V4 can show an icon', () => {
+  const html = panel(id, 'Orders', 'OrderSummary', '', { cols: ['id'], rows: [['001']] });
+  assert.match(html, /data-csv="testPanelTitle"/);
+  assert.match(html, /class="dl-ic"[^>]*aria-hidden="true"/);
+  assert.match(html, /<span class="dl-t">CSV<\/span>/);
+  assert.match(html, /title="Download this panel as CSV"/);
+});

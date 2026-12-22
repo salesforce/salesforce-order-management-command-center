@@ -70,10 +70,6 @@
       "source": "operations-console/console-panels.js",
       "sha256": "bc0883d9a7bf8305587f97cb853519f71253f6c49f9605a3704060e1ba2044c9"
     },
-    "console-service-view.js": {
-      "source": "operations-console/console-service-view.js",
-      "sha256": "361a6e13e438ea75005cf2818decd1ffceb6e7e5ac65503d49b494793e5ad8ca"
-    },
     "console-state.js": {
       "source": "operations-console/console-state.js",
       "sha256": "13f67c57b54a94a667495652009e9de3c7c8a989376c4d2ecfc858903cfad432"

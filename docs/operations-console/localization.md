@@ -1,6 +1,6 @@
 # Command Console localization
 
-Command Console supports English, Spanish and French across the map, Dashboard, Service queue/customer view, Limits, record drawers, Data map, sign-in and Agentforce controls.
+Command Console supports English, Spanish and French across the map, Dashboard, Limits, record drawers, Data map, sign-in and Agentforce controls.
 
 To contribute a language beyond these packs, follow [Add a language to either console](../adding-a-language.md), including tool registration, generation, deployment mappings and validation.
 
@@ -13,14 +13,14 @@ Run `node app/server.mjs`, then open:
 | Spanish | `http://localhost:5178/?demo=1&lang=es` |
 | French | `http://localhost:5178/?demo=1&lang=fr` |
 | Canadian French formats | `http://localhost:5178/?demo=1&lang=fr-CA` |
-| French Dashboard | `http://localhost:5178/?demo=1&lang=fr#dashboard/orders` |
+| French Orders analytics | `http://localhost:5178/?demo=1&lang=fr#orders-analytics` |
 | Unsupported language fallback | `http://localhost:5178/?demo=1&lang=ja` |
 
 Both consoles use the same selection order: `?lang=` overrides the session; otherwise the live Salesforce user's language and locale apply, with the browser language as fallback. A regional value such as `?lang=fr-CA` selects French labels with Canadian French formatting. A separate `?locale=` parameter is ignored in both consoles. Reload after changing `lang`. Demo mode makes no Salesforce requests and needs no sign-in.
 
 When connected, Command's `GET /api/me?username=…` and Service's `/api/cs/me` read the same Salesforce user settings through the shared read-only provider. Both remember only language and locale in `omc.lang` local storage. On a return visit they show the remembered language first, then refresh the user's settings in the background and redraw if they changed. The first visit waits for the settings read. A settings-read failure retains the selected fallback; an unavailable language or failed pack load uses English labels. Existing time-zone behavior and currency selection/conversion remain unchanged.
 
-The URL language override is not saved and bypasses the settings read. There is no language picker. As in Service Console, Agentforce controls retain the language they had when mounted until the page is reloaded.
+The URL language override is not saved and bypasses the settings read. There is no language picker. As in OM Service Console, Agentforce controls retain the language they had when mounted until the page is reloaded.
 
 ## Maintain labels
 
@@ -44,7 +44,7 @@ Salesforce-provided statuses, picklists, record names, messages, sample records 
 
 ## Verify
 
-Unit tests cover settings precedence, locale formats, independent app state, lazy labels, English fallback, escaping, trusted fragments, agent controls, pack keys/placeholders and artifact exports. Shared integration tests cover the standalone Command profile and user-settings reads. Browser localization tests exercise all Dashboard domains, refresh/navigation, drawers, exports, Data map, queue/customer view, Limits, Agentforce, regional formatting, ignored locale overrides and three themes, with demo org calls forbidden.
+Unit tests cover settings precedence, locale formats, independent app state, lazy labels, English fallback, escaping, trusted fragments, agent controls, pack keys/placeholders and artifact exports. Shared integration tests cover the standalone Command profile and user-settings reads. Browser localization tests exercise all Dashboard domains, refresh/navigation, drawers, exports, Data map, Limits, Agentforce, regional formatting, ignored locale overrides and three themes, with demo org calls forbidden.
 
 ```sh
 node --test "app/test/**/*.test.mjs"

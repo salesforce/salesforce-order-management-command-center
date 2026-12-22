@@ -1,6 +1,6 @@
 ---
 name: om-console-live
-description: Publish Salesforce Order Management Operations Console, the Order Management operations console (KPIs, fulfillment network map, exceptions, orders, fulfillment, returns and cases; dashboard and service tabs), or its smaller daily briefing, as a Cowork artifact that reads live data, read-only, through the user's own Salesforce connector. Also publishes the OM design tokens page (colours, buttons, tags, charts and the rest, in each theme), which needs no connector. Use when the user asks to open, install, publish, set up, rebuild or refresh Salesforce Order Management Operations Console, the OM live console, the OM live briefing, or the OM design tokens.
+description: Publish Salesforce Order Management Operations Console, the Order Management operations console (KPIs, fulfillment network map, exceptions, orders, fulfillment, returns and cases; Dashboard and Limits views), or its smaller daily briefing, as a Cowork artifact that reads live data, read-only, through the user's own Salesforce connector. Also publishes the OM design tokens page (colours, buttons, tags, charts and the rest, in each theme), which needs no connector. Use when the user asks to open, install, publish, set up, rebuild or refresh Salesforce Order Management Operations Console, the OM live console, the OM live briefing, or the OM design tokens.
 ---
 
 # Salesforce Order Management Operations Console, live

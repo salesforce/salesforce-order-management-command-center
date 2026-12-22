@@ -5,7 +5,7 @@
     "regressionTests": [
       "app/test/operations-console/unit/world-map.test.mjs",
       "app/test/operations-console/integration/world-countries.test.mjs",
-      "app/test/operations-console/ui/operation-console/map-view.test.mjs"
+      "app/test/operations-console/ui/map-view/map-view.test.mjs"
     ],
     "patches": [
       {
@@ -32,7 +32,7 @@
     "regressionTests": [
       "app/test/operations-console/unit/world-map.test.mjs",
       "app/test/operations-console/integration/world-countries.test.mjs",
-      "app/test/operations-console/ui/operation-console/map-view.test.mjs"
+      "app/test/operations-console/ui/map-view/map-view.test.mjs"
     ],
     "patches": [
       {
@@ -63,7 +63,7 @@
     "regressionTests": [
       "app/test/operations-console/unit/world-map.test.mjs",
       "app/test/operations-console/integration/world-countries.test.mjs",
-      "app/test/operations-console/ui/operation-console/map-view.test.mjs"
+      "app/test/operations-console/ui/map-view/map-view.test.mjs"
     ],
     "patches": [
       {
@@ -78,7 +78,7 @@
     "regressionTests": [
       "app/test/operations-console/unit/world-map.test.mjs",
       "app/test/operations-console/integration/world-countries.test.mjs",
-      "app/test/operations-console/ui/operation-console/map-view.test.mjs"
+      "app/test/operations-console/ui/map-view/map-view.test.mjs"
     ],
     "patches": [
       {
@@ -133,7 +133,7 @@
     "regressionTests": [
       "app/test/operations-console/unit/world-map.test.mjs",
       "app/test/operations-console/integration/world-countries.test.mjs",
-      "app/test/operations-console/ui/operation-console/map-view.test.mjs"
+      "app/test/operations-console/ui/map-view/map-view.test.mjs"
     ],
     "patches": [
       {

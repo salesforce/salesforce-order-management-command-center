@@ -23,8 +23,8 @@ test('the page opens an order from ?order= and picks the tab from ?view=', () =>
   const fn = html.match(/function openFromUrl\(\) \{[\s\S]*?\n\}/)?.[0];
   assert.ok(fn, 'openFromUrl() exists');
   assert.match(fn, /get\('order'\)/); assert.match(fn, /SF_ID\.test\(id\)/); assert.match(fn, /'activity', 'timeline'/);
-  // Not over the sign-in screen: load() can end on the gate when the session has died.
-  assert.match(fn, /#gate'\)\.classList\.contains\('hide'\)/);
+  // History can change before sign-in or after a load returns to the gate.
+  assert.match(fn, /#app'\)\.classList\.contains\('hide'\)/);
   // Every connected path in boot() opens the linked order after loading.
   const boot = html.match(/async function boot\(\) \{[\s\S]*?\n\}/)[0];
   assert.equal((boot.match(/connected\(s\)/g) || []).length, 3); // in-org, hosted, local

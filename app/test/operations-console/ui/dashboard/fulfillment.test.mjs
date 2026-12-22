@@ -17,7 +17,7 @@
 /* Fulfillment: two speed charts, fixed backlog, all scorecard cells, statuses, groups, carriers, CSVs and period changes. */
 import assert from 'node:assert/strict';
 import { loadPlaywright } from "../../../../tools/browser-kit.mjs";
-import { panelTests, n, pct, rate, hours, stats, bars, table, chart, stack, kv, sum, text } from "./dashboard-kit.mjs";
+import { panelTests, n, pct, rate, hours, stats, bars, table, chart, stack, donut, kv, sum, text } from "./dashboard-kit.mjs";
 const pw = await loadPlaywright();
 
 panelTests(pw, 'fulfillment', [
@@ -41,7 +41,7 @@ panelTests(pw, 'fulfillment', [
     widths.forEach((w, i) => assert.ok(Math.abs(w - expected[i]) < .001));
   }, (d) => [['location', 'type', 'fos', 'fulfilled', 'rejected', 'cancelled', 'open', 'route_p50_hours'], ...d.locations.data.map((r) => [r.name, r.type, r.total, r.fulfilled, r.rejected, r.cancelled, r.open, d.speed.data.routeByLoc[r.name]?.toFixed(2)])]],
   ['pFulfill', 'Fulfillment', 'FulfillmentOrder', async (p, d) => {
-    await stack(p, '#pFulfill', d.foStatus.data);
+    await donut(p, '#pFulfill', d.foStatus.data, { interaction: true });
     await bars(p, '#pFulfill', d.foMix.data);
     assert.equal(sum(d.foStatus.data), d.tiles.data.fos.cur);
     assert.equal(sum(d.foMix.data), d.tiles.data.fos.cur);
@@ -56,6 +56,6 @@ panelTests(pw, 'fulfillment', [
     await bars(p, '#pCarrier', x.list.map((r) => ({ ...r, s: r.measured ? `${pct(r.onTime / r.measured)} on time` : '' })), { share: false });
     const statuses = {};
     x.list.forEach((r) => Object.entries(r.status).forEach(([k, v]) => statuses[k] = (statuses[k] || 0) + v));
-    await stack(p, '#pCarrier', Object.entries(statuses).map(([key, n]) => ({ key, n })));
+    await stack(p, '#pCarrier', Object.entries(statuses).map(([key, n]) => ({ key, n })), { interaction: true });
   }, (d) => [['carrier', 'shipments', 'delivered', 'measured', 'on_time', 'transit_p50_days'], ...d.carriers.data.list.map((r) => [r.key, r.n, r.delivered, r.measured, r.onTime, r.transitP50])]],
 ]);

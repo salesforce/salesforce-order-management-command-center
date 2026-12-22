@@ -21,17 +21,18 @@ import { msg, htmlMsg, locale, englishText, richMsg, trustedHtml, displayText } 
 import { num, keepFocus, $, money, esc, pct, tipAt } from './console-kit.js';
 import { PRIOR_LABEL, PERIOD_LABEL, WIDER } from './console-labels.js';
 import { S } from './console-state.js';
-import { buckets, stats, mdelta, pct1, hbars, ratio, na, dur, columns } from './console-charts.js';
+import { buckets, stats, mdelta, pct1, hbars, ratio, na, dur, columns, wireStackLegends } from './console-charts.js';
 import { panel, AGENT, askStore, csvStore } from './console-panels.js';
 import { DEMO } from '../shared/transport/om-mode.js';
 import { demoPolicies, DEMO_PRODUCTS } from './console-demo.js';
 import { applyDashboardCurrency } from './console-currency.js';
 import { csvText } from './console-csv.js';
+import { donutBody, wireDonutLegend } from './console-donut.js';
 
 // page: the console's functions and constants this part uses.
 export function createDashView(page) {
-  const { DOMAINS, SF_ID, closeDrawer, closeModal, enterLayer, j, loadInventory, openAny, openOrder, perr, pill, setMode, shownPeriod,
-    stackBar } = page;
+  const { SF_ID, closeDrawer, closeModal, enterLayer, j, openAny, openOrder, perr, pill, setMode, shownPeriod,
+    stackBar, statusColor } = page;
   // ---------- dashboard ----------
   const dp = (p) => (p && p.ok ? p.data : null);
   function delta(t, fmt = num) {
@@ -66,20 +67,25 @@ export function createDashView(page) {
     return { sub };
   }
 
-  function paintDashboardTiles({ d, t, fmtD }) {
+  function paintAnalyticsPeriod(d) {
+    const fmtD = (x) => new Date(x).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' });
     $('#dTitle').textContent = PERIOD_LABEL[d.period];
     $('#dSub').textContent = d.from ? msg("dash-view.now_compared_with_the_same_elapsed_time", { v0: fmtD(d.from), v1: fmtD(d.prevFrom), v2: new Date(d.prevTo).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : msg("dash-view.every_record_in_the_org");
+  }
+
+  function paintOrdersTiles(d, t) {
+    const host = $('#dTiles');
+    if (S.dtab !== 'orders') { host.replaceChildren(); return; }
     const o = t.orders, v = t.value, aov = orderAverages(o, v);
     const rate = t.returns && o?.cur ? t.returns.cur / o.cur : null;
     const { tiles } = dashboardTileValues({ t, o, v, aov });
     const { sub } = dashboardTileSubtitles({ t, rate });
-    $('#dTiles').innerHTML = tiles.map(([l, val, c, dl], i) => `<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${val}</div><div class="d">${dl}</div><div class="s">${esc(sub[i])}</div></div>`).join('') + (d.tiles.ok ? '' : `<div class="kpi" style="grid-column:1/-1">${perr(d.tiles)}</div>`);
-    return { o };
+    host.innerHTML = tiles.map(([l, val, c, dl], i) => `<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${val}</div><div class="d">${dl}</div><div class="s">${esc(sub[i])}</div></div>`).join('') + (d.tiles.ok ? '' : `<div class="kpi" style="grid-column:1/-1">${perr(d.tiles)}</div>`);
   }
 
   function paintDashboardNotice({ d, o }) {
     const n = $('#dNotice');
-    if (o && o.cur === 0 && d.period !== 'all') { n.classList.remove('hide'); n.innerHTML = `<b>${htmlMsg("dash-view.no_orders", { v0: PERIOD_LABEL[d.period].toLowerCase() })}</b> ${htmlMsg("dash-view.this_org_s_order_history_is_mostly_older")} <button data-v="${WIDER[d.period]}">${htmlMsg("dash-view.show", { v2: PERIOD_LABEL[WIDER[d.period]].toLowerCase() })}</button>`; n.querySelector('button').onclick = (e) => $(`#period [data-v="${e.target.dataset.v}"]`).click(); }
+    if (S.dtab === 'orders' && o?.cur === 0 && d.period !== 'all') { n.classList.remove('hide'); n.innerHTML = `<b>${htmlMsg("dash-view.no_orders", { v0: PERIOD_LABEL[d.period].toLowerCase() })}</b> ${htmlMsg("dash-view.this_org_s_order_history_is_mostly_older")} <button data-v="${WIDER[d.period]}">${htmlMsg("dash-view.show", { v2: PERIOD_LABEL[WIDER[d.period]].toLowerCase() })}</button>`; n.querySelector('button').onclick = (e) => $(`#period [data-v="${e.target.dataset.v}"]`).click(); }
     else if (d.currency?.mode === 'unknown') { n.classList.remove('hide'); n.textContent = msg("dash-view.org_currency_settings_unavailable_converted_monetary_summaries_are"); }
     else n.classList.add('hide');
   }
@@ -163,7 +169,7 @@ export function createDashView(page) {
     const { ca, caSt, meas, ontime, noProv } = carrierMeasures({ d });
     const carrier = ca ? stats([[msg("dash-view.shipments"), num(ca.total), ''], [msg("dash-view.on_time"), meas ? pct(ontime / meas) : '—', meas ? `${num(meas)} measured` : msg("dash-view.not_measurable")], [msg("dash-view.delivered"), num(ca.withActual), msg("dash-view.with_a_delivery_date")]]) +
       hbars(ca.list.map((c) => ({ key: c.key, n: c.n, s: c.measured ? msg("dash-view.on_time_2", { v0: pct(c.onTime / c.measured) }) : '', tip: c.transitP50 != null ? `<div class='r'><span>${htmlMsg("dash-view.typical_transit")}</span><span>${c.transitP50.toFixed(1)} d</span></div>` : '' })), { unit: 'Shipments', share: false }) +
-      (Object.keys(caSt).length ? `<div class="sb" style="padding:var(--sp-6) 0 0">${stackBar(msg("dash-view.by_status"), Object.entries(caSt).map(([key, n]) => ({ key, n })))}</div>` : '') +
+      (Object.keys(caSt).length ? `<div class="sb" style="padding:var(--sp-6) 0 0">${stackBar('carrier-status', msg("dash-view.by_status"), Object.entries(caSt).map(([key, n]) => ({ key, n })))}</div>` : '') +
       carrierNotice(ca, noProv) : na('Shipment');
     return { ca, carrier };
   }
@@ -212,8 +218,14 @@ export function createDashView(page) {
   }
 
   function openBalanceTable({ longDate }, x, doc, empty) {
-    return x.top.length ? `<table class="score acctrank"><thead><tr><th></th><th>${htmlMsg("dash-view.order")}</th><th>${htmlMsg("dash-view.status")}</th><th class="num">${doc}s</th><th class="num">${htmlMsg("dash-view.total", { v1: doc })}</th><th class="num">${htmlMsg("dash-view.open_balance")}</th><th class="num">Created</th></tr></thead><tbody>${x.top.map((r, i) =>
-        `<tr${r.id ? ` data-order="${esc(r.id)}" tabindex="0" title="${htmlMsg("extra.openOrder", { n: r.number || '' })}"` : ''}><td>${i + 1}</td><td><b>${esc(r.number || r.id || '—')}</b></td><td>${r.status ? pill(r.status) : '<span class="muted">—</span>'}</td><td class="num">${num(r.docs)}</td><td class="num">${money(r.total)}</td><td class="num"><b>${money(r.balance)}</b></td><td class="num muted">${longDate(r.at)}</td></tr>`).join('')}</tbody></table>${x.orders > x.top.length ? `<div class="note">${htmlMsg("dash-view.top_of_orders_by_open_balance", { v0: x.top.length, v1: num(x.orders) })}</div>` : ''}` : `<div class="empty" style="padding:var(--sp-3) 0">${empty}</div>`;
+    if (!x.top.length) return `<div class="empty" style="padding:var(--sp-3) 0">${empty}</div>`;
+    const rows = x.top.map((r, i) => {
+      const attrs = r.id ? ` data-order="${esc(r.id)}" tabindex="0" title="${htmlMsg("extra.openOrder", { n: r.number || '' })}"` : '';
+      const status = r.status ? pill(r.status) : '<span class="muted">—</span>';
+      return `<tr${attrs}><td>${i + 1}</td><td><b class="record-link">${esc(r.number || r.id || '—')}</b></td><td>${status}</td><td class="num">${num(r.docs)}</td><td class="num">${money(r.total)}</td><td class="num"><b>${money(r.balance)}</b></td><td class="num muted">${longDate(r.at)}</td></tr>`;
+    }).join('');
+    const note = x.orders > x.top.length ? `<div class="note">${htmlMsg("dash-view.top_of_orders_by_open_balance", { v0: x.top.length, v1: num(x.orders) })}</div>` : '';
+    return `<table class="score acctrank"><thead><tr><th></th><th>${htmlMsg("dash-view.order")}</th><th>${htmlMsg("dash-view.status")}</th><th class="num">${doc}s</th><th class="num">${htmlMsg("dash-view.total", { v1: doc })}</th><th class="num">${htmlMsg("dash-view.open_balance")}</th><th class="num">Created</th></tr></thead><tbody>${rows}</tbody></table>${note}`;
   }
 
   function openBalanceCsv(x) {
@@ -251,7 +263,7 @@ export function createDashView(page) {
     const cs = dp(d.cases);
     const blankType = (cs?.type || []).find((r) => r.key === '(blank)')?.n || 0;
     const cases = cs ? stats([[msg("dash-view.cases_created"), num(cs.count.cur), mdelta(cs.count.cur, cs.count.prev)], [msg("dash-view.time_to_close"), dur(cs.close.p50), `typical · ${num(cs.close.n)} closed`]]) +
-      `<div class="sb" style="padding:0;gap:var(--sp-7)">${cs.origin.length ? stackBar(msg("dash-view.by_origin"), cs.origin) : ''}${cs.status.length ? stackBar(msg("dash-view.by_status"), cs.status) : ''}</div>` +
+      `<div class="sb" style="padding:0;gap:var(--sp-7)">${cs.origin.length ? stackBar('case-origin', msg("dash-view.by_origin"), cs.origin) : ''}${cs.status.length ? stackBar('case-status', msg("dash-view.by_status"), cs.status) : ''}</div>` +
       H(msg("dash-view.by_type")) + hbars(cs.type.map((r) => ({ ...r, key: r.key === '(blank)' ? '(no type)' : r.key })), { color: 'var(--d6)', unit: 'Cases' }) +
       (blankType && cs.count.cur ? `<div class="note">${htmlMsg("dash-view.of_cases_have_no_type_so_the_type", { v0: pct(blankType / cs.count.cur) })}</div>` : '') : na('Case');
     return { cs, cases };
@@ -288,11 +300,12 @@ export function createDashView(page) {
   }
 
   function fulfillmentPanels({ d, speed, sp, foAge, kv, oa, locTable, locs, rbl, groups, lg, carrier, ca }) {
+    const status = dp(d.foStatus) || [], statusDonut = donutBody({ id: 'fulfillment-status', title: msg("dash-view.fulfillment_orders_by_status"), noun: msg("dash-view.fulfillment_orders"), list: status, color: statusColor });
     return `<div class="sect">${htmlMsg("dash-view.fulfillment")} <span>${htmlMsg("dash-view.fulfillmentorder_location_shipment")}</span></div>` +
           panel('pSpeed', msg("dash-view.fulfillment_speed"), "FulfillmentOrder.CreatedDate \u00b7 ClosedDate", perrD(d.speed) + speed, sp && { cols: ['measure', 'bucket', 'fos'], rows: [...sp.route.hist.map((r) => ['order→routed', r.key, r.n]), ...sp.close.hist.map((r) => ['routed→closed', r.key, r.n])] }, 'span2', AGENT) +
           panel('pFoAge', msg("dash-view.open_fulfillment_backlog"), msg("dash-view.fulfillmentorder_age_now"), perrD(d.speed) + foAge, kv(oa), '', AGENT) +
           panel('pLocations', msg("dash-view.location_scorecard"), msg("dash-view.fulfillmentorder_by_fulfilledfromlocation"), perrD(d.locations, d.speed) + locTable, { cols: ['location', 'type', 'fos', 'fulfilled', 'rejected', 'cancelled', 'open', 'route_p50_hours'], rows: locs.map((x) => [x.name, x.type, x.total, x.fulfilled, x.rejected, x.cancelled, x.open, rbl[x.name]?.toFixed(2)]) }, 'span3', AGENT) +
-          panel('pFulfill', msg("dash-view.fulfillment"), 'FulfillmentOrder', perrD(d.foStatus, d.foMix) + `<div class="sb" style="padding:0;gap:var(--sp-8)">${stackBar(msg("dash-view.fulfillment_orders_by_status"), dp(d.foStatus) || [])}<div><h3><span>${htmlMsg("dash-view.shipped_from")}</span></h3>${hbars(dp(d.foMix), { color: 'var(--d3)', unit: 'Fulfillment orders' })}</div></div>`, kv([...(dp(d.foStatus) || []).map((r) => ({ key: 'status: ' + r.key, n: r.n })), ...(dp(d.foMix) || []).map((r) => ({ key: 'from: ' + r.key, n: r.n }))]), '', AGENT) +
+          panel('pFulfill', msg("dash-view.fulfillment"), 'FulfillmentOrder', perrD(d.foStatus, d.foMix) + `${statusDonut ? `<div class="dn-body">${statusDonut}</div>` : `<div class="empty">${htmlMsg("charts.nothing_in_this_period")}</div>`}<div><h3 class="dh"><span>${htmlMsg("dash-view.shipped_from")}</span></h3>${hbars(dp(d.foMix), { color: 'var(--d3)', unit: 'Fulfillment orders' })}</div>`, kv([...status.map((r) => ({ key: 'status: ' + r.key, n: r.n })), ...(dp(d.foMix) || []).map((r) => ({ key: 'from: ' + r.key, n: r.n }))]), '', AGENT) +
           panel('pLocGroups', msg("dash-view.location_groups"), 'LocationGroupAssignment', perrD(d.locGroups) + groups, { cols: ['group', 'locations', 'fos'], rows: lg.map((r) => [r.key, r.locations, r.n]) }, '', AGENT) +
           panel('pCarrier', msg("dash-view.carrier_performance"), "Shipment.Provider", perrD(d.carriers) + carrier, ca && { cols: ['carrier', 'shipments', 'delivered', 'measured', 'on_time', 'transit_p50_days'], rows: ca.list.map((c) => [c.key, c.n, c.delivered, c.measured, c.onTime, c.transitP50]) }, '', AGENT);
   }
@@ -306,14 +319,15 @@ export function createDashView(page) {
 
   function servicePanels({ d, kv, exAge, ea, er, cases, cs }) {
     return `<div class="sect">${htmlMsg("dash-view.exceptions_amp_service")} <span>${htmlMsg("dash-view.processexception_case")}</span></div>` +
-          panel('pExCat', msg("dash-view.exceptions_by_category"), "ProcessException.Category", perrD(d.exCategory, d.exStatus) + hbars(dp(d.exCategory), { color: 'var(--d4)', unit: 'Exceptions' }) + (dp(d.exStatus)?.length ? `<div class="sb" style="padding:var(--sp-7) 0 0">${stackBar(msg("dash-view.by_status"), dp(d.exStatus))}</div>` : ''), kv(dp(d.exCategory)), '', AGENT) +
+          panel('pExCat', msg("dash-view.exceptions_by_category"), "ProcessException.Category", perrD(d.exCategory, d.exStatus) + hbars(dp(d.exCategory), { color: 'var(--d4)', unit: 'Exceptions' }) + (dp(d.exStatus)?.length ? `<div class="sb" style="padding:var(--sp-7) 0 0">${stackBar('exception-status', msg("dash-view.by_status"), dp(d.exStatus))}</div>` : ''), kv(dp(d.exCategory)), '', AGENT) +
           panel('pExAge', msg("dash-view.exception_age_resolution"), 'ProcessException', perrD(d.exAge, d.exResolve) + exAge, { cols: ['kind', 'name', 'value'], rows: [...ea.map((r) => ['open age', r.key, r.n]), ...(er?.byCategory || []).map((r) => ['resolve p50 hours', r.key, r.n?.toFixed(2)])] }, '', AGENT) +
           panel('pCases', msg("dash-view.customer_service"), 'Case', perrD(d.cases) + cases, cs && { cols: ['kind', 'name', 'cases'], rows: [...cs.type.map((r) => ['type', r.key, r.n]), ...cs.status.map((r) => ['status', r.key, r.n]), ...cs.origin.map((r) => ['origin', r.key, r.n])] }, '', AGENT);
   }
 
   function returnsPanels({ grainWord, d, rb, kv, retDays, rdays, retChannel, retOut, ro }) {
+    const status = dp(d.retStatus) || [], statusDonut = donutBody({ id: 'return-status', title: msg("dash-view.return_orders_by_status"), noun: msg("dash-view.returns"), list: status, color: statusColor });
     return `<div class="sect">${htmlMsg("dash-view.returns")} <span>${htmlMsg("dash-view.returnorder_returnorderlineitem_orderitemsummary")}</span></div>` +
-          panel('pRetTime', msg("dash-view.returns_per", { v0: grainWord }), "ReturnOrder.CreatedDate", perrD(d.returnsSeries, d.retStatus) + '<div class="colwrap"></div>' + (dp(d.retStatus)?.length ? `<div class="sb" style="padding:var(--sp-5) 0 0">${stackBar(msg("dash-view.return_orders_by_status"), dp(d.retStatus))}</div>` : ''), { cols: ['bucket', 'returns'], rows: rb.map((b) => [b.key, b.n]) }, '', AGENT) +
+          panel('pRetTime', msg("dash-view.returns_per", { v0: grainWord }), "ReturnOrder.CreatedDate", perrD(d.returnsSeries, d.retStatus) + '<div class="colwrap"></div>' + (statusDonut ? `<div class="dn-body">${statusDonut}</div>` : ''), { cols: ['bucket', 'returns'], rows: rb.map((b) => [b.key, b.n]) }, '', AGENT) +
           panel('pRetWhy', msg("dash-view.return_drivers"), "ReturnOrderLineItem.ReasonForReturn \u00b7 units", perrD(d.retReasons) + hbars(dp(d.retReasons), { color: 'var(--d4)', unit: 'Units returned' }), kv(dp(d.retReasons)), '', AGENT) +
           panel('pRetSku', msg("dash-view.most_returned_products"), "ReturnOrderLineItem.Product2 \u00b7 units", perrD(d.retProducts) + hbars(dp(d.retProducts), { unit: 'Units returned' }), kv(dp(d.retProducts)), '', AGENT) +
           panel('pRetDays', msg("dash-view.days_to_return"), msg("dash-view.ordereddate_returnorder_createddate"), perrD(d.retDays) + retDays, rdays && kv(rdays.hist), '', AGENT) +
@@ -323,10 +337,14 @@ export function createDashView(page) {
 
   function renderDash() { keepFocus(paintDash); }
   function paintDash() {
-    const d = S.dash, t = dp(d.tiles) || {}, fmtD = (x) => new Date(x).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' });
-    const { o } = paintDashboardTiles({ d, t, fmtD });
-
-    paintDashboardNotice({ d, o });
+    const d = S.dash, t = dp(d.tiles) || {};
+    $('#dataMapBtn').disabled = false;
+    paintAnalyticsPeriod(d);
+    paintOrdersTiles(d, t);
+    paintDashboardNotice({ d, o: t.orders });
+    const counts = { customers: dp(d.customers)?.count.cur, fulfillment: t.fos?.cur, service: t.exceptions?.cur,
+      returns: t.returns?.cur, products: dp(d.prodTotals)?.cur?.n };
+    for (const [view, count] of Object.entries(counts)) $(`#mode [data-m="${view}"] small`).textContent = count == null ? '' : num(count);
 
     const grainWord = { hour: 'hour', day: 'day', month: 'month' }[d.grain];
     const ob = buckets(dp(d.ordersSeries), d.grain, d.from), rb = buckets(dp(d.returnsSeries), d.grain, d.from);
@@ -369,11 +387,10 @@ export function createDashView(page) {
       products: () => productsView(d),
       policies: () => policiesView(),
     };
-    if (!views[S.dtab]) S.dtab = 'orders';
-    const cu = dp(d.customers), count = { orders: o?.cur, customers: cu?.count.cur, fulfillment: t.fos?.cur, payments: null, service: t.exceptions?.cur, returns: t.returns?.cur, products: dp(d.prodTotals)?.cur?.n };
-    $('#dTabs').innerHTML = DOMAINS.map(([k, label], i) => `<button role="tab" data-t="${k}" class="${k === S.dtab ? 'on' : ''}" aria-selected="${k === S.dtab}" title="${label} (${i + 1})">${label}${count[k] != null ? `<small>${num(count[k])}</small>` : ''}</button>`).join('');
     $('#dGrid').className = `dgrid${S.dtab === 'customers' ? ' c2' : ''}`;
     $('#dGrid').innerHTML = views[S.dtab]();
+    wireDonutLegend($('#dGrid'));
+    wireStackLegends($('#dGrid'));
     if ($('#pOrders')) columns($('#pOrders .colwrap'), ob, { unit: 'Orders' });
     if ($('#pRetTime')) columns($('#pRetTime .colwrap'), rb, { color: 'var(--d4)', unit: 'Returns', h: 150 });
     for (const [sel, list, opt] of charts) if ($(sel)) columns($(sel), list, opt);
@@ -386,11 +403,10 @@ export function createDashView(page) {
     $('#dGrid').querySelectorAll('[data-prod]').forEach((r) => r.onclick = () => openProduct(r.dataset.prod, r.dataset.pname));
   }
   function setDTab(k) {
-    if (k === S.dtab || !DOMAINS.some(([x]) => x === k)) return;
-    S.dtab = k; history.replaceState(null, '', `#dashboard/${k}`); hideDTip();
+    if (k === S.dtab) return;
+    S.dtab = k; hideDTip();
     if (S.dash) { renderDash(); $('#dash').scrollTop = 0; }
   }
-  $('#dTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) setDTab(b.dataset.t); };
   // Policies tab: the org's return, cancel and adjustment policies (custom objects from org/policies) and which store uses
   // which. OM Service Console checks its actions against them; here they're only read. Read once, not with the period (Refresh
   // drops it). Each policy is reusable: a store's assignment names one of each kind, and the rest take the kind's default.
@@ -401,36 +417,108 @@ export function createDashView(page) {
     (DEMO ? Promise.resolve(demoPolicies()) : j('/api/policies')).then((r) => { S.policyBook = { ok: true, data: r }; }, (e) => { S.policyBook = { ok: false, error: e.message || String(e) }; })
       .finally(() => { policyBusy = false; if (S.mode === 'dashboard' && S.dtab === 'policies' && S.dash) renderDash(); });
   }
-  const POLICY_TYPES = [['return', msg("dash-view.return_policies"), msg("dash-view.return_policy")], ['cancel', msg("dash-view.cancel_policies"), msg("dash-view.cancel_policy")], ['adjust', msg("dash-view.adjustment_policies"), msg("dash-view.adjustment_policy")]];
-  const policyRuleText = (p) => p.kind === 'return' ? (p.days == null ? msg("dash-view.any_time") : msg("dash-view.within_days_of", { v0: num(p.days), v1: p.from === 'order' ? msg("dash-view.the_order") : 'delivery' }))
-    : p.kind === 'cancel' ? (p.hours == null ? msg("dash-view.until_items_ship") : msg("dash-view.within_hours_of_the_order", { v0: num(p.hours) }))
-    : ([p.maxPercent != null && msg("dash-view.of_products", { v0: p.maxPercent }), p.maxAmount != null && money(p.maxAmount, p.currency)].filter(Boolean).join(' or ') || msg("dash-view.any_size")) + (p.maxPercent != null || p.maxAmount != null ? msg("dash-view.per_order_all_discounts_together") : '');
+  const POLICY_TYPES = [
+    ['return', msg("dash-view.return_policies"), msg("dash-view.return_policy")],
+    ['cancel', msg("dash-view.cancel_policies"), msg("dash-view.cancel_policy")],
+    ['adjust', msg("dash-view.adjustment_policies"), msg("dash-view.adjustment_policy")],
+  ];
+  function policyRuleText(p) {
+    if (p.kind === 'return') {
+      if (p.days == null) return msg("dash-view.any_time");
+      const days = { v0: num(p.days) };
+      return p.from === 'order' ? msg("dash-view.return_within_days_of_order", days) : msg("dash-view.return_within_days_of_delivery", days);
+    }
+    if (p.kind === 'cancel') {
+      return p.hours == null ? msg("dash-view.until_items_ship") : msg("dash-view.within_hours_of_the_order", { v0: num(p.hours) });
+    }
+    if (p.maxPercent != null && p.maxAmount != null) {
+      return msg("dash-view.adjustment_percent_or_amount", { v0: p.maxPercent, v1: money(p.maxAmount, p.currency) });
+    }
+    if (p.maxPercent != null) return msg("dash-view.adjustment_percent", { v0: p.maxPercent });
+    if (p.maxAmount != null) return msg("dash-view.adjustment_amount", { v0: money(p.maxAmount, p.currency) });
+    return msg("dash-view.any_size");
+  }
+  function policyUnavailable(book, data) {
+    const error = perr(book);
+    if (!data) return error;
+    const why = {
+      hidden: `<b>${htmlMsg("dash-view.this_org_has_policies_but_you_can_t")}</b> ${htmlMsg("dash-view.om_service_console_refuses_the_returns_cancels_and")} <b>${htmlMsg("dash-view.om_policies_read")}</b> ${htmlMsg("dash-view.permission_set_ask_an_admin_for_it")}`,
+      unknown: `${htmlMsg("dash-view.the_policy_objects_can_t_be_read_and")} <b>${htmlMsg("dash-view.om_policies_read")}</b>.`,
+      none: `${htmlMsg("dash-view.deploy")} <b>org/policies</b> ${htmlMsg("dash-view.and_give_agents")} <b>${htmlMsg("dash-view.om_policies_read")}</b>${htmlMsg("dash-view.until_then_om_service_console_checks_no_policy")}`,
+    };
+    const unavailable = data.state === 'none' ? na(msg("dash-view.the_policy_objects")) : '';
+    return error + unavailable + `<div class="note">${why[data.state] || why.none}</div>`;
+  }
+  function policyRow(p, stores) {
+    const badge = p.isDefault ? ` <span class="pill"><s style="background:var(--signal-fill)"></s>${htmlMsg("dash-view.default_2")}</span>` : '';
+    const enforcement = p.enforce === 'warn' ? msg("dash-view.warns") : msg("dash-view.blocks");
+    const defaultScope = p.isDefault ? msg("dash-view.every_store_without_its_own") : '';
+    const appliesTo = [defaultScope, ...stores].filter(Boolean).join(', ') || msg("dash-view.no_store_yet");
+    return `<tr style="cursor:default" title="${esc(p.description || '')}"><td><b>${esc(p.name || p.id)}</b>${badge}</td><td>${esc(policyRuleText(p))}</td><td>${enforcement}</td><td class="muted">${esc(appliesTo)}</td></tr>`;
+  }
+  function policyKind([kind, title, object], book, assignments) {
+    const list = book[kind];
+    if (list == null) return { title, object, body: na(object), csv: null };
+    if (!list.length) {
+      const empty = `<div class="empty" style="padding:var(--sp-3) 0">${htmlMsg("dash-view.no_active_policy_nothing_is_checked")}</div>`;
+      return { title, object, body: empty, csv: null };
+    }
+    // A default also covers the stores whose assignment leaves its kind blank.
+    const policies = list.map((p) => ({
+      policy: p,
+      stores: assignments.filter((a) => a[kind] ? a[kind].slice(0, 15) === p.id.slice(0, 15) : p.isDefault).map((a) => a.store || a.storeId),
+    }));
+    const rows = policies.map(({ policy, stores }) => policyRow(policy, stores)).join('');
+    const table = `<table class="score"><thead><tr><th>${htmlMsg("dash-view.policy")}</th><th>${htmlMsg("dash-view.rule")}</th><th>${htmlMsg("dash-view.when_broken")}</th><th>${htmlMsg("dash-view.applies_to")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const defaults = list.filter((p) => p.isDefault).length;
+    let note = '';
+    if (!defaults) note = `<div class="note">${htmlMsg("dash-view.no_default_a_store_without_an_assignment_has")}</div>`;
+    if (defaults > 1) note = `<div class="note">${htmlMsg("dash-view.more_than_one_default_the_first_by_name")}</div>`;
+    const csv = {
+      cols: ['policy', 'rule', 'enforcement', 'default', 'stores'],
+      rows: policies.map(({ policy: p, stores }) => [p.name, policyRuleText(p), p.enforce, p.isDefault, stores.join('; ')]),
+    };
+    return { title, object, body: table + note, csv };
+  }
+  function policyAssignmentName(book, kind, id) {
+    if (!id) return 'default';
+    return (book[kind] || []).find((p) => p.id.slice(0, 15) === id.slice(0, 15))?.name || msg("dash-view.inactive_or_deleted");
+  }
+  function policyAssignmentRow(book, assignment) {
+    const cells = POLICY_TYPES.map(([kind]) => {
+      const id = assignment[kind];
+      const name = id ? esc(policyAssignmentName(book, kind, id)) : `<span class="muted">${htmlMsg("dash-view.default")}</span>`;
+      return `<td>${name}</td>`;
+    }).join('');
+    return `<tr style="cursor:default"><td><b>${esc(assignment.store || assignment.storeId)}</b></td>${cells}</tr>`;
+  }
+  function policyAssignmentsPanel(book, assignments) {
+    let body = `<div class="empty" style="padding:var(--sp-3) 0">${htmlMsg("dash-view.no_store_has_its_own_policies_every_store")}</div>`;
+    let csv = null;
+    if (assignments.length) {
+      const rows = assignments.map((assignment) => policyAssignmentRow(book, assignment)).join('');
+      body = `<table class="score"><thead><tr><th>${htmlMsg("dash-view.store")}</th><th>${htmlMsg("dash-view.return")}</th><th>${htmlMsg("dash-view.cancel")}</th><th>${htmlMsg("dash-view.adjustment")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+      csv = {
+        cols: ['store', 'return', 'cancel', 'adjustment'],
+        rows: assignments.map((a) => [a.store, ...POLICY_TYPES.map(([kind]) => policyAssignmentName(book, kind, a[kind]))]),
+      };
+    }
+    const note = `<div class="note">${htmlMsg("dash-view.a_kind_left_blank_or_a_store_not")}</div>`;
+    return panel('pPolAssign', msg("dash-view.store_assignments"), msg("dash-view.store_policy_assignment"), body + note, csv, 'span3', AGENT);
+  }
   function policiesView() {
     loadPolicies();
     const sect = `<div class="sect">${htmlMsg("dash-view.policies")} <span>${htmlMsg("dash-view.returns_cancellations_adjustments_store_assignments")}</span></div>`;
     if (!S.policyBook) return sect + panel('pPolicy', msg("dash-view.policies"), 'org/policies', `<div class="empty" style="padding:var(--sp-3) 0">${htmlMsg("dash-view.reading_the_policies")}</div>`, null, 'span3');
-    const b = dp(S.policyBook);
-    const why = { hidden: `<b>${htmlMsg("dash-view.this_org_has_policies_but_you_can_t")}</b> ${htmlMsg("dash-view.om_service_console_refuses_the_returns_cancels_and")} <b>${htmlMsg("dash-view.om_policies_read")}</b> ${htmlMsg("dash-view.permission_set_ask_an_admin_for_it")}`,
-      unknown: `${htmlMsg("dash-view.the_policy_objects_can_t_be_read_and")} <b>${htmlMsg("dash-view.om_policies_read")}</b>.`,
-      none: `${htmlMsg("dash-view.deploy")} <b>${'org/policies'}</b> ${htmlMsg("dash-view.and_give_agents")} <b>${htmlMsg("dash-view.om_policies_read")}</b>${htmlMsg("dash-view.until_then_om_service_console_checks_no_policy")}` };
-    if (!b?.available) return sect + panel('pPolicy', msg("dash-view.policies"), 'org/policies', perr(S.policyBook) + (b ? (b.state === 'none' ? na(msg("dash-view.the_policy_objects")) : '') + `<div class="note">${why[b.state] || why.none}</div>` : ''), null, 'span3');
-    // A default also covers the stores whose assignment leaves its kind blank.
-    const as = b.assignments || [], stores = (k, p) => as.filter((a) => (a[k] ? a[k].slice(0, 15) === p.id.slice(0, 15) : p.isDefault)).map((a) => a.store || a.storeId);
-    const nameText = (k, id) => (id ? (b[k] || []).find((p) => p.id.slice(0, 15) === id.slice(0, 15))?.name || msg("dash-view.inactive_or_deleted") : 'default');
-    const nameOf = (k, id) => (id ? esc(nameText(k, id)) : `<span class="muted">${htmlMsg("dash-view.default")}</span>`);
-    const kind = ([k, title, obj]) => {
-      const list = b[k];
-      const body = list == null ? na(obj) : !list.length ? `<div class="empty" style="padding:var(--sp-3) 0">${htmlMsg("dash-view.no_active_policy_nothing_is_checked")}</div>`
-        : `<table class="score"><thead><tr><th>${htmlMsg("dash-view.policy")}</th><th>${htmlMsg("dash-view.rule")}</th><th>${htmlMsg("dash-view.when_broken")}</th><th>${htmlMsg("dash-view.applies_to")}</th></tr></thead><tbody>${list.map((p) => { const st = stores(k, p);
-        return `<tr style="cursor:default" title="${esc(p.description || '')}"><td><b>${esc(p.name || p.id)}</b>${p.isDefault ? ` <span class="pill"><s style="background:var(--signal)"></s>${htmlMsg("dash-view.default_2")}</span>` : ''}</td><td>${esc(policyRuleText(p))}</td><td>${p.enforce === 'warn' ? msg("dash-view.warns") : msg("dash-view.blocks")}</td><td class="muted">${esc([p.isDefault ? msg("dash-view.every_store_without_its_own") : '', ...st].filter(Boolean).join(', ') || msg("dash-view.no_store_yet"))}</td></tr>`; }).join('')}</tbody></table>`
-          + (list.length && !list.some((p) => p.isDefault) ? `<div class="note">${htmlMsg("dash-view.no_default_a_store_without_an_assignment_has")}</div>` : '') + (list.filter((p) => p.isDefault).length > 1 ? `<div class="note">${htmlMsg("dash-view.more_than_one_default_the_first_by_name")}</div>` : '');
-      return [title, obj, body, list?.length ? { cols: ['policy', 'rule', 'enforcement', 'default', 'stores'], rows: list.map((p) => [p.name, policyRuleText(p), p.enforce, p.isDefault, stores(k, p).join('; ')]) } : null];
-    };
-    const [ret, can, adj] = POLICY_TYPES.map(kind);
-    const assign = as.length ? `<table class="score"><thead><tr><th>${htmlMsg("dash-view.store")}</th><th>${htmlMsg("dash-view.return")}</th><th>${htmlMsg("dash-view.cancel")}</th><th>${htmlMsg("dash-view.adjustment")}</th></tr></thead><tbody>${as.map((a) => `<tr style="cursor:default"><td><b>${esc(a.store || a.storeId)}</b></td>${POLICY_TYPES.map(([k]) => `<td>${nameOf(k, a[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`
-      : `<div class="empty" style="padding:var(--sp-3) 0">${htmlMsg("dash-view.no_store_has_its_own_policies_every_store")}</div>`;
-    return sect + panel('pPolReturn', ret[0], ret[1], ret[2], ret[3], 'span3', AGENT) + panel('pPolCancel', can[0], can[1], can[2], can[3], 'span3', AGENT) + panel('pPolAdjust', adj[0], adj[1], adj[2], adj[3], 'span3', AGENT) + panel('pPolAssign', msg("dash-view.store_assignments"), msg("dash-view.store_policy_assignment"), assign + `<div class="note">${htmlMsg("dash-view.a_kind_left_blank_or_a_store_not")}</div>`,
-      as.length ? { cols: ['store', 'return', 'cancel', 'adjustment'], rows: as.map((a) => [a.store, ...POLICY_TYPES.map(([k]) => nameText(k, a[k]))]) } : null, 'span3', AGENT);
+    const book = dp(S.policyBook);
+    if (!book?.available) return sect + panel('pPolicy', msg("dash-view.policies"), 'org/policies', policyUnavailable(S.policyBook, book), null, 'span3');
+    const assignments = book.assignments || [];
+    const [returns, cancels, adjustments] = POLICY_TYPES.map((kind) => policyKind(kind, book, assignments));
+    return sect +
+      panel('pPolReturn', returns.title, returns.object, returns.body, returns.csv, 'span3', AGENT) +
+      panel('pPolCancel', cancels.title, cancels.object, cancels.body, cancels.csv, 'span3', AGENT) +
+      panel('pPolAdjust', adjustments.title, adjustments.object, adjustments.body, adjustments.csv, 'span3', AGENT) +
+      policyAssignmentsPanel(book, assignments);
   }
 
   // Customers tab: who ordered in the period, the accounts worth the most, and the ones that return the most.
@@ -447,7 +535,15 @@ export function createDashView(page) {
       [msg("dash-view.orders_per_customer"), n ? (cu.orders / n).toFixed(1) : '—', `${num(cu.orders)} orders`],
       [msg("dash-view.top_10_share"), spend ? pct(top10 / spend) : '—', `${money(top10)} of ${money(spend)}`]]);
     const kind = cu.kind?.length ? `<div class="two"><div>${H(msg("dash-view.customer_type_accounts"))}${hbars(cu.kind, { color: 'var(--d6)', unit: 'Customers' })}</div><div>${H(msg("dash-view.customer_type_spend"))}${hbars(cu.kind.map((r) => ({ ...r, n: r.v })), { color: 'var(--d3)', fmt: money, unit: 'Spend' })}</div></div>` : '';
-    const table = (list, cols) => list.length ? `<table class="score acctrank"><thead><tr><th></th><th>Account</th>${cols.map(([h]) => `<th class="num">${h}</th>`).join('')}</tr></thead><tbody>${list.map((r, i) => `<tr data-acct="${esc(r.id)}" tabindex="0" title="${htmlMsg("dash-view.open_2", { v1: r.name })}"><td>${i + 1}</td><td><b>${esc(r.name)}</b></td>${cols.map(([, f]) => `<td class="num">${f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<div class="empty" style="padding:var(--sp-3) 0">${htmlMsg("dash-view.no_orders_with_an_account_in_this_period")}</div>`;
+    const table = (list, cols) => {
+      if (!list.length) return `<div class="empty" style="padding:var(--sp-3) 0">${htmlMsg("dash-view.no_orders_with_an_account_in_this_period")}</div>`;
+      const headings = cols.map(([h]) => `<th class="num">${h}</th>`).join('');
+      const rows = list.map((r, i) => {
+        const cells = cols.map(([, format]) => `<td class="num">${format(r)}</td>`).join('');
+        return `<tr data-acct="${esc(r.id)}" tabindex="0" title="${htmlMsg("dash-view.open_2", { v1: r.name })}"><td>${i + 1}</td><td><b class="record-link">${esc(r.name)}</b></td>${cells}</tr>`;
+      }).join('');
+      return `<table class="score acctrank"><thead><tr><th></th><th>Account</th>${headings}</tr></thead><tbody>${rows}</tbody></table>`;
+    };
     const rate = (r) => r.spend ? pct1(r.returned / r.spend) : r.returned ? '—' : '0%';
     const rets = (r) => r.returns ? `${num(r.returns)} <span class="muted">· ${money(r.returned)}</span>` : `<span class="muted">${htmlMsg("dash-view.none")}</span>`;
     const shop = [[msg("dash-view.orders"), (r) => num(r.orders)], [msg("dash-view.spend"), (r) => money(r.spend)], [msg("dash-view.share"), (r) => spend ? pct1(r.spend / spend) : '—'], [msg("dash-view.returns"), rets], [msg("dash-view.return_rate"), rate]];
@@ -464,55 +560,89 @@ export function createDashView(page) {
   }
   // Products tab: what sold, what earned, what gets cancelled or returned, and what's waiting to ship. No customer data.
   // A row with a product Id opens that product on the console's inventory map (the product search view).
-  function productsView(d) {
-    const sect = `<div class="sect">${htmlMsg("dash-view.products")} <span>${htmlMsg("dash-view.orderitemsummary_product2_fulfillmentorderlineitem")}</span></div>`;
-    const T = dp(d.prodTotals), tc = T?.cur || {}, tp = T?.prev, top = dp(d.prodTop), rev = dp(d.prodRevenue), fam = dp(d.prodFamily), dem = dp(d.prodDemand);
-    const none = (s) => `<div class="empty" style="padding:var(--sp-3) 0">${s}</div>`;
-    const attrs = (r) => r.id ? ` data-prod="${esc(r.id)}" data-pname="${esc(r.key)}" tabindex="0" title="${htmlMsg("extra.showInventory", { name: r.key })}"` : ' style="cursor:default"';
-    const rateOf = (a, b) => (a == null ? '<span class="muted">—</span>' : `${num(a)} <small class="muted">${pct1(ratio(a, b))}</small>`);
-    const summary = T ? stats([
+  const productEmpty = (s) => `<div class="empty" style="padding:var(--sp-3) 0">${s}</div>`;
+  const productAttrs = (r) => r.id ? ` data-prod="${esc(r.id)}" data-pname="${esc(r.key)}" tabindex="0" title="${htmlMsg("extra.showInventory", { name: r.key })}"` : ' style="cursor:default"';
+  const productRateCell = (a, b) => (a == null ? '<span class="muted">—</span>' : `${num(a)} <small class="muted">${pct1(ratio(a, b))}</small>`);
+  function productSummary(T, tc, tp) {
+    if (!T) return na('OrderItemSummary');
+    return stats([
       [msg("dash-view.products_sold"), num(tc.n), mdelta(tc.n, tp?.n) || msg("dash-view.with_a_line_in_the_period")],
       [msg("dash-view.units_ordered"), num(tc.qo), mdelta(tc.qo, tp?.qo)],
       [msg("dash-view.product_revenue"), money(tc.amt), mdelta(tc.amt, tp?.amt)],
       [msg("dash-view.units_per_product"), tc.n ? (tc.qo / tc.n).toFixed(1) : '—', ''],
       [msg("dash-view.cancel_rate"), pct1(ratio(tc.qc, tc.qo)), mdelta(ratio(tc.qc, tc.qo), tp && ratio(tp.qc, tp.qo))],
       [msg("dash-view.return_rate"), pct1(ratio(tc.qr, tc.qo)), mdelta(ratio(tc.qr, tc.qo), tp && ratio(tp.qr, tp.qo))]]) +
-      `<div class="note">${htmlMsg("dash-view.product_lines_typecode_product_on_orders_placed_in")}</div>` : na('OrderItemSummary');
-    const units = tc.qo || (top?.top || []).reduce((s, r) => s + r.qo, 0);
-    const table = top ? (top.top.length ? `<table class="score acctrank"><thead><tr><th></th><th>${htmlMsg("dash-view.product")}</th><th class="num">${htmlMsg("dash-view.units")}</th><th class="num">${htmlMsg("dash-view.share")}</th>${top.revenue ? `<th class="num">${htmlMsg("dash-view.revenue")}</th>` : ''}<th class="num">Cancelled</th><th class="num">${htmlMsg("dash-view.returned")}</th></tr></thead><tbody>${top.top.map((r, i) =>
-    `<tr${attrs(r)}><td>${i + 1}</td><td><b>${esc(r.key)}</b></td><td class="num"><b>${num(r.qo)}</b></td><td class="num">${units ? pct1(r.qo / units) : '—'}</td>${top.revenue ? `<td class="num">${money(r.amt)}</td>` : ''}<td class="num">${rateOf(r.qc, r.qo)}</td><td class="num">${rateOf(r.qr, r.qo)}</td></tr>`).join('')}</tbody></table>
-    <div class="note">${htmlMsg("dash-view.top_10_of_products_by_units_ordered", { v2: num(top.products), v3: top.capped ? '+' : '', v4: top.top.some((r) => r.id) ? msg("dash-view.click_a_product_to_see_its_inventory_on") : '' })}</div>` : none(msg("dash-view.no_product_lines_in_this_period"))) : na('OrderItemSummary');
-    const rates = (k, label) => {
-      const list = top?.[k];
-      if (!top) return na('OrderItemSummary');
-      if (!list) return na('OrderItemSummary.Quantity' + englishText(label));
-      return hbars(list.map((r) => ({ key: r.key, n: r.n, s: `${num(r.units)} / ${num(r.ordered)}`, tip: `<div class='r'><span>${htmlMsg("dash-view.units_2", { v0: label.toLowerCase() })}</span><span>${num(r.units)}</span></div><div class='r'><span>${htmlMsg("dash-view.units_ordered")}</span><span>${num(r.ordered)}</span></div>` })),
-        { color: k === 'cancelRate' ? 'var(--red)' : 'var(--amber)', fmt: pct1, unit: `${label} rate`, share: false }) +
-        `<div class="note">${htmlMsg("dash-view.units_units_ordered_for_products_with_at_least", { v0: label.toLowerCase(), v1: num(top.floor) })}</div>`;
-    };
-    const revBody = rev ? hbars(rev.map((r) => ({ key: r.key, n: r.amt, s: `${num(r.qo)} units` })), { color: 'var(--green)', fmt: money, unit: 'Revenue', share: false }) : top && !top.revenue ? na("OrderItemSummary.TotalLineAmount") : na('OrderItemSummary');
-    const famBody = fam ? hbars(fam.map((r) => ({ key: r.key, n: r.qo, s: money(r.amt), tip: r.products != null ? `<div class='r'><span>${htmlMsg("dash-view.products")}</span><span>${num(r.products)}</span></div>` : '' })), { unit: 'Units ordered', share: false }) +
-      (fam.some((r) => r.key === '(no family)') ? `<div class="note">${htmlMsg("dash-view.products_without_a_family_are_grouped_as_no")}</div>` : '') : na("Product2.Family");
-    const demBody = dem ? stats([[msg("dash-view.units_open"), num(dem.units), msg("dash-view.on_open_fulfillment_orders")], [msg("dash-view.products"), num(dem.products), msg("dash-view.with_open_demand")], [msg("dash-view.fulfillment_orders"), num(dem.fos), msg("dash-view.open_with_product_lines")]]) +
-      (dem.list.length ? `<table class="score acctrank"><thead><tr><th></th><th>${htmlMsg("dash-view.product")}</th><th class="num">${htmlMsg("dash-view.units_open")}</th><th class="num">${htmlMsg("dash-view.share")}</th><th class="num">${htmlMsg("dash-view.fulfillment_orders")}</th></tr></thead><tbody>${dem.list.map((r, i) =>
-      `<tr${attrs(r)}><td>${i + 1}</td><td><b>${esc(r.key)}</b></td><td class="num"><b>${num(r.n)}</b></td><td class="num">${dem.units ? pct1(r.n / dem.units) : '—'}</td><td class="num">${num(r.fos)}</td></tr>`).join('')}</tbody></table>` : none(msg("dash-view.no_open_fulfillment_demand"))) +
-      `<div class="note">${htmlMsg("dash-view.a_snapshot_of_fulfillment_orders_open_now_not")}</div>` : na('FulfillmentOrderLineItem');
+      `<div class="note">${htmlMsg("dash-view.product_lines_typecode_product_on_orders_placed_in")}</div>`;
+  }
+  function productRankRow(r, i, units, revenue) {
+    const amount = revenue ? `<td class="num">${money(r.amt)}</td>` : '';
+    return `<tr${productAttrs(r)}><td>${i + 1}</td><td><b class="record-link">${esc(r.key)}</b></td><td class="num"><b>${num(r.qo)}</b></td><td class="num">${units ? pct1(r.qo / units) : '—'}</td>${amount}<td class="num">${productRateCell(r.qc, r.qo)}</td><td class="num">${productRateCell(r.qr, r.qo)}</td></tr>`;
+  }
+  function productRank(top, ordered) {
+    if (!top) return na('OrderItemSummary');
+    if (!top.top.length) return productEmpty(msg("dash-view.no_product_lines_in_this_period"));
+    const units = ordered || top.top.reduce((sum, r) => sum + r.qo, 0);
+    const revenue = top.revenue ? `<th class="num">${htmlMsg("dash-view.revenue")}</th>` : '';
+    const rows = top.top.map((r, i) => productRankRow(r, i, units, top.revenue)).join('');
+    return `<table class="score acctrank"><thead><tr><th></th><th>${htmlMsg("dash-view.product")}</th><th class="num">${htmlMsg("dash-view.units")}</th><th class="num">${htmlMsg("dash-view.share")}</th>${revenue}<th class="num">Cancelled</th><th class="num">${htmlMsg("dash-view.returned")}</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="note">${htmlMsg("dash-view.top_10_of_products_by_units_ordered", { v2: num(top.products), v3: top.capped ? '+' : '', v4: top.top.some((r) => r.id) ? msg("dash-view.click_a_product_to_see_its_inventory_on") : '' })}</div>`;
+  }
+  function productRates(top, k, label) {
+    if (!top) return na('OrderItemSummary');
+    const list = top[k];
+    if (!list) return na('OrderItemSummary.Quantity' + englishText(label));
+    return hbars(list.map((r) => ({ key: r.key, n: r.n, s: `${num(r.units)} / ${num(r.ordered)}`, tip: `<div class='r'><span>${htmlMsg("dash-view.units_2", { v0: label.toLowerCase() })}</span><span>${num(r.units)}</span></div><div class='r'><span>${htmlMsg("dash-view.units_ordered")}</span><span>${num(r.ordered)}</span></div>` })),
+      { color: k === 'cancelRate' ? 'var(--red-fill)' : 'var(--amber-fill)', fmt: pct1, unit: `${label} rate`, share: false }) +
+      `<div class="note">${htmlMsg("dash-view.units_units_ordered_for_products_with_at_least", { v0: label.toLowerCase(), v1: num(top.floor) })}</div>`;
+  }
+  function productRevenue(rev, top) {
+    if (rev) return hbars(rev.map((r) => ({ key: r.key, n: r.amt, s: `${num(r.qo)} units` })), { color: 'var(--green-fill)', fmt: money, unit: 'Revenue', share: false });
+    if (top && !top.revenue) return na("OrderItemSummary.TotalLineAmount");
+    return na('OrderItemSummary');
+  }
+  function productFamily(fam) {
+    if (!fam) return na("Product2.Family");
+    const bars = hbars(fam.map((r) => ({
+      key: r.key, n: r.qo, s: money(r.amt),
+      tip: r.products != null ? `<div class='r'><span>${htmlMsg("dash-view.products")}</span><span>${num(r.products)}</span></div>` : '',
+    })), { unit: 'Units ordered', share: false });
+    const note = fam.some((r) => r.key === '(no family)') ? `<div class="note">${htmlMsg("dash-view.products_without_a_family_are_grouped_as_no")}</div>` : '';
+    return bars + note;
+  }
+  function productDemandTable(dem) {
+    if (!dem.list.length) return productEmpty(msg("dash-view.no_open_fulfillment_demand"));
+    const rows = dem.list.map((r, i) =>
+      `<tr${productAttrs(r)}><td>${i + 1}</td><td><b class="record-link">${esc(r.key)}</b></td><td class="num"><b>${num(r.n)}</b></td><td class="num">${dem.units ? pct1(r.n / dem.units) : '—'}</td><td class="num">${num(r.fos)}</td></tr>`).join('');
+    return `<table class="score acctrank"><thead><tr><th></th><th>${htmlMsg("dash-view.product")}</th><th class="num">${htmlMsg("dash-view.units_open")}</th><th class="num">${htmlMsg("dash-view.share")}</th><th class="num">${htmlMsg("dash-view.fulfillment_orders")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  function productDemand(dem) {
+    if (!dem) return na('FulfillmentOrderLineItem');
+    const summary = stats([
+      [msg("dash-view.units_open"), num(dem.units), msg("dash-view.on_open_fulfillment_orders")],
+      [msg("dash-view.products"), num(dem.products), msg("dash-view.with_open_demand")],
+      [msg("dash-view.fulfillment_orders"), num(dem.fos), msg("dash-view.open_with_product_lines")],
+    ]);
+    return summary + productDemandTable(dem) + `<div class="note">${htmlMsg("dash-view.a_snapshot_of_fulfillment_orders_open_now_not")}</div>`;
+  }
+  function productsView(d) {
+    const sect = `<div class="sect">${htmlMsg("dash-view.products")} <span>${htmlMsg("dash-view.orderitemsummary_product2_fulfillmentorderlineitem")}</span></div>`;
+    const T = dp(d.prodTotals), tc = T?.cur || {}, tp = T?.prev, top = dp(d.prodTop), rev = dp(d.prodRevenue), fam = dp(d.prodFamily), dem = dp(d.prodDemand);
     const rows = (list, f) => (list || []).map(f);
     return sect +
-      panel('pProdSum', msg("dash-view.product_performance"), msg("dash-view.orderitemsummary_products"), perrD(d.prodTotals) + summary, T && { cols: ['metric', 'current', 'prior'], rows: ['n', 'qo', 'amt', 'qc', 'qr'].map((k) => [k, tc[k], tp?.[k]]) }, 'span3', AGENT) +
-      panel('pProdTop', msg("dash-view.top_products"), "OrderItemSummary.Product2 \u00b7 units", perrD(d.prodTop) + table, top && { cols: ['product_id', 'product', 'units', 'revenue', 'cancelled', 'returned'], rows: rows(top.top, (r) => [r.id, r.key, r.qo, r.amt, r.qc, r.qr]) }, 'span2', AGENT) +
-      panel('pProdRev', msg("dash-view.top_products_by_revenue"), "OrderItemSummary.Product2 \u00b7 line amount", perrD(d.prodRevenue) + revBody, rev && { cols: ['product_id', 'product', 'revenue', 'units'], rows: rows(rev, (r) => [r.id, r.key, r.amt, r.qo]) }, '', AGENT) +
-      panel('pProdCancel', msg("dash-view.highest_cancel_rate"), "OrderItemSummary.QuantityCanceled", perrD(d.prodTop) + rates("cancelRate", 'Canceled'), top?.cancelRate && { cols: ['product', 'cancelled', 'ordered', 'rate'], rows: rows(top.cancelRate, (r) => [r.key, r.units, r.ordered, r.n]) }, '', AGENT) +
-      panel('pProdReturn', msg("dash-view.highest_return_rate"), "OrderItemSummary.QuantityReturned", perrD(d.prodTop) + rates("returnRate", msg("dash-view.returned")), top?.returnRate && { cols: ['product', 'returned', 'ordered', 'rate'], rows: rows(top.returnRate, (r) => [r.key, r.units, r.ordered, r.n]) }, '', AGENT) +
-      panel('pProdFamily', msg("dash-view.product_family_mix"), "Product2.Family \u00b7 units", perrD(d.prodFamily) + famBody, fam && { cols: ['family', 'products', 'units', 'revenue'], rows: rows(fam, (r) => [r.key, r.products, r.qo, r.amt]) }, '', AGENT) +
-      panel('pProdDemand', msg("dash-view.open_fulfillment_demand"), msg("dash-view.fulfillmentorderlineitem_open_now"), perrD(d.prodDemand) + demBody, dem && { cols: ['product_id', 'product', 'units_open', 'fulfillment_orders'], rows: rows(dem.list, (r) => [r.id, r.key, r.n, r.fos]) }, 'span3', AGENT);
+      panel('pProdSum', msg("dash-view.product_performance"), msg("dash-view.orderitemsummary_products"), perrD(d.prodTotals) + productSummary(T, tc, tp), T && { cols: ['metric', 'current', 'prior'], rows: ['n', 'qo', 'amt', 'qc', 'qr'].map((k) => [k, tc[k], tp?.[k]]) }, 'span3', AGENT) +
+      panel('pProdTop', msg("dash-view.top_products"), "OrderItemSummary.Product2 \u00b7 units", perrD(d.prodTop) + productRank(top, tc.qo), top && { cols: ['product_id', 'product', 'units', 'revenue', 'cancelled', 'returned'], rows: rows(top.top, (r) => [r.id, r.key, r.qo, r.amt, r.qc, r.qr]) }, 'span2', AGENT) +
+      panel('pProdRev', msg("dash-view.top_products_by_revenue"), "OrderItemSummary.Product2 \u00b7 line amount", perrD(d.prodRevenue) + productRevenue(rev, top), rev && { cols: ['product_id', 'product', 'revenue', 'units'], rows: rows(rev, (r) => [r.id, r.key, r.amt, r.qo]) }, '', AGENT) +
+      panel('pProdCancel', msg("dash-view.highest_cancel_rate"), "OrderItemSummary.QuantityCanceled", perrD(d.prodTop) + productRates(top, "cancelRate", 'Canceled'), top?.cancelRate && { cols: ['product', 'cancelled', 'ordered', 'rate'], rows: rows(top.cancelRate, (r) => [r.key, r.units, r.ordered, r.n]) }, '', AGENT) +
+      panel('pProdReturn', msg("dash-view.highest_return_rate"), "OrderItemSummary.QuantityReturned", perrD(d.prodTop) + productRates(top, "returnRate", msg("dash-view.returned")), top?.returnRate && { cols: ['product', 'returned', 'ordered', 'rate'], rows: rows(top.returnRate, (r) => [r.key, r.units, r.ordered, r.n]) }, '', AGENT) +
+      panel('pProdFamily', msg("dash-view.product_family_mix"), "Product2.Family \u00b7 units", perrD(d.prodFamily) + productFamily(fam), fam && { cols: ['family', 'products', 'units', 'revenue'], rows: rows(fam, (r) => [r.key, r.products, r.qo, r.amt]) }, '', AGENT) +
+      panel('pProdDemand', msg("dash-view.open_fulfillment_demand"), msg("dash-view.fulfillmentorderlineitem_open_now"), perrD(d.prodDemand) + productDemand(dem), dem && { cols: ['product_id', 'product', 'units_open', 'fulfillment_orders'], rows: rows(dem.list, (r) => [r.id, r.key, r.n, r.fos]) }, 'span3', AGENT);
   }
   // Open a product from the dashboard in the console's product search view: the inventory map layer, scoped to that product.
   function openProduct(id, name) {
     if (!SF_ID.test(id || '')) return;
     const p = (DEMO && DEMO_PRODUCTS.find((x) => x.Id === id)) || { Id: id, Name: name };
     S.focusKey = null; S.layer = 'inventory'; S.prod = { p, inv: null }; $('#pq').value = p.Name;
-    setMode('console'); loadInventory();
+    setMode('console');
   }
   function downloadCsv(id) {
     const { cols, rows: r } = csvStore[id];
@@ -554,6 +684,7 @@ export function createDashView(page) {
     if (to !== undefined) { e.preventDefault(); chartAt(svg, to); }
   });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.mode === 'dashboard' && S.dash) renderDash(); }, 150); });
+  addEventListener('omc:themechange', () => { if (S.mode === 'dashboard' && S.dash) renderDash(); });
 
   return { dp, renderDash, setDTab, hideDTip };
 }

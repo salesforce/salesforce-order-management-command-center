@@ -19,34 +19,77 @@
 //   - Database.query can't change data, and there is no DML in this class;
 //   - the clauses that write as they read (FOR UPDATE, FOR VIEW, FOR REFERENCE, UPDATE TRACKING, UPDATE VIEWSTAT) are refused;
 //   - AccessLevel.USER_MODE holds the query to the user's own object, field and sharing access.
-// Every object it names (FROM, subqueries and semi-joins) must be in OBJECTS, or a child relationship to one that is, and
-// every lookup path it follows (Account.Name, FulfilledFromLocation.Name) must stay inside OBJECTS: Owner.Username or
-// CreatedBy.Name would read User. Personal fields (emails, phones, street addresses, postal codes, coordinates) are
-// refused, so an answer can't carry them, and so are FIELDS(…) and TYPEOF, which would pick fields or objects unnamed.
+// Each SELECT is validated against its own object. Every expression names reviewed fields, and each hop must stay
+// within the approved objects. FIELDS and TYPEOF cannot expand that set. Account names and case free text are unavailable.
 // At most ROWS rows and CHARS characters go back; `more` says there were more.
 public with sharing class SomAgentQuery {
     @TestVisible static Integer ROWS = 200;
     @TestVisible static final Integer CHARS = 20000;
 
-    // Order Management's objects and the ones its answers name. A new object is an entry here; the agent's instructions
-    // name only these (app/test/agent-query.test.mjs holds the two together). People's contact records, cards and
-    // conversations stay out: the agent reads those through its standard actions, under its instructions.
-    public static final Set<String> OBJECTS = new Set<String>{
-        'OrderSummary', 'OrderItemSummary', 'OrderItemSummaryChange', 'OrderItemAdjustmentLineSummary', 'OrderItemTaxLineItemSummary',
-        'OrderAdjustmentGroupSummary', 'OrderDeliveryGroupSummary', 'OrderPaymentSummary', 'OrderSummaryRelationship',
-        'OrderItemSummaryRelationship', 'OrderSummaryRoutingSchedule', 'Order', 'OrderItem', 'OrderDeliveryGroup', 'OrderDeliveryMethod',
-        'FulfillmentOrder', 'FulfillmentOrderLineItem', 'FulfillmentOrderItemAdjustment', 'FulfillmentOrderItemTax',
-        'ReturnOrder', 'ReturnOrderLineItem', 'ReturnOrderItemAdjustment', 'ReturnOrderItemTax', 'Shipment', 'ShipmentItem',
-        'ProcessException', 'Invoice', 'InvoiceLine', 'CreditMemo', 'CreditMemoLine', 'Payment', 'PaymentAuthorization',
-        'PaymentGroup', 'PaymentLineInvoice', 'PaymentCredit', 'Refund', 'RefundLinePayment', 'PaymentGatewayLog',
-        'Location', 'LocationGroup', 'LocationGroupAssignment', 'WebStore', 'SalesChannel', 'Product2', 'Pricebook2',
-        'PricebookEntry', 'Account', 'Case', 'RecordType'
+    // These are reviewed fields, not a prefix filter. Names are case-insensitive like SOQL.
+    static final Map<String, String> APPROVED_FIELDS = new Map<String, String>{
+        'OrderSummary' => 'id ordernumber status ordereddate createddate grandtotalamount totaladjustedproductamount totaladjusteddeliveryamount totaltaxamount currencyisocode accountid originalorderid salesstoreid saleschannelid',
+        'OrderItemSummary' => 'id ordersummaryid product2id stockkeepingunit status typecode quantity quantityordered quantitycanceled quantityfulfilled quantityreturned quantityreturninitiated quantityavailabletocancel quantityavailabletoreturn unitprice totalprice totallineamount adjustedlineamount orderdeliverygroupsummaryid mainorderitemsummaryid originalorderitemid createddate currencyisocode',
+        'OrderItemSummaryChange' => 'id orderitemsummaryid changeorderid quantity reason createddate',
+        'OrderItemAdjustmentLineSummary' => 'id orderitemsummaryid orderadjustmentgroupsummaryid amount createddate currencyisocode',
+        'OrderItemTaxLineItemSummary' => 'id orderitemsummaryid amount rate type createddate currencyisocode',
+        'OrderAdjustmentGroupSummary' => 'id ordersummaryid totalamount createddate currencyisocode',
+        'OrderDeliveryGroupSummary' => 'id ordersummaryid orderdeliverymethodid createddate totalamount currencyisocode',
+        'OrderPaymentSummary' => 'id ordersummaryid paymentgroupid status totalamount totalauthorizedamount totalcapturedamount totalrefundedamount currencyisocode createddate',
+        'OrderSummaryRelationship' => 'id ordersummaryid relatedordersummaryid type createddate',
+        'OrderItemSummaryRelationship' => 'id mainordersummaryid mainorderitemsummaryid associatedorderitemsummaryid mainorderitemsummaryrole associatedorderitemsummaryrole associatedorderitemsumpricing associatedquanscalemethod',
+        'OrderSummaryRoutingSchedule' => 'id ordersummaryid status scheduleddate createddate',
+        'Order' => 'id ordernumber status effectivedate createddate totalamount currencyisocode accountid',
+        'OrderItem' => 'id orderid product2id pricebookentryid quantity unitprice totalprice orderdeliverygroupid typecode createddate',
+        'OrderDeliveryGroup' => 'id orderid orderdeliverymethodid createddate',
+        'OrderDeliveryMethod' => 'id name productid isactive',
+        'FulfillmentOrder' => 'id fulfillmentordernumber ordersummaryid status statuscategory fulfilledfromlocationid deliverymethodid type isreship createddate closeddate',
+        'FulfillmentOrderLineItem' => 'id fulfillmentorderid orderitemsummaryid product2id quantity originalquantity status typecode createddate',
+        'FulfillmentOrderItemAdjustment' => 'id fulfillmentorderlineitemid amount createddate currencyisocode',
+        'FulfillmentOrderItemTax' => 'id fulfillmentorderlineitemid amount rate type createddate currencyisocode',
+        'ReturnOrder' => 'id returnordernumber ordersummaryid status lifecycletype createddate grandtotalamount totalamount currencyisocode',
+        'ReturnOrderLineItem' => 'id returnorderid orderitemsummaryid product2id quantityexpected quantityreceived quantityrejected quantityreturned typecode createddate',
+        'ReturnOrderItemAdjustment' => 'id returnorderlineitemid amount createddate currencyisocode',
+        'ReturnOrderItemTax' => 'id returnorderlineitemid amount rate type createddate currencyisocode',
+        'Shipment' => 'id shipmentnumber status provider fulfillmentorderid ordersummaryid expecteddeliverydate actualdeliverydate createddate',
+        'ShipmentItem' => 'id shipmentid fulfillmentorderlineitemid orderitemsummaryid product2id quantity createddate',
+        'ProcessException' => 'id processexceptionnumber category severity status ordersummaryid attachedtoid createddate',
+        'Invoice' => 'id invoicenumber ordersummaryid status totalamount balance currencyisocode createddate',
+        'InvoiceLine' => 'id invoiceid orderitemsummaryid product2id quantity totalamount currencyisocode createddate',
+        'CreditMemo' => 'id creditmemonumber status totalamount balance referenceentityid currencyisocode createddate',
+        'CreditMemoLine' => 'id creditmemoid invoicelineid product2id quantity totalamount createddate currencyisocode',
+        'Payment' => 'id paymentnumber paymentgroupid status amount currencyisocode createddate',
+        'PaymentAuthorization' => 'id paymentgroupid status amount currencyisocode createddate',
+        'PaymentGroup' => 'id status createddate',
+        'PaymentLineInvoice' => 'id paymentid invoiceid amount currencyisocode createddate',
+        'PaymentCredit' => 'id paymentcreditnumber paymentgroupid status amount credittype currencyisocode createddate',
+        'Refund' => 'id refundnumber paymentgroupid status amount currencyisocode createddate',
+        'RefundLinePayment' => 'id refundid paymentid amount currencyisocode createddate',
+        'Location' => 'id name locationtype isinventorylocation',
+        'LocationGroup' => 'id name',
+        'LocationGroupAssignment' => 'id locationid locationgroupid',
+        'WebStore' => 'id name type',
+        'SalesChannel' => 'id saleschannelname',
+        'Product2' => 'id name productcode stockkeepingunit family isactive createddate',
+        'Pricebook2' => 'id name isactive isstandard',
+        'PricebookEntry' => 'id pricebook2id product2id unitprice isactive currencyisocode',
+        'Account' => 'id ispersonaccount recordtypeid createddate',
+        'Case' => 'id casenumber status priority accountid recordtypeid createddate closeddate isclosed',
+        'RecordType' => 'id name developername sobjecttype isactive'
     };
+    public static final Set<String> OBJECTS = APPROVED_FIELDS.keySet();
+    static final Map<String, Set<String>> fieldCache = new Map<String, Set<String>>();
+
+    public static Boolean allowsField(String objectName, String fieldName) {
+        if (!APPROVED_FIELDS.containsKey(objectName) || String.isBlank(fieldName)) return false;
+        if (!fieldCache.containsKey(objectName)) fieldCache.put(objectName, new Set<String>(APPROVED_FIELDS.get(objectName).split(' ')));
+        return fieldCache.get(objectName).contains(fieldName.toLowerCase());
+    }
+
     // A field name with any of these in it is personal. Matched on each part of a field path (Account.PersonEmail).
     public static final Pattern PERSONAL = Pattern.compile('(?i).*(email|phone|street|postalcode|latitude|longitude|fax|ipaddress|address).*');
-    static final Pattern WRITES = Pattern.compile('(?is).*\\b(FOR\\s+(UPDATE|VIEW|REFERENCE)|UPDATE\\s+(TRACKING|VIEWSTAT)|ALL\\s+ROWS)\\b.*');
+    static final Pattern SELECT_OPTIONS = Pattern.compile('(?is).*\\b(WITH\\s+(SYSTEM_MODE|USER_MODE|SECURITY_ENFORCED)|FOR\\s+(UPDATE|VIEW|REFERENCE)|UPDATE\\s+(TRACKING|VIEWSTAT)|ALL\\s+ROWS)\\b.*');
     static final Pattern UNNAMED = Pattern.compile('(?is).*\\b(FIELDS\\s*\\(|TYPEOF\\b).*');
-    static final Pattern FROM_NAME = Pattern.compile('(?i)\\bFROM\\s+([A-Za-z_][A-Za-z0-9_]*)');
     static final Pattern WORD = Pattern.compile('[A-Za-z_][A-Za-z0-9_.]*');
     static final Pattern AGGREGATE = Pattern.compile('(?i)\\b(COUNT|COUNT_DISTINCT|SUM|AVG|MIN|MAX)\\s*\\(');
     static final Pattern END_LIMIT = Pattern.compile('(?is)^(.*\\bLIMIT\\s+)(\\d+)(\\s+OFFSET\\s+\\d+)?\\s*$');
@@ -112,65 +155,64 @@ public with sharing class SomAgentQuery {
         if (!Pattern.matches('(?is)SELECT\\s.+', q) || q.contains(';')) throw new IllegalArgumentException('Only one SOQL SELECT is allowed.');
         if (q.length() > 4000) throw new IllegalArgumentException('The query is longer than 4000 characters.');
         String bare = q.replaceAll('\'(?:\\\\.|[^\'\\\\])*\'', '\'\''); // string literals can't name objects or fields
-        if (WRITES.matcher(bare).matches()) throw new IllegalArgumentException('FOR UPDATE, FOR VIEW, FOR REFERENCE, UPDATE TRACKING, UPDATE VIEWSTAT and ALL ROWS are not allowed.');
+        if (SELECT_OPTIONS.matcher(bare).matches()) throw new IllegalArgumentException('This read does not support access, locking, tracking or deleted-record options.');
         Matcher w = WORD.matcher(bare);
         while (w.find()) {
             for (String part : w.group().split('\\.')) {
-                if (PERSONAL.matcher(part).matches()) throw new IllegalArgumentException('Personal fields (emails, phones, addresses, postal codes, coordinates) can\'t be queried: ' + w.group());
+                if (PERSONAL.matcher(part).matches()) throw deniedQuery('Personal fields (emails, phones, addresses, postal codes, coordinates) can\'t be queried: '
+                    + w.group(), null, w.group(), 'personal_field');
             }
         }
-        if (UNNAMED.matcher(bare).matches()) throw new IllegalArgumentException('FIELDS() and TYPEOF are not allowed: name each field.');
-        Set<String> named = new Set<String>();
-        Matcher f = FROM_NAME.matcher(bare);
-        while (f.find()) named.add(f.group(1));
-        if (named.isEmpty()) throw new IllegalArgumentException('Only one SOQL SELECT is allowed.');
-        Map<String, String> canon = canonical();
-        Set<String> main = new Set<String>(), rest = new Set<String>();
-        for (String n : named) {
-            if (canon.containsKey(n.toLowerCase())) main.add(canon.get(n.toLowerCase()));
-            else rest.add(n);
-        }
-        // The objects the query reads from: those it names, and the children its subqueries reach.
-        Set<String> scope = new Set<String>(main);
-        if (!rest.isEmpty()) {
-            Map<String, String> children = childRelationships(main);
-            for (String n : rest) {
-                if (!children.containsKey(n.toLowerCase())) throw new IllegalArgumentException(n + ' is not an Order Management object. Describe Object lists the ones you can query.');
-                scope.add(children.get(n.toLowerCase()));
-            }
-        }
-        Matcher p = WORD.matcher(bare);
-        while (p.find()) {
-            if (p.group().contains('.')) checkPath(p.group(), scope);
-        }
+        if (UNNAMED.matcher(bare).matches()) throw deniedQuery('FIELDS() and TYPEOF are not allowed: name each field.', null, null, 'unnamed_fields');
+        SomAgentQuerySyntax.validate(bare);
         return q;
     }
 
-    // A lookup path (FulfilledFromLocation.Name, OrderSummary.Account.Name) followed from every object the query reads
-    // whose lookup it names: each object it passes through must be in OBJECTS, polymorphic lookups included (Owner can be
-    // a User). A path no object in the query has is refused too, so nothing is followed that wasn't checked.
-    @TestVisible
-    static void checkPath(String path, Set<String> scope) {
+    public static void checkField(String objectName, String path) {
         List<String> parts = path.split('\\.');
-        Boolean found = false;
-        for (String start : scope) {
-            Set<String> at = new Set<String>{ start };
-            for (Integer i = 0; i < parts.size() - 1 && !at.isEmpty(); i++) {
-                Set<String> next = new Set<String>();
-                for (String o : at) {
-                    List<String> to = lookups(o).get(parts[i].toLowerCase());
-                    if (to != null) next.addAll(to);
-                }
-                if (i == 0 && next.isEmpty()) break; // this object has no such lookup: the path is another object's
-                if (i == 0) found = true;
-                for (String o : next) {
-                    if (!OBJECTS.contains(o)) throw new IllegalArgumentException(path + ' reads ' + o + ', which is not an Order Management object.');
-                }
-                if (next.isEmpty()) throw new IllegalArgumentException(path + ' follows a lookup that isn\'t there.');
-                at = next;
+        if (parts.size() > 6 || (parts.size() > 1 && parts[0].equalsIgnoreCase(objectName))) {
+            throw deniedQuery('Use an approved field or lookup path without an object qualifier.', objectName, path, 'field_path');
+        }
+        Set<String> targets = new Set<String>{ objectName };
+        for (Integer i = 0; i < parts.size() - 1; i++) {
+            targets = relatedFieldTargets(targets, parts[i].toLowerCase(), path);
+        }
+        String leaf = parts[parts.size() - 1];
+        for (String target : targets) {
+            if (!allowsField(target, leaf)) {
+                throw deniedQuery('This field is unavailable for ' + target + '. Use Describe Object to find approved fields.', target, leaf, 'field');
             }
         }
-        if (!found) throw new IllegalArgumentException(path + ' is not a lookup on the objects this query reads.');
+    }
+
+    private static Set<String> relatedFieldTargets(Set<String> sources, String relationshipName, String path) {
+        Set<String> targets = new Set<String>();
+        for (String source : sources) {
+            List<String> relationship = lookups(source).get(relationshipName);
+            if (relationship == null || relationship.isEmpty()) {
+                throw deniedQuery('Describe Object lists the approved lookups.', source, path, 'lookup');
+            }
+            for (String target : relationship) {
+                if (!OBJECTS.contains(target)) {
+                    throw deniedQuery('This query follows a lookup outside the approved objects.', target, path, 'lookup_target');
+                }
+                targets.add(target);
+            }
+        }
+        return targets;
+    }
+
+    public static IllegalArgumentException deniedQuery(String message, String objectName, String fieldPath, String reason) {
+        System.debug(LoggingLevel.WARN, JSON.serialize(new Map<String, Object>{
+            'event' => 'som.agent.query_denied', 'actor' => UserInfo.getUserId(), 'action' => 'run_query',
+            'object' => safeQueryIdentifier(objectName), 'field' => safeQueryIdentifier(fieldPath), 'reason' => reason,
+            'timestamp' => System.now(), 'outcome' => 'denied', 'requestId' => System.Request.getCurrent()?.getRequestId()
+        }));
+        return new IllegalArgumentException(message);
+    }
+
+    static String safeQueryIdentifier(String value) {
+        return value != null && Pattern.matches('(?i)[a-z_][a-z0-9_.]{0,127}', value) ? value : null;
     }
 
     static Map<String, Map<String, List<String>>> lookupCache = new Map<String, Map<String, List<String>>>();
@@ -182,7 +224,7 @@ public with sharing class SomAgentQuery {
         if (t != null) {
             for (Schema.SObjectField sf : t.getDescribe(SObjectDescribeOptions.DEFERRED).fields.getMap().values()) {
                 Schema.DescribeFieldResult d = sf.getDescribe();
-                if (d.getRelationshipName() == null) continue;
+                if (!d.isAccessible() || !allowsField(obj, d.getName()) || d.getRelationshipName() == null) continue;
                 List<String> to = new List<String>();
                 for (Schema.SObjectType r : d.getReferenceTo()) to.add(String.valueOf(r));
                 out.put(d.getRelationshipName().toLowerCase(), to);
@@ -192,7 +234,7 @@ public with sharing class SomAgentQuery {
         return out;
     }
 
-    static Map<String, String> canonical() {
+    public static Map<String, String> canonical() {
         Map<String, String> out = new Map<String, String>();
         for (String o : OBJECTS) out.put(o.toLowerCase(), o);
         return out;
@@ -233,23 +275,14 @@ public with sharing class SomAgentQuery {
         return AGGREGATE.matcher(top).find() && !Pattern.compile('(?i)\\bGROUP\\s+BY\\b').matcher(top).find();
     }
 
-    // The child relationships (Cases, FulfillmentOrderLineItems …) of the objects named, by name in lower case, to the child
-    // object, for the children in OBJECTS.
-    static Map<String, String> childRelationships(Set<String> parents) {
-        Map<String, String> out = new Map<String, String>();
-        if (parents.isEmpty()) return out;
-        for (Schema.DescribeSObjectResult d : Schema.describeSObjects(new List<String>(parents), SObjectDescribeOptions.DEFERRED)) {
-            for (Schema.ChildRelationship c : d.getChildRelationships()) {
-                String child = String.valueOf(c.getChildSObject());
-                if (c.getRelationshipName() != null && OBJECTS.contains(child)) out.put(c.getRelationshipName().toLowerCase(), child);
-            }
+    // Resolve a child from this SELECT's parent, never from the union of the other SELECTs.
+    public static String childObject(String parent, String relationship) {
+        Schema.DescribeSObjectResult described = Schema.describeSObjects(new List<String>{ parent }, SObjectDescribeOptions.DEFERRED)[0];
+        for (Schema.ChildRelationship c : described.getChildRelationships()) {
+            String child = String.valueOf(c.getChildSObject());
+            if (c.getRelationshipName() != null && c.getRelationshipName().equalsIgnoreCase(relationship)
+                && allowsField(child, String.valueOf(c.getField()))) return child;
         }
-        return out;
-    }
-
-    public static Set<String> lower(Set<String> names) {
-        Set<String> out = new Set<String>();
-        for (String n : names) out.add(n.toLowerCase());
-        return out;
+        return null;
     }
 }

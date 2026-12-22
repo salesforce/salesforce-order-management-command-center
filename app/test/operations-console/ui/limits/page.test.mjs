@@ -21,8 +21,8 @@ import { limitsTest, text, reference } from "./limits-kit.mjs";
 const pw = await loadPlaywright();
 
 for (const path of ['/?demo=1#limits', '/?demo=1&mode=limits']) limitsTest(pw, `${path.includes('mode=') ? 'query parameter' : 'hash'} opens Limits with the right controls`, async ({ page, step }) => {
-  assert.equal(await page.locator('#mode [aria-pressed="true"]').getAttribute('data-m'), 'limits');
-  for (const sel of ['#range', '#period', '#dash', '#service', '.grid']) assert.ok(await page.locator(sel).isHidden(), `${sel} is hidden in Limits`);
+  assert.equal(await page.locator('#mode [aria-current="page"]').getAttribute('data-m'), 'limits');
+  for (const sel of ['#range', '#period', '#dash', '.grid']) assert.ok(await page.locator(sel).isHidden(), `${sel} is hidden in Limits`);
   assert.equal(await page.locator('#every').inputValue(), 'off');
   assert.equal(await text(page, '#live span'), 'Passive');
   await step(() => page.locator('#mode [data-m="console"]').click());
@@ -31,11 +31,12 @@ for (const path of ['/?demo=1#limits', '/?demo=1&mode=limits']) limitsTest(pw, `
   assert.equal(new URL(page.url()).hash, '#limits');
   assert.ok(await page.locator('#limits').isVisible());
   await page.reload(); await page.locator('#lAll table').waitFor({ state: 'attached' });
-  assert.equal(await page.locator('#mode [aria-pressed="true"]').getAttribute('data-m'), 'limits');
+  assert.equal(await page.locator('#mode [aria-current="page"]').getAttribute('data-m'), 'limits');
 }, { path, fixture: false });
 
 limitsTest(pw, 'auto-refresh options update cost persist the interval and keep Live opt-in', async ({ page, step }) => {
   assert.deepEqual(await page.locator('#every option').evaluateAll((es) => es.map((e) => e.value)), ['off', '300', '900', '1800', '3600']);
+  await page.locator('#theme .theme-btn').click();
   for (const seconds of [300, 900, 1800, 3600]) {
     await step(() => page.locator('#every').selectOption(String(seconds)));
     assert.equal(await text(page, '#live span'), `Live · ~${3600 / seconds} calls/h`);
@@ -55,7 +56,9 @@ limitsTest(pw, 'auto-refresh options update cost persist the interval and keep L
 });
 
 limitsTest(pw, 'Live polling pauses while hidden resumes and stops after leaving Limits', async ({ page }) => {
+  await page.locator('#theme .theme-btn').click();
   await page.locator('#every').selectOption('300');
+  await page.keyboard.press('Escape');
   const count = () => page.evaluate(() => globalThis.__limitsLoads);
   const before = await count();
   await page.clock.fastForward(300001);
@@ -65,7 +68,7 @@ limitsTest(pw, 'Live polling pauses while hidden resumes and stops after leaving
   assert.equal(await count(), before + 1, 'hidden page does not poll');
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
   assert.equal(await count(), before + 2, 'returning runs the missed refresh');
-  await page.locator('#mode [data-m="dashboard"]').click();
+  await page.locator('#mode [data-m="customers"]').click();
   const ticks = await page.evaluate(() => globalThis.__limitsUI.lim.ticks);
   await page.clock.fastForward(300001);
   assert.equal(await count(), before + 2);
@@ -87,7 +90,9 @@ limitsTest(pw, 'Refresh keeps last good readings on failure and Retry recovers',
 });
 
 limitsTest(pw, 'page walkthrough supports keyboard reference search and Dashboard return', async ({ page, step }) => {
+  await page.locator('#theme .theme-btn').click();
   await step(() => page.locator('#every').selectOption('3600'));
+  await page.keyboard.press('Escape');
   assert.match(await text(page, '#live span'), /^Live/);
   assert.equal(await page.locator('#every').inputValue(), '3600');
   const summary = page.locator('#lRef > summary');
@@ -102,8 +107,8 @@ limitsTest(pw, 'page walkthrough supports keyboard reference search and Dashboar
   assert.equal(await page.locator('#lRef').getAttribute('open'), null);
   assert.match(await text(page, '#live span'), /^Live/);
   assert.equal(await page.locator('#every').inputValue(), '3600');
-  await step(() => page.locator('#mode [data-m="dashboard"]').click());
-  await page.locator('#dTiles .kpi').first().waitFor();
+  await step(() => page.locator('#mode [data-m="customers"]').click());
+  await page.locator('#dGrid .dbody').first().waitFor();
   await step(() => page.locator('#mode [data-m="limits"]').click());
   assert.equal(new URL(page.url()).hash, '#limits');
   assert.equal(await page.locator('#lSearch').inputValue(), 'Order Management');
@@ -134,7 +139,15 @@ limitsTest(pw, 'Live request particles travel and finish when motion is enabled'
 for (const viewport of [WIDE, NARROW]) limitsTest(pw, `${viewport.width}px layout fits and scrolls to the reference`, async ({ page, step }) => {
   await step(() => reference(page));
   const layout = await page.locator('#limits').evaluate((e) => ({ page: document.documentElement.scrollWidth <= innerWidth, fits: e.scrollWidth <= e.clientWidth + 1, columns: getComputedStyle(e.querySelector('.lrow')).gridTemplateColumns.split(' ').length, reference: getComputedStyle(e.querySelector('.lrefb')).gridTemplateColumns.split(' ').length }));
-  assert.ok(layout.page && layout.fits);
+  assert.ok(layout.page && layout.fits, JSON.stringify(layout));
+  const referenceFits = await page.locator('.lrefb').evaluate((e) => {
+    const r = e.getBoundingClientRect(), style = getComputedStyle(e);
+    return [...e.children].every((pane) => {
+      const box = pane.getBoundingClientRect();
+      return box.left >= r.left + parseFloat(style.paddingLeft) - 1 && box.right <= r.right - parseFloat(style.paddingRight) + 1;
+    });
+  });
+  assert.ok(referenceFits, 'reference panes fit inside their grid without borrowing outer padding');
   assert.equal(layout.columns, viewport.width < 1250 ? 1 : 2);
   assert.equal(layout.reference, viewport.width < 1250 ? 1 : 2);
   await page.locator('#lAll tbody tr').last().scrollIntoViewIfNeeded();

@@ -5,7 +5,7 @@ goes.
 
 - [README.md](README.md) says what the console does.
 - [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checklists for adding things.
-- [CLAUDE.md](CLAUDE.md) holds the invariants that must not break.
+- [contributor guide](CONTRIBUTING.md) holds the invariants that must not break.
 - [docs/operations-console/console-interfaces.md](docs/operations-console/console-interfaces.md) describes the console's
   current component contracts, navigation, lifecycle and configuration, with source links. It introduces no new runtime
   interfaces.
@@ -107,7 +107,7 @@ customer fields), `om-bundles.js` (bundles), `om-http.js`, `om-config.js` and `o
 `<script type="module">` of about 330 lines (ADRs 0005, 0006). The page script owns:
 
 - loading (`load()`, polling, the banner);
-- the four modes and switching between them;
+- the three modes and switching between them;
 - the address bar;
 - sign-in and the gate;
 - the agent's wiring.
@@ -116,11 +116,10 @@ Everything else is a module:
 
 | Module | What |
 |---|---|
-| `console-state.js` | `S`, the state two or more parts read: the loaded data, the picks, the focus, the open customer |
+| `console-state.js` | `S`, the state two or more parts read: the loaded data, the picks and the focus |
 | `console-map-view.js` | Operations Console: KPIs, the network map (layers, focus, zoom), product search, exceptions, the stream |
 | `console-dash-view.js` | Dashboard: tiles, tabs, panels, CSV, the Data map, policies |
 | `console-drawers.js` | The order drawer (Details, Activity, Timeline), the record drawers, a customer's value |
-| `console-service-view.js` | Service Console: the team queue, customer search, the 360 |
 | `console-limits-view.js` | Limits: gauges, the call ledger, the meter, Live |
 | `console-kit.js`, `-labels.js`, `-charts.js`, `-panels.js`, `-csv.js`, `-banner.js`, `-geo.js`, `-jcache.js`, `-limits.js` | Shared helpers: escaping and formatting, labels from the loaded payload, charts, panel and CSV stores, the request cache, the limits arithmetic; `panel()` and the request cache keep state |
 | `console-demo.js` | The sample data |

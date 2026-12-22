@@ -20,7 +20,6 @@
 import { isReadAction } from './om-agent.js';
 
 export const PROMPTS = {
-  service: ['Why is this order stuck?', 'Summarise the open cases', 'What should I check next?'],
   console: ['What needs attention right now?', 'Which locations are falling behind?', "Summarise today's exceptions"],
   dashboard: ['Why did this change?', 'Break this down by…', 'Show me examples'],
   limits: ['What is closest to its limit?', 'What is using the most API calls?', 'Will we run out today?'],
@@ -28,16 +27,14 @@ export const PROMPTS = {
 };
 export const BRIEF = 'Give me a brief on this customer: 3–5 bullets.';
 // Who the row says the context is when no one is open. OM Service Console names no view: it's about a person, or no one yet.
-const VIEW_LABEL = { service: 'Service Console', console: 'Operations Console', dashboard: 'Dashboard', limits: 'Org Limits' };
-// What may go out per view. Service and OM Service Console send record Ids only, plus OM Service Console's screen and open action as
-// lowercase words; the others send view state.
+const VIEW_LABEL = { console: 'Operations Console', dashboard: 'Dashboard', limits: 'Org Limits' };
+// OM Service Console sends record Ids and lowercase screen and action identifiers. The other views send view state.
 // `facts` (what the page shows, minus anything personal) go in a second block; `label` and `who` (the open customer's name)
 // are display only and never sent.
-const FIELDS = { service: ['Account', 'OrderSummary', 'Case', 'ProcessException'], console: ['range', 'layer', 'location'], dashboard: ['tab', 'period', 'panel', 'object', 'filter'], limits: ['live'],
+const FIELDS = { console: ['range', 'layer', 'location'], dashboard: ['tab', 'period', 'panel', 'object', 'filter'], limits: ['live'],
   som: ['Account', 'OrderSummary', 'FulfillmentOrder', 'ReturnOrder', 'Case', 'ProcessException', 'screen', 'action'] };
 const ID = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
 const TOKEN_KEYS = new Set(['screen', 'action']), TOKEN = /^[a-z][a-z0-9-]{0,40}$/;
-const idsOnly = (view) => view === 'service' || view === 'som';
 // Catches emails, phone numbers and street addresses; it can't recognise a name, so what may be shown is decided by the AGENT flag on panel() in index.html.
 const PII = [/@/, /^[+\d\s().-]*$/, /\b\d+\s+\w+(\s+\w+)?\s+(st|street|ave|avenue|rd|road|blvd|boulevard|ln|lane|dr|drive|way|ct|court|pl|place)\b/i];
 const looksPersonal = (v) => PII[0].test(v) || (PII[1].test(v) && (v.match(/\d/g) || []).length >= 7) || PII[2].test(v);
@@ -46,7 +43,8 @@ const clean = (v) => String(v).replace(/[;[\]=\r\n]+/g, ' ').replace(/\s+/g, ' '
 
 function values(view, key, v) {
   const list = (Array.isArray(v) ? v : [v]).filter((x) => x != null && x !== '').map(clean).filter(Boolean);
-  return list.filter((x) => (TOKEN_KEYS.has(key) && view === 'som' ? TOKEN.test(x) : idsOnly(view) ? ID.test(x) : !looksPersonal(x)));
+  if (view !== 'som') return list.filter((x) => !looksPersonal(x));
+  return list.filter((x) => (TOKEN_KEYS.has(key) ? TOKEN : ID).test(x));
 }
 function entries(ctx) {
   const keys = FIELDS[ctx?.view]; if (!keys) return null;
@@ -141,7 +139,10 @@ export function createBriefs() {
 // A session the server says has ended is restarted and the question resent once. Idle sessions end after idleMs.
 export function createSessions({ j, idleMs = 15 * 60 * 1000, setTimer = setTimeout, clearTimer = clearTimeout }) {
   const live = new Map(); // view -> { id: Promise<string>, turn: Promise (settles when the last question queued is done), timer, inFlight, ended }
+  const ending = new Set();
+  let closeOnDisconnect;
   const post = (url, body) => j(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const endSession = (id, opts) => j(`/api/agent/session/${encodeURIComponent(id)}`, { method: 'DELETE', ...opts });
   function ensure(view) {
     let s = live.get(view);
     if (!s) {
@@ -154,7 +155,10 @@ export function createSessions({ j, idleMs = 15 * 60 * 1000, setTimer = setTimeo
   function end(view, opts = {}) {
     const s = live.get(view); if (!s) return;
     live.delete(view); clearTimer(s.timer); s.ended = true;
-    s.id.then((id) => j(`/api/agent/session/${encodeURIComponent(id)}`, { method: 'DELETE', ...opts })).catch(() => {});
+    const pending = s.id.then((id) => closeOnDisconnect ? closeOnDisconnect(id) : endSession(id, opts))
+      .catch(() => {}).finally(() => ending.delete(pending));
+    ending.add(pending);
+    return pending;
   }
   async function send(view, text) {
     for (let attempt = 0; ; attempt++) {
@@ -171,14 +175,19 @@ export function createSessions({ j, idleMs = 15 * 60 * 1000, setTimer = setTimeo
       try {
         return await turn;
       } catch (e) {
-        if (e.kind !== 'expired' || attempt > 0) throw e;
+        if (s.ended || e.kind !== 'expired' || attempt > 0) throw e;
         if (live.get(view) === s) { live.delete(view); clearTimer(s.timer); }
       } finally {
         if (--s.inFlight === 0 && live.get(view) === s) s.timer = setTimer(() => end(view), idleMs);
       }
     }
   }
-  return { send, end, endAll: (opts) => [...live.keys()].forEach((v) => end(v, opts)) };
+  function endAll(opts, close) {
+    if (close) closeOnDisconnect = (id) => close(id, opts);
+    for (const view of live.keys()) end(view, opts);
+    return Promise.all(ending).finally(() => { closeOnDisconnect = undefined; });
+  }
+  return { send, end, endAll };
 }
 
 const ERRORS = {
@@ -218,7 +227,7 @@ const fmt = (s, vars = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => (Object.
 // leaves it, in tenths: on a 1,100 px frame, within 6 px.
 export function followView({ win = window, doc = document, strips = 20 } = {}) {
   if (win.top === win || typeof win.IntersectionObserver !== 'function') return;
-  const root = doc.documentElement, seen = new Map();
+  const root = doc.documentElement, seen = new Map(), targets = [];
   const io = new win.IntersectionObserver((entries) => {
     for (const e of entries) seen.set(e.target, e.intersectionRect);
     const on = [...seen.values()].filter((r) => r.height > 0);
@@ -232,34 +241,30 @@ export function followView({ win = window, doc = document, strips = 20 } = {}) {
     for (const [k, v] of [['position', 'fixed'], ['left', '0'], ['top', `${(i * 100) / strips}%`], ['width', '1px'], ['height', `${100 / strips}%`], ['pointer-events', 'none']]) strip.style.setProperty(k, v);
     strip.setAttribute('aria-hidden', 'true');
     doc.body.append(strip);
+    targets.push(strip);
     io.observe(strip);
   }
+  return () => {
+    io.disconnect();
+    for (const strip of targets) strip.remove();
+    root.style.removeProperty('--view-gap');
+    root.style.removeProperty('--view-h');
+  };
 }
 
 // directives (OM Service Console): parse(text) takes the page's instructions out of a reply ({ text, items }, each item with a
-// label), and run(item) carries one out on the page, resolving to a note for the person (or null). The panel runs a reply's
-// items as it arrives, if the person is still where they asked, and shows each as a button that runs it again.
-// followUp(item) (optional) is what to tell the agent once an item that ran on arrival has found something (a lookup), or null.
+// label). run(item, current) handles a step while its reply still belongs to the active chat.
+// Optional capture() checks whether the person is still on the original screen. Optional canAutoRun(item) selects which steps
+// can run on arrival, and optional followUp(item) supplies the next question when an automatic lookup has found something.
 // records (optional): { canOpen(obj), open(obj, id) }, how the page opens a record the agent links to by name.
 // The launcher's and the panel's icon: a plain chat bubble drawn here in the theme's Agentforce colour (currentColor), named
 // by the button's title and the panel's label, so it's aria-hidden. It's generic on purpose: the repo is Apache-2.0, which
 // would also license any icon in it, so no Salesforce or Agentforce icon ships here. It has no four-point sparkle, the
 // common "AI" motif, so it can't read as one of those icons.
-export const AGENT_ICON = '<svg class="agent-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z"/></svg>';
+export const AGENT_ICON = '<svg class="agent-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
-export function mountAgent({ j, getContext, demo = false, demoReply, onSignedOut, root, directives = null, text: words = null, records = null }) {
-  const host = root || document.body;
-  const T = { ...TEXT, ...words }, errs = { ...ERRORS, ...T.errors };
-  const setupLink = (kind) => (SETUP_KINDS.includes(kind) ? ` <a href="${SETUP_URL}" target="_blank" rel="noopener">${esc(T.setup)} ↗</a>` : '');
-  const signInButton = (kind) => (kind === 'scope' || kind === 'auth' ? ` <button type="button" class="chip" data-a="signin">${esc(T.signIn)}</button>` : '');
-  const kindOf = (text) => SETUP_KINDS.find((k) => errs[k] === text);
-  const sessions = createSessions({ j }), briefs = createBriefs();
-  const chats = { service: [], console: [], dashboard: [], som: [] }; // per view: { role, text, actions, guardHit, failed, kind, ask, items }
-  const pending = { service: 0, console: 0, dashboard: 0, som: 0 };
-  let open = false, checked = demo ? Promise.resolve(true) : null, unavailable = null, busy = 0, badge = false;
-  let briefWanted = false, briefCustomer = null; // a brief for what's on screen, from when the panel opened until it's asked
-
-  host.insertAdjacentHTML('beforeend', `
+function panelMarkup(T) {
+  return `
     <button class="agent-btn" id="agentBtn" type="button" aria-expanded="false" aria-controls="agentPanel" title="${esc(T.open)}">
       ${AGENT_ICON}<span class="agent-badge hide" aria-label="${esc(T.badge)}"></span></button>
     <section class="agent-panel hide" id="agentPanel" role="dialog" aria-label="${esc(T.title)}">
@@ -269,176 +274,370 @@ export function mountAgent({ j, getContext, demo = false, demoReply, onSignedOut
       <div class="agent-msgs" aria-live="polite"></div>
       <div class="agent-prompts"></div>
       <form class="agent-in"><textarea rows="2" maxlength="3500" placeholder="${esc(T.placeholder)}" aria-label="${esc(T.message)}"></textarea><button type="submit" class="chip">${esc(T.send)}</button></form>
-    </section>`);
+    </section>`;
+}
+
+function createPanelState(options) {
+  const { root, text: words, demo = false, j } = options;
+  const host = root || document.body;
+  const T = { ...TEXT, ...words };
+  host.insertAdjacentHTML('beforeend', panelMarkup(T));
   const btn = host.querySelector('#agentBtn'), panel = host.querySelector('#agentPanel');
-  followView(); // in a frame taller than the screen (an Order Management tab), stay in sight
-  const $ = (s) => panel.querySelector(s), input = $('textarea');
-
-  const ctx = () => getContext() || { view: 'console', fields: {} };
-  const view = () => (chats[ctx().view] ? ctx().view : 'console');
-
-  let shown = null; // the view the message list was last painted for
-  // The row shows what the page is about; hovering lists the facts that go with each question.
-  function showContext(c) {
-    const el = $('.agent-ctx'), facts = contextFacts(c), p = contextParts(c);
-    const part = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text }, cls ? { className: cls } : {});
-    const about = part('div', '', 'agent-about');
-    about.append(part('span', T.context, 'agent-where'), ...(p?.who ? [part('b', p.who, 'agent-who')] : []));
-    el.replaceChildren(...(p ? [about, ...p.parts.map((x, i) => part(i ? 'span' : 'b', x))] : []));
-    el.title = facts.length ? `${T.sentWithFacts}\n${facts.join('\n')}` : T.sentWith;
-  }
-  function paint() {
-    const c = ctx(), v = view(); shown = v;
-    btn.classList.toggle('off', !!unavailable); btn.title = unavailable || T.open;
-    btn.classList.toggle('thinking', busy > 0);
-    btn.querySelector('.agent-badge').classList.toggle('hide', !badge);
-    showContext(c);
-    input.placeholder = v === 'som' ? T.placeholderOm : T.placeholder;
-    const list = chats[v];
-    $('.agent-msgs').innerHTML = (unavailable ? `<div class="agent-err">${esc(unavailable)}${setupLink(kindOf(unavailable))}</div>` : '')
-      + (!list.length && !unavailable ? `<div class="agent-hi">${v === 'som' ? esc(T.hiOm)
-        : `Ask about ${v === 'service' ? 'this customer, their orders and exceptions' : v === 'dashboard' ? 'these numbers' : 'anything in the console'}. I can read data, not change it.`}</div>` : '')
-      + list.map((m, i) => m.role === 'user'
-        ? `<div class="agent-m me${m.failed ? ' failed' : ''}">${esc(m.text)}${m.failed ? `<div class="agent-fail">${esc(m.failed)} <button type="button" class="linkbtn" data-retry="${i}">${esc(T.retry)}</button></div>` : ''}</div>`
-        : m.role === 'error'
-          ? `<div class="agent-err">${esc(m.text)}${signInButton(m.kind)}${setupLink(m.kind)}</div>`
-          : `<div class="agent-m bot">${m.guardHit ? `<div class="agent-guard">${esc(fmt(T.guard, { actions: m.actions.filter((a) => !isReadAction(a)).join(', ') }))}</div>` : ''}${renderText(m.text, { canOpen: (o) => !!records?.canOpen?.(o) })}${m.items?.length ? `<div class="agent-dos">${m.items.map((it, k) => `<div class="agent-do"><button type="button" class="chip" data-do="${i}:${k}"${it.busy ? ' disabled' : ''}>${esc(it.label)}</button>${it.note ? `<span class="agent-note">${esc(it.note)}</span>` : ''}</div>${it.card ? `<div class="agent-card" data-card="${i}:${k}"></div>` : ''}`).join('')}</div>` : ''}${m.actions?.length ? `<div class="agent-acts">${m.actions.map((a) => `<span>${esc(actionLabel(a))}</span>`).join('')}</div>` : ''}</div>`).join('')
-      + (pending[v] ? '<div class="agent-m bot typing" aria-label="${esc(T.thinking)}"><i></i><i></i><i></i></div>' : '');
-    paintPrompts(c, v);
-    mountCards(); // before scrolling, so a step's card is part of what scrolls into view
-    const box = $('.agent-msgs'); box.scrollTop = box.scrollHeight;
-  }
-  // A redraw that isn't a paint (a card's preview coming back, the suggestions changing) keeps the newest message in view,
-  // unless the person had scrolled up to read.
-  function keepEnd(draw) {
-    const box = $('.agent-msgs'), end = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
-    draw();
-    if (end) box.scrollTop = box.scrollHeight;
-  }
-  // The suggestions under the chat: the page's own for the screen it's on (ctx.prompts, never sent), else the view's.
-  let promptsShown = null;
-  function paintPrompts(c = ctx(), v = view()) {
-    const list = unavailable ? [] : (Array.isArray(c.prompts) && c.prompts.length ? c.prompts : PROMPTS[v]).slice(0, 4), key = list.join('\n');
-    if (key === promptsShown) return;
-    promptsShown = key;
-    $('.agent-prompts').innerHTML = list.map((p) => `<button type="button" class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('');
-  }
-  // A step's card (a lookup's answer, a change to approve) is drawn by the page with its own DOM builder, never as HTML here.
-  function mountCards() {
-    if (!directives?.mount) return;
-    for (const el of panel.querySelectorAll('[data-card]')) {
-      const [i, k] = el.dataset.card.split(':').map(Number), it = chats[shown]?.[i]?.items?.[k];
-      if (it?.card) directives.mount(it, el);
-    }
-  }
-
-  function check() {
-    // Only a found agent is remembered; a miss is checked again next time, in case it was just deployed.
-    return (checked ||= j('/api/agent/info').then((r) => { if (!r?.agent) { checked = null; unavailable = errs.missing; return false; } return true; })
-      .catch((e) => { checked = null; unavailable = errs[e.kind] || fmt(T.checkFailed, { message: e.message }); return false; }));
-  }
-
-  // quiet: the agent's reply a follow-up goes under (a lookup's result going back to the agent, runAll()); nothing shows on
-  // the person's side, and a failure shows as an error under that reply.
-  async function ask(text, { retryOf, quiet } = {}) {
-    const v = view(), c = ctx(), list = chats[v];
-    if (quiet && !list.includes(quiet)) return; // New chat cleared it
-    let m = quiet || retryOf;
-    if (!m) { m = { role: 'user', text }; list.push(m); }
-    // A question asked while the agent is unavailable stays in the list with Retry, rather than vanishing.
-    if (!(await check())) { if (!quiet) m.failed = unavailable; return paint(); }
-    unavailable = null; if (!quiet) m.failed = null;
-    busy++; pending[v]++; paint();
-    const line = contextLine(c), full = `${text}\n\n${line}`.slice(0, MESSAGE_MAX);
-    try {
-      const r = demo ? await new Promise((res) => setTimeout(() => res(demoReply(text, c)), 700)) : await sessions.send(v, full);
-      const got = directives ? directives.parse(r?.text || '') : { text: r?.text || '', items: [] };
-      const reply = { role: 'agent', text: got.text || (got.items.length ? '' : T.noAnswer), actions: r?.actions || [], guardHit: !!r?.guardHit, items: got.items };
-      if (reply.guardHit) console.warn('Agentforce used an action outside the read-only list:', reply.actions);
-      list.splice(list.indexOf(m) + 1, 0, reply);
-      if (!open) badge = true;
-      // Carried out at once only while the person is still where they asked (same view, same records, same screen), so a slow
-      // answer can't pull them away; otherwise each step waits as its button.
-      if (reply.items.length && view() === v && JSON.stringify(ctx().fields) === JSON.stringify(c.fields)) queueMicrotask(() => runAll(reply.items, quiet ? null : { v, fields: c.fields, reply }));
-    } catch (e) {
-      // A 401 here means the agent turned the session down; the console's own session is judged by its panels.
-      if (errs[e.kind]) { list.splice(list.indexOf(m) + 1, 0, { role: 'error', text: errs[e.kind], kind: e.kind }); if (e.kind === 'missing' || e.kind === 'unavailable' || e.kind === 'credits') unavailable = errs[e.kind]; }
-      else if (quiet) list.splice(list.indexOf(m) + 1, 0, { role: 'error', text: e.message || T.noReply });
-      else m.failed = e.message || T.noReply;
-    } finally { busy--; pending[v]--; paint(); }
-  }
-
-  async function run(it) {
-    if (!directives || it.busy) return;
-    it.busy = true; it.note = null; paint();
-    try { it.note = await directives.run(it); } catch (e) { it.note = e?.message || T.didntWork; }
-    it.busy = false; paint();
-  }
-  // A reply's steps, in order, as it arrives. Then what they found goes back to the agent once (directives.followUp(item) is
-  // what to ask, or null), while the person is still where they asked, so its answer can use it; that answer's own steps run,
-  // and send nothing back.
-  async function runAll(items, from = null) {
-    for (const it of items) await run(it);
-    const q = from && directives?.followUp ? items.map((it) => directives.followUp(it)).find(Boolean) : null;
-    if (q && view() === from.v && JSON.stringify(ctx().fields) === JSON.stringify(from.fields)) await ask(q, { quiet: from.reply });
-  }
-
-  // The brief is about what's on screen when the panel opens (once it has loaded), or a new customer opened while it's open;
-  // a screen one of the agent's steps goes to gets none. It's spent only once the agent is known to be there.
-  function maybeBrief() {
-    const c = ctx();
-    if (!open || !['service', 'som'].includes(c.view)) return;
-    if (c.customer && c.customer !== briefCustomer) { briefCustomer = c.customer; briefWanted = true; }
-    const b = briefOf(c);
-    if (!briefWanted || !b?.key) return;
-    briefWanted = false;
-    check().then((ok) => { if (ok && open && briefOf(ctx())?.key === b.key && briefs.take(b.key)) ask(b.text); });
-  }
-
-  function setOpen(on) {
-    if (on && btn.classList.contains('hide')) return; // no active agent in this org: the panel stays closed
-    open = on;
-    panel.classList.toggle('hide', !on); btn.setAttribute('aria-expanded', String(on));
-    if (on) { badge = false; briefWanted = true; paint(); check().then(() => { paint(); maybeBrief(); }); input.focus(); }
-    else { paint(); if (panel.contains(document.activeElement)) btn.focus(); }
-  }
-
-  btn.onclick = () => setOpen(!open);
-  panel.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.a === 'close') setOpen(false);
-    else if (b.dataset.a === 'new') { const v = view(); sessions.end(v); chats[v] = []; paint(); input.focus(); }
-    else if (b.dataset.a === 'signin') onSignedOut?.({});
-    else if (b.dataset.p) { if (b.dataset.p.endsWith('…')) { input.value = b.dataset.p.slice(0, -1) + ' '; input.focus(); } else ask(b.dataset.p); }
-    else if (b.dataset.do) { const [i, k] = b.dataset.do.split(':').map(Number), it = chats[view()][i]?.items?.[k]; if (it) run(it); }
-    else if (b.dataset.agentRec) { const k = b.dataset.agentRec.indexOf(':'), obj = b.dataset.agentRec.slice(0, k), id = b.dataset.agentRec.slice(k + 1); if (records?.canOpen?.(obj) && ID.test(id)) records.open(obj, id); }
-    else if (b.dataset.retry) { const m = chats[view()][b.dataset.retry]; if (m) ask(m.text, { retryOf: m }); }
-  });
-  $('form').onsubmit = (e) => { e.preventDefault(); const t = input.value.trim(); if (!t) return; input.value = ''; ask(t); };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } });
-  addEventListener('pagehide', () => { if (!demo) sessions.endAll({ keepalive: true }); });
-
-  paint();
-  // The button shows only when the org has the agent with an Active version (/api/agent/info). An org without one (no
-  // Agentforce, or the agent not deployed) never sees it. A check that fails for another reason (signed out, a network
-  // error) leaves the button, which then says why. `agent-none` on the page hides its own Ask buttons too.
-  if (!demo) check().then((ok) => {
-    if (!ok && unavailable === errs.missing) { btn.classList.add('hide'); host.classList.add('agent-none'); if (open) setOpen(false); }
-    else if (!ok) paint(); // greys the button and puts the reason in its title
-  });
+  const stopFollowing = followView(); // in a frame taller than the screen (an Order Management tab), stay in sight
+  const $ = (selector) => panel.querySelector(selector);
   return {
-    available: () => !btn.classList.contains('hide'),
-    open: () => setOpen(true),
-    close: () => setOpen(false),
-    toggle: () => setOpen(!open),
-    isOpen: () => open,
-    // A question from the page itself (Diagnose on an exception, say), asked as if typed.
-    ask: (text) => {
-      if (btn.classList.contains('hide')) return;
-      if (!open) setOpen(true);
-      ask(text);
-    },
-    // Called on every re-render of the page, so it repaints only the context row unless the view changed.
-    contextChanged: () => { if (view() !== shown) paint(); else { const c = ctx(); showContext(c); keepEnd(() => { paintPrompts(c); mountCards(); }); } maybeBrief(); },
+    ...options, demo, host, T, btn, panel, $, input: $('textarea'), stopFollowing, listeners: new AbortController(),
+    errs: { ...ERRORS, ...T.errors }, sessions: createSessions({ j }), briefs: createBriefs(),
+    chats: { console: [], dashboard: [], som: [] }, pending: { console: 0, dashboard: 0, som: 0 },
+    open: false, disposed: false, checked: demo ? Promise.resolve(true) : null, unavailable: null, busy: 0, badge: false,
+    briefWanted: false, briefCustomer: null, shown: null, promptsShown: null,
+  };
+}
+
+const panelContext = (ui) => ui.getContext() || { view: 'console', fields: {} };
+const panelView = (ui) => (ui.chats[panelContext(ui).view] ? panelContext(ui).view : 'console');
+
+function setupLink(ui, kind) {
+  if (!SETUP_KINDS.includes(kind)) return '';
+  return ` <a href="${SETUP_URL}" target="_blank" rel="noopener">${esc(ui.T.setup)} ↗</a>`;
+}
+
+function signInButton(ui, kind) {
+  if (kind !== 'scope' && kind !== 'auth') return '';
+  return ` <button type="button" class="chip" data-a="signin">${esc(ui.T.signIn)}</button>`;
+}
+
+// The row shows what the page is about; hovering lists the facts that go with each question.
+function showContext(ui, context) {
+  const el = ui.$('.agent-ctx'), facts = contextFacts(context), parts = contextParts(context);
+  const part = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text }, cls ? { className: cls } : {});
+  const about = part('div', '', 'agent-about');
+  about.append(part('span', ui.T.context, 'agent-where'), ...(parts?.who ? [part('b', parts.who, 'agent-who')] : []));
+  el.replaceChildren(...(parts ? [about, ...parts.parts.map((x, i) => part(i ? 'span' : 'b', x))] : []));
+  el.title = facts.length ? `${ui.T.sentWithFacts}\n${facts.join('\n')}` : ui.T.sentWith;
+}
+
+function directiveMarkup(item, index) {
+  const disabled = item.busy ? ' disabled' : '';
+  const note = item.note ? `<span class="agent-note">${esc(item.note)}</span>` : '';
+  const card = item.card ? `<div class="agent-card" data-card="${index}"></div>` : '';
+  return `<div class="agent-do"><button type="button" class="chip" data-do="${index}"${disabled}>${esc(item.label)}</button>${note}</div>${card}`;
+}
+
+function replyMarkup(ui, reply, index) {
+  let guard = '';
+  if (reply.guardHit) {
+    const actions = reply.actions.filter((action) => !isReadAction(action)).join(', ');
+    guard = `<div class="agent-guard">${esc(fmt(ui.T.guard, { actions }))}</div>`;
+  }
+  const text = renderText(reply.text, { canOpen: (obj) => !!ui.records?.canOpen?.(obj) });
+  const steps = reply.items?.map((item, k) => directiveMarkup(item, `${index}:${k}`)).join('');
+  const labels = reply.actions?.map((action) => `<span>${esc(actionLabel(action))}</span>`).join('');
+  const items = steps ? `<div class="agent-dos">${steps}</div>` : '';
+  const actions = labels ? `<div class="agent-acts">${labels}</div>` : '';
+  return `<div class="agent-m bot" data-reply="${index}">${guard}${text}${items}${actions}</div>`;
+}
+
+function messageMarkup(ui, message, index) {
+  if (message.role === 'error') {
+    return `<div class="agent-err">${esc(message.text)}${signInButton(ui, message.kind)}${setupLink(ui, message.kind)}</div>`;
+  }
+  if (message.role !== 'user') return replyMarkup(ui, message, index);
+  const failed = message.failed ? ' failed' : '';
+  const retry = message.failed
+    ? `<div class="agent-fail">${esc(message.failed)} <button type="button" class="linkbtn" data-retry="${index}">${esc(ui.T.retry)}</button></div>` : '';
+  return `<div class="agent-m me${failed}">${esc(message.text)}${retry}</div>`;
+}
+
+function chatMarkup(ui, view) {
+  const list = ui.chats[view], { T, unavailable } = ui;
+  let intro = '';
+  if (unavailable) {
+    const kind = SETUP_KINDS.find((key) => ui.errs[key] === unavailable);
+    intro = `<div class="agent-err">${esc(unavailable)}${setupLink(ui, kind)}</div>`;
+  } else if (!list.length) {
+    const scope = view === 'dashboard' ? 'these numbers' : 'anything in the console';
+    const greeting = view === 'som' ? esc(T.hiOm) : `Ask about ${scope}. I can read data, not change it.`;
+    intro = `<div class="agent-hi">${greeting}</div>`;
+  }
+  const messages = list.map((message, index) => messageMarkup(ui, message, index)).join('');
+  const typing = ui.pending[view] ? `<div class="agent-m bot typing" aria-label="${esc(T.thinking)}"><i></i><i></i><i></i></div>` : '';
+  return intro + messages + typing;
+}
+
+function paintPanel(ui) {
+  if (ui.disposed) return;
+  const context = panelContext(ui), view = panelView(ui);
+  ui.shown = view;
+  ui.btn.classList.toggle('off', !!ui.unavailable); ui.btn.title = ui.unavailable || ui.T.open;
+  ui.btn.classList.toggle('thinking', ui.busy > 0);
+  ui.btn.querySelector('.agent-badge').classList.toggle('hide', !ui.badge);
+  showContext(ui, context);
+  ui.input.placeholder = view === 'som' ? ui.T.placeholderOm : ui.T.placeholder;
+  const box = ui.$('.agent-msgs');
+  box.innerHTML = chatMarkup(ui, view);
+  paintPrompts(ui, context, view);
+  mountCards(ui); // include any cards before scrolling to the latest message
+  box.scrollTop = box.scrollHeight;
+}
+
+// The suggestions are supplied by the current screen when it has its own.
+function paintPrompts(ui, context, view = panelView(ui)) {
+  const prompts = Array.isArray(context.prompts) && context.prompts.length ? context.prompts : PROMPTS[view];
+  const list = ui.unavailable ? [] : prompts.slice(0, 4), key = list.join('\n');
+  if (key === ui.promptsShown) return;
+  ui.promptsShown = key;
+  ui.$('.agent-prompts').innerHTML = list.map((prompt) => `<button type="button" class="chip" data-p="${esc(prompt)}">${esc(prompt)}</button>`).join('');
+}
+
+// A step's card is drawn by the page with its own DOM builder.
+function mountCards(ui) {
+  if (!ui.directives?.mount) return;
+  for (const el of ui.panel.querySelectorAll('[data-card]')) {
+    const [i, k] = el.dataset.card.split(':').map(Number), item = ui.chats[ui.shown]?.[i]?.items?.[k];
+    if (item?.card) ui.directives.mount(item, el);
+  }
+}
+
+function refreshPanelContext(ui) {
+  if (ui.disposed) return;
+  if (panelView(ui) !== ui.shown) paintPanel(ui);
+  else {
+    const context = panelContext(ui), box = ui.$('.agent-msgs');
+    showContext(ui, context);
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
+    paintPrompts(ui, context);
+    mountCards(ui);
+    if (atEnd) box.scrollTop = box.scrollHeight;
+  }
+  maybeBrief(ui);
+}
+
+function checkAgent(ui) {
+  // Only a found agent is remembered. Retry a miss in case it was just deployed.
+  return (ui.checked ||= ui.j('/api/agent/info').then((result) => {
+    if (result?.agent) return true;
+    ui.checked = null;
+    ui.unavailable = ui.errs.missing;
+    return false;
+  }).catch((error) => {
+    ui.checked = null;
+    ui.unavailable = ui.errs[error.kind] || fmt(ui.T.checkFailed, { message: error.message });
+    return false;
+  }));
+}
+
+function stillInContext(ui, view, fields) {
+  return panelView(ui) === view && JSON.stringify(panelContext(ui).fields) === JSON.stringify(fields);
+}
+
+function receiveReply(ui, result, { list, message, view, context, quiet, current }) {
+  if (ui.disposed || ui.chats[view] !== list) return;
+  const text = result?.text || '';
+  const parsed = ui.directives ? ui.directives.parse(text) : { text, items: [] };
+  const reply = {
+    role: 'agent', text: parsed.text || (parsed.items.length ? '' : ui.T.noAnswer),
+    actions: result?.actions || [], guardHit: !!result?.guardHit, items: result?.guardHit ? [] : parsed.items, current,
+  };
+  if (reply.guardHit) console.warn('Agentforce used an action outside the read-only list:', reply.actions);
+  list.splice(list.indexOf(message) + 1, 0, reply);
+  if (!ui.open) ui.badge = true;
+  const automatic = reply.items.filter((item) => ui.directives?.canAutoRun?.(item));
+  if (automatic.length) queueMicrotask(() => runAutomatic(ui, automatic, reply, quiet, context, view));
+}
+
+function showAskError(ui, error, list, message, quiet) {
+  // A 401 from Agentforce only decides the agent session. The page's own reads decide its session.
+  const known = ui.errs[error.kind];
+  if (known) {
+    list.splice(list.indexOf(message) + 1, 0, { role: 'error', text: known, kind: error.kind });
+    if (['missing', 'unavailable', 'credits'].includes(error.kind)) ui.unavailable = known;
+  } else if (quiet) list.splice(list.indexOf(message) + 1, 0, { role: 'error', text: error.message || ui.T.noReply });
+  else message.failed = error.message || ui.T.noReply;
+}
+
+// A quiet follow-up is attached to a reply rather than shown as another question.
+async function askAgent(ui, text, { retryOf, quiet } = {}) {
+  if (ui.disposed) return;
+  const view = panelView(ui), context = panelContext(ui), list = ui.chats[view];
+  if (quiet && !list.includes(quiet)) return; // New chat cleared it
+  const message = quiet || retryOf || { role: 'user', text };
+  const inScope = ui.directives?.capture?.();
+  const current = () => !ui.disposed && ui.chats[view] === list && panelView(ui) === view && (!inScope || inScope());
+  if (!quiet && !retryOf) list.push(message);
+  const available = await checkAgent(ui);
+  if (ui.disposed) return;
+  if (!available) {
+    if (!quiet) message.failed = ui.unavailable;
+    return paintPanel(ui);
+  }
+
+  ui.unavailable = null;
+  if (!quiet) message.failed = null;
+  ui.busy++; ui.pending[view]++; paintPanel(ui);
+  const full = `${text}\n\n${contextLine(context)}`.slice(0, MESSAGE_MAX);
+  try {
+    const result = ui.demo ? await new Promise((resolve) => setTimeout(() => resolve(ui.demoReply(text, context)), 700))
+      : await ui.sessions.send(view, full);
+    receiveReply(ui, result, { list, message, view, context, quiet, current });
+  } catch (error) {
+    if (!ui.disposed) showAskError(ui, error, list, message, quiet);
+  } finally {
+    ui.busy--; ui.pending[view]--; paintPanel(ui);
+  }
+}
+
+async function runDirective(ui, item, current) {
+  if (!ui.directives || item.busy) return;
+  item.busy = true; item.note = null; paintPanel(ui);
+  try { item.note = await ui.directives.run(item, current); } catch (error) { item.note = error?.message || ui.T.didntWork; }
+  item.busy = false; paintPanel(ui);
+}
+
+// A read-only lookup can send one follow-up while the person is still where they asked.
+async function runAutomatic(ui, items, reply, quiet, context, view) {
+  for (const item of items) {
+    if (!reply.current()) return;
+    await runDirective(ui, item, reply.current);
+  }
+  if (quiet || !reply.current() || !stillInContext(ui, view, context.fields)) return;
+  const question = items.map((item) => ui.directives?.followUp?.(item)).find(Boolean);
+  if (question) await askAgent(ui, question, { quiet: reply });
+}
+
+// Brief what's on screen when the panel opens or when a different customer opens while the panel is visible.
+function maybeBrief(ui) {
+  if (!ui.open || ui.disposed) return;
+  const context = panelContext(ui);
+  if (context.view !== 'som') return;
+  if (context.customer && context.customer !== ui.briefCustomer) {
+    ui.briefCustomer = context.customer;
+    ui.briefWanted = true;
+  }
+  const brief = briefOf(context);
+  if (!ui.briefWanted || !brief?.key) return;
+  ui.briefWanted = false;
+  checkAgent(ui).then((ok) => {
+    if (ok && ui.open && !ui.disposed && briefOf(panelContext(ui))?.key === brief.key && ui.briefs.take(brief.key)) askAgent(ui, brief.text);
+  });
+}
+
+function setPanelOpen(ui, open) {
+  if (ui.disposed || (open && ui.btn.classList.contains('hide'))) return;
+  ui.open = open;
+  ui.panel.classList.toggle('hide', !open);
+  ui.btn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    ui.badge = false; ui.briefWanted = true;
+    paintPanel(ui);
+    checkAgent(ui).then(() => { paintPanel(ui); maybeBrief(ui); });
+    ui.input.focus();
+  } else {
+    paintPanel(ui);
+    if (ui.panel.contains(document.activeElement)) ui.btn.focus();
+  }
+}
+
+function clearChat(ui) {
+  const view = panelView(ui);
+  ui.sessions.end(view);
+  ui.chats[view] = [];
+  paintPanel(ui);
+  ui.input.focus();
+}
+
+function choosePrompt(ui, prompt) {
+  if (!prompt.endsWith('…')) { askAgent(ui, prompt); return; }
+  ui.input.value = prompt.slice(0, -1) + ' ';
+  ui.input.focus();
+}
+
+function openAgentRecord(ui, button, record) {
+  const row = button.closest('[data-reply]'), reply = row && ui.chats[panelView(ui)][Number(row.dataset.reply)];
+  if (!reply || reply.guardHit) return;
+  const separator = record.indexOf(':'), obj = record.slice(0, separator), id = record.slice(separator + 1);
+  if (ui.records?.canOpen?.(obj) && ID.test(id)) ui.records.open(obj, id, reply.current);
+}
+
+function handlePanelClick(ui, event) {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { a, p, do: directive, agentRec, retry } = button.dataset;
+  if (a === 'close') setPanelOpen(ui, false);
+  else if (a === 'new') clearChat(ui);
+  else if (a === 'signin') ui.onSignedOut?.({});
+  else if (p) choosePrompt(ui, p);
+  else if (directive) {
+    const [i, k] = directive.split(':').map(Number), reply = ui.chats[panelView(ui)][i], item = reply?.items?.[k];
+    if (item) runDirective(ui, item, reply.current);
+  } else if (agentRec) openAgentRecord(ui, button, agentRec);
+  else if (retry) {
+    const message = ui.chats[panelView(ui)][retry];
+    if (message) askAgent(ui, message.text, { retryOf: message });
+  }
+}
+
+function bindPanel(ui) {
+  const form = ui.$('form'), { signal } = ui.listeners;
+  ui.btn.onclick = () => setPanelOpen(ui, !ui.open);
+  ui.panel.addEventListener('click', (event) => handlePanelClick(ui, event), { signal });
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const text = ui.input.value.trim();
+    if (!text) return;
+    ui.input.value = '';
+    askAgent(ui, text);
+  };
+  ui.input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.shiftKey) return;
+    event.preventDefault();
+    form.requestSubmit();
+  }, { signal });
+  addEventListener('pagehide', () => { if (!ui.demo) ui.sessions.endAll({ keepalive: true }); }, { signal });
+}
+
+function checkLauncher(ui) {
+  if (ui.demo) return;
+  checkAgent(ui).then((ok) => {
+    if (ok || ui.disposed) return;
+    if (ui.unavailable !== ui.errs.missing) { paintPanel(ui); return; }
+    // An org without an active agent hides the launcher and its inline Ask buttons.
+    ui.btn.classList.add('hide');
+    ui.host.classList.add('agent-none');
+    if (ui.open) setPanelOpen(ui, false);
+  });
+}
+
+function askFromPage(ui, text) {
+  if (ui.btn.classList.contains('hide')) return;
+  if (!ui.open) setPanelOpen(ui, true);
+  askAgent(ui, text);
+}
+
+function disposePanel(ui, endSession) {
+  if (ui.disposed) return;
+  ui.disposed = true;
+  ui.listeners.abort();
+  ui.stopFollowing?.();
+  ui.host.classList.remove('agent-none');
+  ui.btn.remove();
+  ui.panel.remove();
+  return ui.sessions.endAll({ keepalive: true }, endSession);
+}
+
+export function mountAgent(options) {
+  const ui = createPanelState(options);
+  bindPanel(ui);
+  paintPanel(ui);
+  checkLauncher(ui);
+  return {
+    available: () => !ui.btn.classList.contains('hide'),
+    open: () => setPanelOpen(ui, true),
+    close: () => setPanelOpen(ui, false),
+    toggle: () => setPanelOpen(ui, !ui.open),
+    isOpen: () => ui.open,
+    ask: (text) => askFromPage(ui, text),
+    contextChanged: () => refreshPanelContext(ui),
+    dispose: (endSession) => disposePanel(ui, endSession),
   };
 }

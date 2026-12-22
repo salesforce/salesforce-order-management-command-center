@@ -17,7 +17,9 @@
 // sf CLI connection shared by server.mjs and the plugin's command-line tool. Auth comes from `sf` for one alias;
 // the global default org is never read or set. The token comes from `org auth show-access-token` (`org display` redacts it).
 import { execFile } from 'node:child_process';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { isBlocked, blockedRefusal, tooSlow, isTooSlow, readInit, readBody, writeInit, slowWrite, writeAnswer } from '../../public/shared/transport/om-http.js';
+import { isApexReadPath } from '../../public/shared/data/read-runtime.js';
 import { CONFIG } from '../../public/shared/transport/om-config.js';
 
 function stripAnsiColors(output) {
@@ -73,8 +75,11 @@ export function envBlocked(value = process.env.OM_BLOCKED) {
  * @param {RegExp[]} [opts.blocked] Orgs to refuse besides `CONFIG.blocked`.
  * @returns {{sf: Function, getConn: (force?: boolean) => Promise<object|null>, requireConn: () => Promise<object>, api: (path: string, post?: *) => Promise<*>, send: (method: string, path: string, body?: *) => Promise<{status: number, body: object}>, fetchRetry: Function, current: () => object|null, clear: () => void}} `getConn` is null when not logged in; `requireConn` throws a 401 then; `api` is a read; `send` is a write that answers `{ status, body }`; a non-GET is not retried after a network failure (its outcome may be unknown), but any call is retried once after a 401 and a token refresh.
  */
+export const connectionChanged = () => Object.assign(new Error('The local Salesforce connection changed. Review it and enable actions again.'), { code: 409, kind: 'local-connection-changed' });
+
 export function createConn({ alias, run = sfCli, fetchImpl = fetch, onConnect = () => {}, timeoutMs, blocked = envBlocked() }) {
   let conn = null; // { accessToken, instanceUrl, username, apiVersion, at }
+  const actionConnection = new AsyncLocalStorage();
 
   async function getConn(force = false) {
     if (!force && conn && Date.now() - conn.at < 10 * 60 * 1000) return conn;
@@ -103,7 +108,10 @@ export function createConn({ alias, run = sfCli, fetchImpl = fetch, onConnect = 
   }
 
   async function requireConn() {
+    const pinned = actionConnection.getStore();
+    if (pinned && !pinned.active()) throw connectionChanged();
     const c = await getConn();
+    if (pinned && (!pinned.active() || c?.username !== pinned.expected.username || c?.instanceUrl !== pinned.expected.instanceUrl)) throw connectionChanged();
     if (!c) throw Object.assign(new Error('Not connected'), { code: 401 });
     return c;
   }
@@ -125,8 +133,9 @@ export function createConn({ alias, run = sfCli, fetchImpl = fetch, onConnect = 
   async function api(p, post, retry = true) {
     const c = await requireConn();
     const opts = readInit(p, post, { Authorization: `Bearer ${c.accessToken}` }, timeoutMs);
+    const path = post === undefined && isApexReadPath(p) ? p : `/services/data/v${c.apiVersion}${p}`;
     let res;
-    try { res = await fetchRetry(`${c.instanceUrl}/services/data/v${c.apiVersion}${p}`, opts); }
+    try { res = await fetchRetry(c.instanceUrl + path, opts); }
     catch (e) { throw isTooSlow(e) || opts.signal.aborted ? tooSlow() : e; }
     if (res.status === 401 && retry) { await getConn(true); return api(p, post, false); }
     return readBody(res, await res.json().catch(() => ({})));
@@ -135,15 +144,18 @@ export function createConn({ alias, run = sfCli, fetchImpl = fetch, onConnect = 
   // The customer service app's writes (om-actions.js checks every call against its allowlist before it gets here). Answers
   // { status, body } instead of throwing on an HTTP error, because Order Management reports what went wrong in the body.
   // A non-GET write is not retried after a socket error (the first attempt may have gone through); a 401 asks for a fresh token and sends once more.
-  async function send(method, p, body, retry = true) {
+  async function send(method, p, body, retry = true, scope = null) {
     const c = await requireConn();
-    const opts = writeInit(method, body, { Authorization: `Bearer ${c.accessToken}`, Accept: 'application/json' }, timeoutMs);
+    const headers = { Authorization: `Bearer ${c.accessToken}`, Accept: 'application/json' };
+    if (scope?.fulfillmentModifiedAt) headers['If-Unmodified-Since'] = new Date(scope.fulfillmentModifiedAt).toUTCString();
+    const opts = writeInit(method, body, headers, timeoutMs);
     let res;
     try { res = await fetchRetry(`${c.instanceUrl}/services/data/v${c.apiVersion}${p}`, opts, method === 'GET' ? 3 : 1); }
     catch (e) { throw isTooSlow(e) || opts.signal.aborted ? slowWrite() : e; }
-    if (res.status === 401 && retry) { await getConn(true); return send(method, p, body, false); }
+    if (res.status === 401 && retry) { await getConn(true); return send(method, p, body, false, scope); }
     return writeAnswer(res);
   }
 
-  return { sf: run, getConn, requireConn, api, send, fetchRetry, current: () => conn, clear: () => { conn = null; } };
+  const withConnection = (expected, task, active = () => true) => actionConnection.run(expected && { expected, active }, task);
+  return { sf: run, getConn, requireConn, api, send, fetchRetry, withConnection, current: () => conn, clear: () => { conn = null; } };
 }

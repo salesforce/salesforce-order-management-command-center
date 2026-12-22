@@ -17,7 +17,7 @@
 -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>Salesforce Order Management Operations Console Access</label>
-    <description>Opens the Salesforce Order Management Operations Console app, lets it read through SomConsoleRead, and lets Agentforce relay questions through SomConsoleAgent. Grants no data access of its own: the console sees only what the user already can.</description>
+    <description>Opens the Salesforce Order Management Operations Console app, lets it read through SomConsoleRead, and lets Agentforce relay questions through SomConsoleAgent. Grants relay access. Data reads use the user&apos;s existing permissions.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <applicationVisibilities>
         <application>SOM_Console</application>
@@ -35,8 +35,4 @@
         <tab>SOM_Console_Web</tab>
         <visibility>Visible</visibility>
     </tabSettings>
-    <userPermissions>
-        <enabled>true</enabled>
-        <name>ApiEnabled</name>
-    </userPermissions>
 </PermissionSet>

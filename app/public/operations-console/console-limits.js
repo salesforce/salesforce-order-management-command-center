@@ -21,11 +21,11 @@ import { msg, locale } from './console-i18n.js';
 
 export const LIM_WARN = 0.8;
 export const LIM_ROWS = 50000;
-export const LIM_SRC = ['console', 'dashboard', 'service', 'limits'];
-export const LIM_SRC_NAME = ['Ops Console', 'Dashboard', 'Service', 'This tab'];
+export const LIM_SRC = ['console', 'dashboard', 'limits'];
+export const LIM_SRC_NAME = ['Ops Console', 'Dashboard', 'This tab'];
 export const LIM_GW_NAME = ['Apex REST', 'GraphQL', 'UI API'];
 export const LIM_G2O = [1, 0, 0];
-export const LIM_SY = [46, 110, 174, 238];
+export const LIM_SY = [60, 140, 220];
 export const LIM_GY = [70, 140, 210];
 export const LIM_OY = [90, 190];
 export const limFrac = (used, max) => (max > 0 && used != null && Number.isFinite(used) ? used / max : null);
@@ -61,7 +61,8 @@ export const limTrend = (cur, prev) => (cur > prev * 1.1 + 0.5 ? '▲' : cur < p
 export const limRest = (prevUsed, used, own) => (used < prevUsed ? 0 : Math.max(0, used - prevUsed - own));
 export const limAmt = (n, unit = '') => (unit === 'licences' ? `${Math.round(n).toLocaleString(locale())} ${Math.round(n) === 1 ? msg("limits.licence") : msg("limits.licences")}` : unit === 'MB' && Math.abs(n) >= 1024 ? `${(n / 1024).toFixed(1)} GB` : `${Math.round(n).toLocaleString(locale())}${unit ? ' ' + unit : ''}`);
 export const limGate = (kind) => (kind === 'graphql' ? 1 : kind === 'ui-api' || kind === 'connect' ? 2 : 0); // gateway: Apex REST, GraphQL, UI API
-export const limSrcIdx = (s) => Math.max(0, LIM_SRC.indexOf(s));
+// The combined host still meters standalone Service Console reads. They have no node in this flow.
+export const limSrcIdx = (s) => s === 'service' || s === 'unattributed' ? -1 : Math.max(0, LIM_SRC.indexOf(s));
 export const limNice = (v) => { if (!(v > 0)) return 1; const p = 10 ** Math.floor(Math.log10(v)), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
 export const LIM_NAMES = { DailyApiRequests: 'Daily API requests', DataStorageMB: 'Data storage', FileStorageMB: 'File storage', DailyAsyncApexExecutions: 'Daily async Apex' };
 export const limLabel = (k) => LIM_NAMES[k] || k.replace(/MB$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2');

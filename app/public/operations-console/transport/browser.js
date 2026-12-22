@@ -16,5 +16,8 @@
  */
 import { createBrowser } from '../../shared/transport/browser-runtime.js';
 import { createCore } from '../data/core.js';
-const { meter, consolePath, login, completeLogin, takeLoginError, status, enableActions, route, logout } = createBrowser({ createCore });
+
+let getMeterSource = () => 'console';
+export function setMeterSource(getSource) { getMeterSource = getSource; }
+const { meter, consolePath, login, completeLogin, takeLoginError, status, enableActions, route, logout } = createBrowser({ createCore, meterSource: () => getMeterSource() });
 export { meter, consolePath, login, completeLogin, takeLoginError, status, enableActions, route, logout };

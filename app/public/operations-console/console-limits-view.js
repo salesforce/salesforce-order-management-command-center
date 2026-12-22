@@ -52,17 +52,14 @@ export function createLimitsView(page) {
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
   let M = null, meterP = null;
+  const meterSnapshot = () => M?.snapshot({ excludeSource: 'service' });
 
   // ---- meter: one per page. Inside Salesforce and hosted it is shared with the other tabs; locally it mirrors the server's log.
   function meterInit() {
     return (meterP ||= (async () => {
       try {
         const mod = await import('../shared/transport/om-meter.js');
-        if (BROWSER) {
-          // om-browser.js records its own calls; tag them with the view they came from.
-          M = (await browserAuth()).meter; const rec = M.record.bind(M);
-          M.record = (e) => rec({ ...e, source: e.source || page.mode() });
-        } else M = mod.createMeter(PLATFORM ? {} : { storage: null, bc: null });
+        M = BROWSER ? (await browserAuth()).meter : mod.createMeter(PLATFORM ? {} : { storage: null, bc: null });
         M.subscribe(limOnEntry);
         if (DEMO) limSeedDemo();
       } catch (e) { M = null; console.warn(msg("limits-view.the_request_meter_did_not_load"), e); }
@@ -91,11 +88,14 @@ export function createLimitsView(page) {
     return limCalls(lim.recent, now, 300000) / 5;
   }
   function limOnEntry(e) {
-    lim.recent.push(e); if (lim.recent.length > 3000) lim.recent.splice(0, 1000);
-    if (e.source !== 'limits') lim.lastActive = Date.now();
+    const own = limSrcIdx(e.source) >= 0;
+    if (own) {
+      lim.recent.push(e); if (lim.recent.length > 3000) lim.recent.splice(0, 1000);
+      if (e.source !== 'limits') lim.lastActive = Date.now();
+    }
     if (e.apex?.api != null && e.apex.apiMax) limSample(e.apex.api, e.apex.apiMax, e.t);
     if (page.mode() !== 'limits' || !lim.built) return;
-    if (page.live() && Date.now() - e.t < 5000 && !document.hidden) { limSpawn(e); limPing(); }
+    if (own && page.live() && Date.now() - e.t < 5000 && !document.hidden) { limSpawn(e); limPing(); }
     limSchedule();
   }
   // How often Live asks the org: the counter check and the full refresh. The choice is kept in this browser; idle views ask half as often.
@@ -232,8 +232,13 @@ export function createLimitsView(page) {
 
   // ---- request flow
   function limPaintFlow() {
-    const now = Date.now(), rec = lim.recent.filter((e) => e.t > now - 60000), sg = LIM_SRC.map(() => [0, 0, 0]), gn = [0, 0, 0], sn = [0, 0, 0, 0];
-    for (const e of rec) { const si = limSrcIdx(e.source), gi = limGate(e.kind); sg[si][gi]++; gn[gi]++; sn[si]++; }
+    const now = Date.now(), rec = lim.recent.filter((e) => e.t > now - 60000), sg = LIM_SRC.map(() => [0, 0, 0]), gn = [0, 0, 0], sn = LIM_SRC.map(() => 0);
+    for (const e of rec) {
+      const si = limSrcIdx(e.source);
+      if (si < 0) continue;
+      const gi = limGate(e.kind);
+      sg[si][gi]++; gn[gi]++; sn[si]++;
+    }
     const w = (n) => (n ? 1.5 + Math.min(7, Math.log2(1 + n) * 1.3) : 1);
     const edge = (id, n) => { const el = $(id); el.style.strokeWidth = w(n); el.classList.toggle('on', n > 0); };
     sg.forEach((row, si) => row.forEach((n, gi) => edge(`#lfe-${si}-${gi}`, n)));
@@ -244,13 +249,14 @@ export function createLimitsView(page) {
     $('#lfn-govt').textContent = `peak ${num(peak)} / ${num(LIM_ROWS)} rows`;
   }
   function limSpawn(e) {
-    if (lim.reduced || lim.parts.length > 60) return;
+    const si = limSrcIdx(e.source);
+    if (si < 0 || lim.reduced || lim.parts.length > 60) return;
     const bad = e.status >= 400 || e.status === 0, el = document.createElementNS(SVGNS, 'circle');
     el.setAttribute('class', `lp k-${e.kind}${bad ? ' bad' : ''}`);
     el.setAttribute('r', (2.5 + Math.min(4, Math.log10(1 + (e.apex?.rows ?? e.rows ?? 0)) * 1.1)).toFixed(1));
     $('#lfParts').append(el);
     const gi = limGate(e.kind);
-    lim.parts.push({ el, si: limSrcIdx(e.source), gi, oi: LIM_G2O[gi], t0: performance.now(), bad });
+    lim.parts.push({ el, si, gi, oi: LIM_G2O[gi], t0: performance.now(), bad });
     limKick();
   }
   function limFrame(ts) {
@@ -302,7 +308,7 @@ export function createLimitsView(page) {
   // ---- streaming chart + the day strip
   function limPaintChart() {
     if (!lim.built || !M) return;
-    const now = Date.now(), snap = lim.snap = M.snapshot(), w = limWindow(), b = limBins(snap[w.src], lim.rest, now, w.bins, w.binMs);
+    const now = Date.now(), snap = lim.snap = meterSnapshot(), w = limWindow(), b = limBins(snap[w.src], lim.rest, now, w.bins, w.binMs);
     const X0 = 40, W = 548, Y0 = 12, H = 138, bw = W / b.bins.length, max = limNice(Math.max(3, ...b.bins.map((x) => x.own + x.rest)));
     const y = (v) => Y0 + H - (v / max) * H, xAt = (t) => X0 + ((t - b.start) / (b.end - b.start)) * W;
     const bars = b.bins.map((x) => {
@@ -332,7 +338,7 @@ export function createLimitsView(page) {
 
   // ---- ledger + session stats
   function limPaintLedger() {
-    const snap = lim.snap || M?.snapshot(); if (!snap) { $('#lLedger').innerHTML = `<div class="empty">${htmlMsg("limits-view.the_request_meter_is_not_available_in_this")}</div>`; return; }
+    const snap = lim.snap || meterSnapshot(); if (!snap) { $('#lLedger').innerHTML = `<div class="empty">${htmlMsg("limits-view.the_request_meter_is_not_available_in_this")}</div>`; return; }
     const shortPath = (e) => `${e.path.replace(/^\/services\/(?:apexrest|data\/v[\d.]+)/, '')}${e.object ? ' · ' + e.object : ''}`;
     const row = (e, tag) => {
       const rows = e.apex?.rows, bar = rows != null ? limBar(rows, e.apex.rowsMax || LIM_ROWS) : null, key = `${e.t}|${e.path}|${e.ms}`, isNew = lim.seenRows.size && !lim.seenRows.has(key);
@@ -357,7 +363,7 @@ export function createLimitsView(page) {
   }
   function limPaintLive() {
     if (page.mode() !== 'limits' || !lim.built) return;
-    if (M) lim.snap = M.snapshot();
+    if (M) lim.snap = meterSnapshot();
     limPaintHead(); limPaintAlerts(); limPaintGauges(); limPaintFlow(); limPaintLedger(); limPaintStats();
   }
 
@@ -394,7 +400,7 @@ export function createLimitsView(page) {
   }
   const limPick = (a) => a[Math.floor(Math.random() * a.length)];
   const DEMO_CALLS = [['apex', '/services/apexrest/somconsole/query', 'OrderSummary'], ['batch', '/services/apexrest/somconsole/batch', null], ['graphql', '/services/data/v68.0/graphql', 'OrderSummary'],
-    ['graphql', '/services/data/v68.0/graphql', 'FulfillmentOrder'], ['ui-api', '/services/data/v68.0/ui-api/records', 'Account'], ['apex', '/services/apexrest/somconsole/query', 'ReturnOrder'], ['action', '/services/apexrest/somservice/action', null]];
+    ['graphql', '/services/data/v68.0/graphql', 'FulfillmentOrder'], ['ui-api', '/services/data/v68.0/ui-api/records', 'Account'], ['apex', '/services/apexrest/somconsole/query', 'ReturnOrder']];
   function limDemoCall(t, source, heavy) {
     const [kind, path, object] = limPick(DEMO_CALLS), apexy = kind === 'apex' || kind === 'batch' || kind === 'action';
     const rows = apexy ? (heavy && kind === 'batch' ? 30000 + Math.floor(Math.random() * 19000) : Math.floor(Math.random() * 6000)) : Math.floor(Math.random() * 1999);
@@ -404,7 +410,7 @@ export function createLimitsView(page) {
   function limSeedDemo() {
     const now = Date.now();
     for (let i = 0; i < 140; i++) {
-      const t = now - Math.floor(Math.random() * 840000), src = limPick(['console', 'dashboard', 'dashboard', 'service']);
+      const t = now - Math.floor(Math.random() * 840000), src = limPick(['console', 'dashboard', 'dashboard']);
       M.record(limDemoCall(t, src, Math.random() < 0.03));
       if (i % 9 === 0) lim.rest.push({ t, n: 1 + Math.floor(Math.random() * 3) });
     }
@@ -412,7 +418,7 @@ export function createLimitsView(page) {
   function limDemoStream(now) {
     if (now < lim.demoNext || !M) return;
     lim.demoNext = now + 2000 + Math.random() * 4000;
-    const n = 1 + Math.floor(Math.random() * 6), src = limPick(['console', 'dashboard', 'dashboard', 'service']), heavy = Math.random() < 0.15;
+    const n = 1 + Math.floor(Math.random() * 6), src = limPick(['console', 'dashboard', 'dashboard']), heavy = Math.random() < 0.15;
     for (let i = 0; i < n; i++) setTimeout(() => { lim.demoApi += 1; M.record(limDemoCall(Date.now(), src, heavy)); }, i * 140);
     setTimeout(() => { lim.demoApi += Math.floor(Math.random() * 4); limSample(lim.demoApi, 100000); }, n * 140 + 50); // calls from the rest of the org
   }

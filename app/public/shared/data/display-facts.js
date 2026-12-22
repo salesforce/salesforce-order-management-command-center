@@ -26,6 +26,18 @@ export const EXCHANGE_LINK = ['AssociatedOrderSummaryId', 'MainAttachedToId', 'A
 const EXCHANGE_PLACED = 'OriginalOrder.GrandTotalAmount';
 export const EXCHANGE_RETURN = ['Id', 'ReturnOrderNumber', 'GrandTotalAmount', 'Status', 'StatusCategory'];
 
+function policyRows(kind, rows, fields) {
+  if (!rows) return null;
+  const n = (v) => v == null ? null : Number(v);
+  return rows.map((r) => ({
+    id: r.Id, kind, ...(fields.includes('CurrencyIsoCode') && { currency: r.CurrencyIsoCode ?? null }),
+    name: r.Name ?? null, isDefault: r.Default__c === true, enforce: r.Enforcement__c === 'Warn' ? 'warn' : 'block', description: r.Description__c ?? null,
+    ...(kind === 'return' && { days: n(r.Return_Window_Days__c), from: r.Return_Window_Starts__c === 'Order Date' ? 'order' : 'delivery' }),
+    ...(kind === 'cancel' && { hours: n(r.Cancel_Window_Hours__c) }),
+    ...(kind === 'adjust' && { maxPercent: n(r.Max_Percent__c), maxAmount: n(r.Max_Amount__c) }),
+  }));
+}
+
 export function displayFacts(k) {
   const { api, soql, allRows, pick, ORDER_LINES, instanceUrl } = k;
   // ---------- order policies (org/policies) ----------
@@ -55,13 +67,9 @@ export function displayFacts(k) {
     const [lists, assigns] = await Promise.all([
       Promise.all(kinds.map(([, k], i) => (fs[i].includes('Id') ? soql(`SELECT ${fs[i].join(', ')} FROM ${k.object}${fs[i].includes('Active__c') ? ' WHERE Active__c = true' : ''} ORDER BY Name LIMIT 200`).catch(() => null) : null))),
       aF.includes('Store__c') ? soql(`SELECT ${aF.join(', ')} FROM SOM_Policy_Assignment__c WHERE Store__c != null ORDER BY LastModifiedDate DESC LIMIT 500`).catch(() => null) : null]);
-    const n = (v) => (v == null ? null : Number(v));
-    const shape = (kind, r) => ({ id: r.Id, kind, ...(r.CurrencyIsoCode && { currency: r.CurrencyIsoCode }), name: r.Name ?? null, isDefault: r.Default__c === true, enforce: r.Enforcement__c === 'Warn' ? 'warn' : 'block', description: r.Description__c ?? null,
-      ...(kind === 'return' && { days: n(r.Return_Window_Days__c), from: r.Return_Window_Starts__c === 'Order Date' ? 'order' : 'delivery' }), ...(kind === 'cancel' && { hours: n(r.Cancel_Window_Hours__c) }),
-      ...(kind === 'adjust' && { maxPercent: n(r.Max_Percent__c), maxAmount: n(r.Max_Amount__c) }) });
     const available = lists.some(Boolean), there = available ? true : await policyObjects();
     const book = { available, state: available ? 'ok' : there === true ? 'hidden' : there === false ? 'none' : 'unknown', at: new Date().toISOString() };
-    kinds.forEach(([kind], i) => { book[kind] = lists[i] ? lists[i].map((r) => shape(kind, r)) : null; });
+    kinds.forEach(([kind], i) => { book[kind] = policyRows(kind, lists[i], fs[i]); });
     book.assignments = (assigns || []).map((a) => ({ id: a.Id, storeId: a.Store__c, store: a.Store__r?.Name ?? null, ...Object.fromEntries(kinds.map(([kind, k]) => [kind, a[k.lookup] ?? null])) }));
     return book;
   }

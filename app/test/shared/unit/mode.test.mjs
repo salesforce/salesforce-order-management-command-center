@@ -45,3 +45,14 @@ test('the builds force sample data (the edit view) or the inside-Salesforce path
   assert.equal(which(modeOf(at('https://claude.ai/artifact?demo=1'), 'platform')), 'demo');
   assert.equal(modeOf(at('http://localhost:5178/?auth=browser')).auth, 'browser');
 });
+
+test('Service-only static hosting defaults to browser OAuth on loopback', () => {
+  const serviceOnly = { hostname: 'localhost', serviceOnly: true };
+  assert.equal(which(modeOf(serviceOnly)), 'browser');
+  const localHost = { ...serviceOnly, localHost: true };
+  assert.equal(which(modeOf(localHost)), 'server');
+  assert.equal(which(modeOf({ ...localHost, search: '?auth=browser' })), 'browser');
+  assert.equal(which(modeOf({ ...localHost, signingIn: true })), 'browser');
+  assert.equal(which(modeOf({ ...serviceOnly, hostname: '127.0.0.1' })), 'browser');
+  assert.equal(which(modeOf({ ...serviceOnly, search: '?demo=1' })), 'demo');
+});

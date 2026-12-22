@@ -47,6 +47,9 @@ test('Language selection matches Service Console; a separate locale URL override
   assert.deepEqual(preferences(params(''), null, 'fr-CA'), { language: 'fr-CA' });
   assert.equal(toTag('de_DE_EURO'), 'de-DE');
 });
+test('Overview label is translated in every Operations Console pack', () => {
+  assert.deepEqual([en['page.operations_console'], es['page.operations_console'], fr['page.operations_console']], ['Overview', 'Resumen', 'Vue d’ensemble']);
+});
 test('regional packs, locale changes, English fallback and lazy labels survive language changes', async () => {
   await setLanguage({ language: 'fr_CA', locale: 'fr_CA' });
   assert.equal(language(), 'fr'); assert.equal(locale(), 'fr-CA');
@@ -171,6 +174,7 @@ test('Agentforce shows translated context labels while facts and route fields re
   const context = localizedContext(() => ({ view: 'dashboard', label: msg('page.the_dashboard'), facts: [msg('page.the_dashboard')], fields: { period: 'mtd' } }));
   assert.equal(context.label, 'le tableau de bord');
   assert.equal(context.who, 'Tableau de bord');
+  assert.equal(localizedContext(() => ({ view: 'service' })).who, '');
   assert.deepEqual(context.facts, ['the dashboard']);
   assert.deepEqual(context.fields, { period: 'mtd' });
   assert.equal(language(), 'fr');

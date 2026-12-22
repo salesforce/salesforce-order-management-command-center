@@ -79,7 +79,7 @@ test('wiring: the banner has its own element, so renderNotice cannot hide it', (
   assert.doesNotMatch(body(/function clearBanner[\s\S]*?\n\}/), /#notice/);
   assert.doesNotMatch(body(/function renderNotice[\s\S]*?\n {2}\}/), /banner/);
   // Dashboard, Service and Limits give the view the 1fr row; with a banner there is one more row above it.
-  assert.match(html, /\.app\.bnshown\.dashmode,\.app\.bnshown\.servicemode,\.app\.bnshown\.limitsmode\{grid-template-rows:auto auto 1fr\}/);
+  assert.match(html, /\.app\.bnshown\.dashmode,\.app\.bnshown\.limitsmode\{grid-template-rows:auto auto 1fr\}/);
 });
 
 test('the first map loads share one country read and still render when the country is unavailable', async () => {
@@ -121,7 +121,9 @@ test('wiring: load() clears on success, sends sign-in failures to the gate alone
 
 test('wiring: the gate, a view change, Live and every paint keep the title and banner in step', () => {
   assert.match(body(/function showGate\(s\) \{[\s\S]*?\n\}/), /clearBanner\(\);[^\n]*document\.title = BASE_TITLE/);
-  assert.match(body(/function setMode\(m\) \{[\s\S]*?\n\}/), /clearBanner\(\); syncTitle\(\); load\(\)/);
+  const route = body(/function applyRoute\([\s\S]*?\n\}/);
+  assert.match(route, /liveUI\(S\.live\);/);
+  assert.match(route, /if \(modeChanged\) \{ clearBanner\(\); load\(\); \}/);
   assert.match(body(/function liveUI\(on\) \{[\s\S]*?\n\}/), /syncTitle\(\)/);
   assert.match(body(/function render\(\) \{[^\n]*/), /syncTitle\(\)/);
   assert.match(body(/function syncTitle\(\) \{[\s\S]*?\n\}/), /S\.data\.kpis\.data\.openExceptions/);

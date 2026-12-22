@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 // Demo-only share server: serves public/ on the network with sample data. No sf CLI, no token, no org access.
-// Usage: node app/share.mjs   → http://<your-host>:5179   (env: SHARE_PORT, SHARE_HOST)
+// Usage: node app/share.mjs   → http://127.0.0.1:5179   (env: SHARE_PORT, SHARE_HOST)
 import http from 'node:http';
 import os from 'node:os';
 import { readFile } from 'node:fs/promises';
@@ -26,7 +26,21 @@ import { PUBLIC_SOURCES, sourcePath, deploymentName, canonicalDocument, APP_URL,
 const ROOT = path.resolve(fileURLToPath(new URL('public/', APP_URL)));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
-export function startShare({ port = +process.env.SHARE_PORT || 5179, host = process.env.SHARE_HOST || '0.0.0.0' } = {}) {
+export function shareUrls(address, port, interfaces = os.networkInterfaces()) {
+  let addresses = [address];
+  if (address === '0.0.0.0' || address === '::') {
+    // The IPv6 wildcard also accepts IPv4 on a dual-stack listener. Link-local IPv6 needs an interface zone in a URL.
+    const ipv6 = address === '::';
+    addresses = Object.values(interfaces).flat().filter((entry) => entry && (
+      entry.family === 'IPv4' || (ipv6 && entry.family === 'IPv6' && !entry.scopeid && !entry.address.includes('%'))
+    )).map((entry) => entry.address);
+    if (ipv6) addresses.push('::1');
+    else addresses.push('127.0.0.1');
+  }
+  return [...new Set(addresses)].map((host) => `http://${host.includes(':') ? `[${host}]` : host}:${port}`);
+}
+
+export function startShare({ port = +process.env.SHARE_PORT || 5179, host = process.env.SHARE_HOST || '127.0.0.1' } = {}) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   // Every page load is forced into sample-data mode; there is no API behind this server.
@@ -45,9 +59,9 @@ const server = http.createServer(async (req, res) => {
     res.end(body);
   } catch { res.writeHead(404); res.end('Not found'); }
 }).listen(port, host, () => {
-  const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+  const { address, port } = server.address();
   console.log(`Salesforce Order Management Operations Console — demo share (sample data only, no org access)`);
-  for (const h of [`${os.hostname().split('.')[0]}.local`, ...ips]) console.log(`  http://${h}:${server.address().port}`);
+  for (const url of shareUrls(address, port)) console.log(`  ${url}`);
 });
 return server;
 }

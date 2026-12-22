@@ -23,11 +23,12 @@ import path from 'node:path';
 
 const { openSession, UI } = await import("../../../tools/browser-kit.mjs");
 
-function sessionFixture(t, failAt) {
+function sessionFixture(t, failAt, { coverage = true } = {}) {
   const previous = { baseUrl: UI.baseUrl, videos: UI.videos, headed: UI.headed }, oldCoverage = process.env.UI_COVERAGE_DIR;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-session-'));
   Object.assign(UI, { baseUrl: 'http://browser-fixture.invalid', videos: null, headed: false });
-  process.env.UI_COVERAGE_DIR = dir;
+  if (coverage) process.env.UI_COVERAGE_DIR = dir;
+  else delete process.env.UI_COVERAGE_DIR;
   t.after(() => {
     Object.assign(UI, previous);
     if (oldCoverage === undefined) delete process.env.UI_COVERAGE_DIR;
@@ -72,4 +73,23 @@ test('a launch failure stays the reported error before coverage starts', async (
   await assert.rejects(openSession(f.pw, 'launch-failed', f.options), (e) => e === f.original);
   assert.deepEqual(f.cleanup, []);
   assert.deepEqual(f.logged, []);
+});
+
+test('fixture request policy is explicit and demo request guards stay closed by default', async (t) => {
+  const f = sessionFixture(t, undefined, { coverage: false }), listeners = {};
+  const browser = await f.pw.chromium.launch(), ctx = await browser.newContext(), page = await ctx.newPage();
+  page.on = (event, fn) => { listeners[event] = fn; };
+  const request = (method, path) => ({ method: () => method, url: () => 'http://browser-fixture.invalid' + path });
+  let session = await openSession(f.pw, 'default-policy');
+  listeners.request(request('POST', '/api/cs/action'));
+  listeners.request(request('GET', '/art/logo.svg'));
+  assert.deepEqual(session.problems, ['POST /api/cs/action']);
+  await session.close();
+  session = await openSession(f.pw, 'explicit-policy', { requestProblem: (r) => r.method() === 'DELETE' && 'No delete', setup: (_page, info) => {
+    assert.equal(info.url, 'http://browser-fixture.invalid'); assert.equal(info.context, ctx);
+  } });
+  listeners.request(request('POST', '/api/cs/action'));
+  listeners.request(request('DELETE', '/api/cs/action'));
+  assert.deepEqual(session.problems, ['No delete']);
+  await session.close();
 });

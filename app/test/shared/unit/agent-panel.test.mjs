@@ -17,36 +17,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from "../../support/source-view.mjs";
-import { contextLine, contextLabel, contextParts, contextFacts, MAX_FACTS, OM_BUDGET, MESSAGE_MAX, renderText, recordRef, createSessions, createBriefs, briefOf, actionLabel, PROMPTS, BRIEF, followView, SETUP_URL, SETUP_KINDS } from "../../../public/shared/agent/agent-panel.js";
+import { installDom } from "../../support/fake-dom.mjs";
+import { contextLine, contextLabel, contextParts, contextFacts, MAX_FACTS, OM_BUDGET, MESSAGE_MAX, renderText, recordRef, createSessions, createBriefs, briefOf, actionLabel, PROMPTS, BRIEF, followView, mountAgent, SETUP_URL, SETUP_KINDS, AGENT_ICON } from "../../../public/shared/agent/agent-panel.js";
 import { MESSAGE_MAX as AGENT_MAX } from "../../../public/shared/agent/om-agent.js";
 
-const A = '001Ws00000AbCdEIAV', O = '1OsWs00000AbCdEKAZ', C = '500Ws00000AbCdEIAV', X = '2PxWs00000AbCdEKAZ';
+const A = '001000000000007AAA', O = '1Os000000000008CAA', C = '500000000000009AAA', X = '2Px000000000010CAA';
+
+test('the shared Agentforce icon uses the V4 rounded chat outline', () => {
+  assert.match(AGENT_ICON, /stroke-width="1\.5"/);
+  assert.match(AGENT_ICON, /stroke-linecap="round"/);
+  assert.match(AGENT_ICON, /d="M21 15a2 2 0 0 1-2 2H7l-4 4V5/);
+  assert.match(AGENT_ICON, /aria-hidden="true" focusable="false"/);
+});
 
 test('context line for each view', () => {
-  assert.equal(contextLine({ view: 'service', fields: { Account: A, OrderSummary: O, Case: [C], ProcessException: [X] } }),
-    `[Context: view=service; Account=${A}; OrderSummary=${O}; Case=${C}; ProcessException=${X}]`);
+  assert.equal(contextLine({ view: 'som', fields: { Account: A, OrderSummary: O, Case: [C], ProcessException: [X] } }),
+    `[Context: view=som; Account=${A}; OrderSummary=${O}; Case=${C}; ProcessException=${X}]`);
   assert.equal(contextLine({ view: 'console', fields: { range: '90d', layer: 'demand', location: null } }), '[Context: view=console; range=90d; layer=demand]');
   assert.equal(contextLine({ view: 'dashboard', fields: { tab: 'orders', period: 'mtd', panel: 'Sales channel mix', object: 'OrderSummary.SalesChannel' } }),
     '[Context: view=dashboard; tab=orders; period=mtd; panel=Sales channel mix; object=OrderSummary.SalesChannel]');
-  assert.equal(contextLine({ view: 'service', fields: {} }), '[Context: view=service]');
+  assert.equal(contextLine({ view: 'som', fields: {} }), '[Context: view=som]');
   assert.equal(contextLine({ view: 'nope', fields: { range: '7d' } }), '');
 });
 
 test('keys outside the view allowlist and PII values are dropped', () => {
   const line = contextLine({ view: 'dashboard', fields: { tab: 'orders', Email: 'a@b.com', phone: '555', filter: 'a@b.com', panel: '+1 (415) 555-0100', object: '12 Main Street' } });
   assert.equal(line, '[Context: view=dashboard; tab=orders]');
-  // Service fields must be record Ids: a name in the Account slot never goes out.
-  assert.equal(contextLine({ view: 'service', fields: { Account: 'Avery Chen', OrderSummary: O, Case: ['not an id', C] } }), `[Context: view=service; OrderSummary=${O}; Case=${C}]`);
+  // OM Service Console record fields must be Ids: a name in the Account slot never goes out.
+  assert.equal(contextLine({ view: 'som', fields: { Account: 'Avery Chen', OrderSummary: O, Case: ['not an id', C] } }), `[Context: view=som; OrderSummary=${O}; Case=${C}]`);
 });
 
 test('; ] [ = and newlines cannot break out of the context line', () => {
-  const line = contextLine({ view: 'dashboard', fields: { panel: 'x]; view=service; Account=001\n[Context: y', tab: 'a;b' } });
-  assert.equal(line, '[Context: view=dashboard; tab=a b; panel=x view service Account 001 Context: y]');
+  const line = contextLine({ view: 'dashboard', fields: { panel: 'x]; view=som; Account=001\n[Context: y', tab: 'a;b' } });
+  assert.equal(line, '[Context: view=dashboard; tab=a b; panel=x view som Account 001 Context: y]');
   assert.equal(line.indexOf(']'), line.length - 1);
 });
 
 test('context label is readable', () => {
-  assert.equal(contextLabel({ view: 'service', fields: { Account: A, OrderSummary: O, Case: [C, C], ProcessException: [] } }), `Service Console · Account ${A} · Order summary ${O} · 2 cases`);
+  assert.equal(contextLabel({ view: 'som', fields: { Account: A, OrderSummary: O, Case: [C, C], ProcessException: [] } }), `Account ${A} · Order summary ${O} · 2 cases`);
   assert.equal(contextLabel({ view: 'console', fields: { range: '90d', layer: 'demand' } }), 'Operations Console · range 90d · layer demand');
   assert.equal(contextLabel({ view: 'dashboard', fields: { tab: 'orders', panel: 'Average basket' } }), 'Dashboard · tab orders · panel Average basket');
 });
@@ -66,8 +74,8 @@ test('the regex backstop is not a name filter', () => {
 });
 
 test('a label is shown instead of Ids and is never sent', () => {
-  const ctx = { view: 'service', fields: { Account: A, OrderSummary: O }, label: 'Order 00004210 · Approved · 1 exception' };
-  assert.equal(contextLabel(ctx), 'Service Console · Order 00004210 · Approved · 1 exception');
+  const ctx = { view: 'som', fields: { Account: A, OrderSummary: O }, label: 'Order 00004210 · Approved · 1 exception' };
+  assert.equal(contextLabel(ctx), 'Order 00004210 · Approved · 1 exception');
   assert.ok(!contextLine(ctx).includes('00004210'));
 });
 
@@ -82,11 +90,12 @@ test('the row shows who the context is, then what is on screen, then its details
 });
 
 test('the name in the row is never sent', () => {
-  for (const view of ['som', 'service']) assert.ok(!contextLine({ view, fields: { Account: A }, label: 'Order 1', who: 'Avery Chen' }).includes('Avery'), view);
+  assert.ok(!contextLine({ view: 'som', fields: { Account: A }, label: 'Order 1', who: 'Avery Chen' }).includes('Avery'));
 });
 
 test('prompts exist for every view', () => {
-  for (const v of ['service', 'console', 'dashboard']) assert.equal(PROMPTS[v].length, 3);
+  assert.deepEqual(Object.keys(PROMPTS).sort(), ['console', 'dashboard', 'limits', 'som']);
+  for (const prompts of Object.values(PROMPTS)) assert.equal(prompts.length, 3);
   assert.match(BRIEF, /brief/);
 });
 
@@ -144,7 +153,7 @@ test('the auto-brief fires once per customer', () => {
   assert.equal(b.take(A), true);
   assert.equal(b.take(A), false);
   assert.equal(b.take(null), false);
-  assert.equal(b.take('001Ws00000ZZZZZIAV'), true);
+  assert.equal(b.take('001000000000011AAA'), true);
   assert.equal(b.take(A), false);
 });
 
@@ -172,7 +181,7 @@ const timers = () => { const t = new Map(); let id = 0; return { t, setTimer: (f
 test('concurrent sends in a new view share one session', async () => {
   const { j, calls } = fakeJ(), tm = timers();
   const s = createSessions({ j, ...tm });
-  await Promise.all([s.send('service', 'one'), s.send('service', 'two')]);
+  await Promise.all([s.send('som', 'one'), s.send('som', 'two')]);
   assert.equal(calls.filter(([m, u]) => m === 'POST' && u === '/api/agent/session').length, 1);
   assert.deepEqual(calls.filter(([, u]) => u === '/api/agent/message').map(([, , b]) => b.sessionId), ['s1', 's1']);
   await s.send('console', 'three');
@@ -262,20 +271,20 @@ test('a failed start is not cached', async () => {
 test('the idle timeout ends the session', async () => {
   const { j, calls } = fakeJ(), tm = timers();
   const s = createSessions({ j, idleMs: 900000, ...tm });
-  await s.send('service', 'hi');
+  await s.send('som', 'hi');
   assert.equal(tm.t.size, 1);
   const [[, { fn, ms }]] = [...tm.t];
   assert.equal(ms, 900000);
   fn(); await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(calls.at(-1), ['DELETE', '/api/agent/session/s1', undefined]);
-  await s.send('service', 'again');
+  await s.send('som', 'again');
   assert.equal(calls.filter(([m, u]) => m === 'POST' && u === '/api/agent/session').length, 2);
 });
 
 test('the idle timer does not run while a question is out', async () => {
   let release; const { j } = fakeJ({ message: () => new Promise((r) => { release = () => r({ text: 'late' }); }) }), tm = timers();
   const s = createSessions({ j, ...tm });
-  const p = s.send('service', 'slow');
+  const p = s.send('som', 'slow');
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(tm.t.size, 0);
   release(); assert.equal((await p).text, 'late');
@@ -294,22 +303,132 @@ test('an expired session restarts and resends once; a second expiry fails', asyn
   let expire = 1;
   const { j, calls } = fakeJ({ message: (b) => { if (expire-- > 0) throw Object.assign(new Error('gone'), { kind: 'expired' }); return { text: `re ${b.sessionId}` }; } });
   const s = createSessions({ j, ...timers() });
-  assert.equal((await s.send('service', 'q')).text, 're s2');
+  assert.equal((await s.send('som', 'q')).text, 're s2');
   assert.deepEqual(calls.filter(([, u]) => u === '/api/agent/message').map(([, , b]) => [b.sessionId, b.text]), [['s1', 'q'], ['s2', 'q']]);
   expire = 2;
-  await assert.rejects(s.send('service', 'q2'), (e) => e.kind === 'expired');
+  await assert.rejects(s.send('som', 'q2'), (e) => e.kind === 'expired');
+});
+
+test('ending all chats closes their sessions and prevents an expired turn from restarting one', async () => {
+  const h = held(), { j, calls } = fakeJ({ message: h.message });
+  const sessions = createSessions({ j, ...timers() });
+  const pending = sessions.send('som', 'question');
+  await tick();
+  const closed = [];
+  await sessions.endAll({ keepalive: true }, (id, opts) => closed.push([id, opts.keepalive]));
+  assert.deepEqual(closed, [['s1', true]]);
+  h.answer.question.no(Object.assign(new Error('Session ended'), { kind: 'expired' }));
+  await assert.rejects(pending, { kind: 'expired' });
+  assert.deepEqual(messages(calls), [['s1', 'question']]);
+  assert.equal(calls.filter(([, url]) => url === '/api/agent/session').length, 1);
+});
+
+test('disconnect closes a still-opening session whose chat was already cleared', async () => {
+  const start = Promise.withResolvers(), closed = [];
+  const sessions = createSessions({
+    j(url) {
+      assert.equal(url, '/api/agent/session', 'only the departing connection closes the session');
+      return start.promise;
+    },
+    ...timers(),
+  });
+  const question = assert.rejects(sessions.send('som', 'question'), { kind: 'ended' });
+  sessions.end('som');
+  const disconnect = sessions.endAll({ keepalive: true }, (id) => closed.push(id));
+  start.resolve({ sessionId: 's1' });
+  await Promise.all([disconnect, question]);
+  assert.deepEqual(closed, ['s1']);
+});
+
+function mountedDirectives(t, canAutoRun, options = {}) {
+  const globals = ['Node', 'Element', 'HTMLElement', 'document', 'window', 'addEventListener'];
+  const saved = globals.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  t.after(() => {
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  const { root } = installDom();
+  globalThis.window = { get top() { return this; } };
+  globalThis.addEventListener = () => {};
+  const host = root(), panel = root(), button = root(), badge = root();
+  panel.remove = button.remove = () => {};
+  const slots = new Map(['textarea', 'form', '.agent-msgs', '.agent-ctx', '.agent-prompts'].map((selector) => [selector, root()]));
+  host.insertAdjacentHTML = () => {};
+  host.querySelector = (selector) => (selector === '#agentPanel' ? panel : button);
+  panel.querySelector = (selector) => slots.get(selector);
+  button.querySelector = () => badge;
+  const messages = slots.get('.agent-msgs');
+  let replyShown;
+  const reply = new Promise((resolve) => { replyShown = resolve; });
+  let markup = '';
+  Object.defineProperty(messages, 'innerHTML', {
+    get: () => markup,
+    set: (value) => {
+      markup = value;
+      if (value.includes('Sample lookup')) replyShown();
+    },
+  });
+  const ran = [];
+  const agent = mountAgent({
+    root: host, demo: true, demoReply: () => ({ text: 'A sample reply' }),
+    getContext: () => ({ view: 'console', fields: {} }),
+    directives: {
+      parse: (text) => ({ text, items: [{ label: 'Sample lookup' }] }),
+      canAutoRun,
+      run: (item, current) => { ran.push([item.label, current()]); return 'Lookup complete'; },
+    },
+    ...options,
+  });
+  return { agent, reply, ran, messages, click: () => panel.listeners.click[0]({ target: { closest: () => ({ dataset: { do: '1:0' } }) } }) };
+}
+
+test('a disposed Agentforce panel stops a question waiting on agent availability', async (t) => {
+  const availability = Promise.withResolvers(), calls = [];
+  const { agent } = mountedDirectives(t, undefined, {
+    demo: false,
+    j(url) { calls.push(url); return availability.promise; },
+  });
+  agent.ask('Check the order');
+  await agent.dispose();
+  availability.resolve({ agent: { id: 'sample-agent' } });
+  await tick();
+  assert.deepEqual(calls, ['/api/agent/info']);
+});
+
+test('optional directive hooks leave steps available by click when no automatic hook is supplied', { timeout: 3000 }, async (t) => {
+  const { agent, reply, ran, click } = mountedDirectives(t);
+  agent.ask('Check the order');
+  await reply;
+  assert.deepEqual(ran, []);
+  click();
+  assert.deepEqual(ran, [['Sample lookup', true]]);
+});
+
+test('an explicitly automatic directive can finish without a follow-up hook', { timeout: 3000 }, async (t) => {
+  const { agent, reply, ran, messages } = mountedDirectives(t, () => true);
+  agent.ask('Check the order');
+  await reply;
+  await tick();
+  assert.deepEqual(ran, [['Sample lookup', true]]);
+  assert.match(messages.innerHTML, /Lookup complete/);
 });
 
 // Order Management's web tab frames the page 1,100 px tall, and a laptop shows only its top: Agentforce follows what's on screen.
 test('in a frame taller than the screen, Agentforce sits at the bottom of what is on screen', () => {
-  const strips = [], set = {};
-  const doc = { createElement: () => { const el = { style: { setProperty: (k, v) => { el.style[k] = v; } }, setAttribute() {} }; return el; },
-    body: { append: (el) => strips.push(el) }, documentElement: { style: { setProperty: (k, v) => { set[k] = v; } } } };
-  let fire = null, opts = null;
+  const strips = [], removed = [], set = {};
+  const doc = { createElement: () => { const el = { style: { setProperty: (k, v) => { el.style[k] = v; } }, setAttribute() {}, remove: () => removed.push(el) }; return el; },
+    body: { append: (el) => strips.push(el) }, documentElement: { style: { setProperty: (k, v) => { set[k] = v; }, removeProperty: (k) => { delete set[k]; } } } };
+  let fire = null, opts = null, disconnected = false;
   const watched = [];
-  class IntersectionObserver { constructor(f, o) { fire = f; opts = o; } observe(el) { watched.push(el); } }
+  class IntersectionObserver {
+    constructor(f, o) { fire = f; opts = o; }
+    observe(el) { watched.push(el); }
+    disconnect() { disconnected = true; }
+  }
   const win = { top: {}, innerHeight: 1100, IntersectionObserver };
-  followView({ win, doc });
+  const dispose = followView({ win, doc });
   assert.equal(strips.length, 20);
   assert.deepEqual(watched, strips, 'every strip is watched');
   assert.deepEqual([strips[0].style.top, strips[19].style.top, strips[19].style.height, strips[0].style.position], ['0%', '95%', '5%', 'fixed']);
@@ -323,6 +442,10 @@ test('in a frame taller than the screen, Agentforce sits at the bottom of what i
   assert.deepEqual(set, { '--view-gap': '252px', '--view-h': '648px' });
   fire(strips.map((s, i) => rect(i, 0, 0)));
   assert.deepEqual(set, { '--view-gap': '252px', '--view-h': '648px' }, 'out of sight: left where it was');
+  dispose();
+  assert.equal(disconnected, true);
+  assert.deepEqual(removed, strips);
+  assert.deepEqual(set, {});
   // Not in a frame (or no observer): nothing is made or set, and the pages' defaults hold.
   const none = { ...doc, createElement: () => assert.fail('nothing to watch outside a frame') };
   const top = { innerHeight: 900, IntersectionObserver }; top.top = top;
@@ -336,7 +459,7 @@ test('Service facts fill a character budget, the console’s keep their count', 
   assert.ok(som.join('; ').length <= OM_BUDGET, String(som.join('; ').length));
   assert.ok(som.length > 15, 'more than the console’s count');
   assert.deepEqual(som, facts.slice(0, som.length).map((x) => x.slice(0, 160)), 'in order, none skipped');
-  assert.equal(contextFacts({ view: 'service', facts: facts.slice(0, 20) }).length, MAX_FACTS);
+  assert.equal(contextFacts({ view: 'console', facts: facts.slice(0, 20) }).length, MAX_FACTS);
   assert.equal(MESSAGE_MAX, AGENT_MAX, 'the page cuts a message where the server refuses one');
   assert.ok(OM_BUDGET < MESSAGE_MAX);
 });

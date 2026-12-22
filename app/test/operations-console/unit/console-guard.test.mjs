@@ -78,10 +78,9 @@ test('the console never mentions the write layer', () => {
 // and some tests read their source as text. A reason is required, and the list only shrinks: add a test that imports the
 // file, then delete its entry.
 const NO_OWN_TEST = {
-  'console-map-view.js': 'the map and its KPI row: only the browser tests (operations-console/ui/operation-console/) drive it',
+  'console-map-view.js': 'the map and its KPI row: only the browser tests (operations-console/ui/map-view/) drive it',
   'console-dash-view.js': 'the Dashboard: source checks read it; operations-console/ui/dashboard/ drives every panel in the browser',
   'console-limits-view.js': 'Limits: limits-view.test.mjs reads its source; operations-console/ui/limits/ drives its components and page flows',
-  'console-service-view.js': 'the Service Console queue, search and customer: operations-console/ui/service-console/ drives each component and the full page',
 };
 test('every console file has a test, or is listed with a reason', () => {
   const files = MODULES.filter((f) => !f.startsWith('om-') && !['cities.js', 'geo.js'].includes(f)); // geo.js and cities.js are map data

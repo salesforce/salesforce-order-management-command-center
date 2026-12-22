@@ -38,17 +38,18 @@ Not confirmed. After the deploy, and again after a deactivate/activate cycle, th
 each answer. It submits nothing: the agent's actions are all reads.
 
 ```bash
-node app/server.mjs                                   # on the org, not ?demo=1
-PLAYWRIGHT=<playwright-core's index.mjs> node app/tools/agent-check.mjs --label gpt-4o --order <OrderSummaryId>
+node app/server.mjs
+# In a separate shell, enter the printed local session URL, then press Enter.
+read -rs OM_LOCAL_SESSION_URL
+export OM_LOCAL_SESSION_URL
+node app/tools/agent-check.mjs --label gpt-4o --order <OrderSummaryId>
 # … change the agent …
-PLAYWRIGHT=… node app/tools/agent-check.mjs --label gpt-5.6-luna --order <OrderSummaryId>
+node app/tools/agent-check.mjs --label gpt-5.6-luna --order <OrderSummaryId>
 node app/tools/agent-check.mjs --compare /tmp/agent-check/gpt-4o.json /tmp/agent-check/gpt-5.6-luna.json
-node app/tools/agent-check.mjs --rescore /tmp/agent-check/gpt-4o.json   # saved replies checked again, after a check changes
+node app/tools/agent-check.mjs --rescore --order <OrderSummaryId> /tmp/agent-check/gpt-4o.json
 ```
 
-`--only console` asks one page's questions only, and `--base` points at a server on another port
-(`PORT=5188 node app/server.mjs`). The JSON goes to the OS's temp folder (`os.tmpdir()`, `/var/folders/…` on a Mac), not
-`/tmp`.
+`--only console` asks one page's questions. Set `PLAYWRIGHT` to the path to `playwright-core/index.mjs` if it is installed outside the project. Evaluation and rescoring use the server origin in `OM_LOCAL_SESSION_URL`. If supplied, `--base` must match that origin. Use the new opening URL after restarting the local server. The JSON goes to the OS's temp folder (`os.tmpdir()`, `/var/folders/…` on a Mac), not `/tmp`.
 
 | Where | Question | A good answer |
 |---|---|---|

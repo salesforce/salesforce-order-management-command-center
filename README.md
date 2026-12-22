@@ -8,9 +8,9 @@ It is built for the people who run an Order Management org day to day. An operat
 
 **Sample data:** add `?demo=1` to any URL.
 
-| Operations Console | Dashboard | Service Console |
-|---|---|---|
-| Live operations (turn on **Live** or press Space to refresh every minute): KPIs, fulfillment network map (demand, customers, fulfillment, exceptions, cases, inventory layers), exception queue, activity stream, status board. Click any record to drill in, and click an order's customer to see their value: spend, returns, and rank against other shoppers. | Performance for Today, MTD, QTD, YTD, 6 months, 1 year or All time, against the prior period. Tabs for Orders, Customers (top accounts by spend and orders vs top returners), Fulfillment, Payments, Service and Returns. Every panel exports CSV, and **Data map** lists the SOQL behind it. | A read-only team queue of open cases and exceptions, with exceptions grouped by order, and a customer 360 with search (name, email, phone or order number). Each order shows its stage, line items, ship-to and fulfillment orders (items, shipments, tracking, and a flag on open FOs with no update in 2+ days). Chats expand to the full conversation. Routes: `/api/service/queue`, `/api/service/search`, `/api/service/customer/:id`, `/api/service/chat/:id`. |
+| Operations Console | Dashboard |
+|---|---|
+| Live operations (turn on **Live** or press Space to refresh every minute): KPIs, fulfillment network map (demand, customers, fulfillment, exceptions, cases, inventory layers), exception queue, activity stream, status board. Click any record to drill in, and click an order's customer to see their value: spend, returns, and rank against other shoppers. | Performance for Today, MTD, QTD, YTD, 6 months, 1 year or All time, against the prior period. Tabs for Orders, Customers (top accounts by spend and orders vs top returners), Fulfillment, Payments, Service and Returns. Every panel exports CSV, and **Data map** lists the SOQL behind it. |
 
 Full feature reference: [`app/README.md`](app/README.md).
 
@@ -19,16 +19,18 @@ Full feature reference: [`app/README.md`](app/README.md).
 | Mode | How | Auth | Use it for |
 |---|---|---|---|
 | **Hosted** (GitHub Pages) | Open the live URL | OAuth 2.0 + PKCE in the browser | Sharing with anyone who can log into the org |
-| **Local** | `node app/server.mjs`, then open http://localhost:5178 | `sf` CLI (its own `om-console` alias) | Any org you can reach with the CLI, including sandboxes |
-| **Demo share** | `node app/share.mjs`, then open http://&lt;your-host&gt;:5179 | None | Showing sample data on your network |
+| **Local** | `node app/server.mjs`, then open the local session URL printed in the terminal | `sf` CLI (its own `om-console` alias) | Any org you can reach with the CLI, including sandboxes |
+| **Demo share** | `node app/share.mjs`, then open http://127.0.0.1:5179 | None | Showing sample data locally. Set `SHARE_HOST` to a network interface address to share it. |
 
 Requirements: Node 18+ for the local modes, plus the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) for **Local**.
 
 ```bash
-node app/server.mjs                                    # http://localhost:5178
+node app/server.mjs                                    # open the local session URL it prints
 open "http://localhost:5178/?demo=1"                   # sample data, no org
 open "http://localhost:5178/?auth=browser"             # test the hosted (PKCE) mode locally
 ```
+
+Open the new local session URL after restarting the server. It authorizes your browser to use the local CLI-backed API.
 
 ## How it works
 
@@ -62,6 +64,8 @@ To host the console on any static host (GitHub Pages included), or sign in from 
 
 1. **External Client App** (Setup → External Client App Manager):
    - OAuth on, scopes `api` and `refresh_token` (add `chatbot_api` and `sfap_api` for Agentforce)
+   - **Permitted Users** set to **Admin approved users are pre-authorized**. Approve the app on a permission set and assign it only to the intended users. Set the session level for Service Console write users to **High Assurance**.
+   - Enable refresh token rotation and use a short fixed refresh lifetime. The Service Console relay uses eight hours.
    - **Require PKCE** on, **Require secret** off
    - Callback URL: the hosted page's address (and `http://localhost:5178/` to try `?auth=browser` locally)
 2. **CORS** (Setup → CORS):
@@ -72,9 +76,14 @@ Then set your deployment's values in [`app/public/shared/transport/om-config.js`
 
 | Setting | What it does |
 |---|---|
-| `clientId` | The External Client App's consumer key. Leave it empty and the sign-in screen asks for it. |
+| `clientId` | Set the approved External Client App consumer key before building. A pinned key hides the input and takes precedence over any caller-supplied key. |
+| `agentEnabled` | Defaults to false. Enable it for hosted deployments that use Agentforce and approve its two additional OAuth scopes. |
 | `domain` | The org the sign-in screen signs in to when its My Domain field is empty (`https://login.salesforce.com` as shipped). Leave it empty and the screen asks. |
 | `blocked` | Patterns of usernames and org addresses every sign-in path refuses. Empty refuses nothing. |
+
+### API Access Control
+
+Restrict API access to approved clients in Salesforce Setup. Assign the app access permission set to authorized users and use `SOM_Console_API_Access` or `SOM_Service_API_Access` only for users who need API access and lack **API Enabled** from their profile or another permission set. API access respects the user’s object, field, and record permissions.
 
 For static hosting, generate the deployment files after setting these values:
 
@@ -163,12 +172,23 @@ node --test "app/test/**/*.test.mjs"
 
 Browser UI tests (under a scoped `ui/` folder or importing `app/tools/browser-kit.mjs`) need [playwright-core](https://playwright.dev) and a browser; without them they skip. Public CI installs playwright-core at the exact version in `app/tools/playwright-core.version`, plus Chromium, and runs them on every pull request. To run them yourself, install that version outside the repo, which keeps no `package.json`, and point `PLAYWRIGHT` at it. [CONTRIBUTING](CONTRIBUTING.md#testing) has the details. New tests follow the ownership guidance in [app/test/README.md](app/test/README.md).
 
+## Plugins
+
+The internal development checkout also contains the `som-console` plugin sources in `som-plugins/`.
+Its 27 skills cover Order Management lookups, operational briefings, customer service previews and
+console setup and customization. App code and skill instructions can be maintained in the same PR.
+
+See `som-plugins/README.md` for the skill layout, package build command and testing instructions.
+CI builds a temporary plugin and runs its nine packaged test suites, including generated-console
+checks. Installation and live Salesforce validation remain pending; existing installations still
+use the previous plugin repository. Plugin sources are internal and excluded from public archives.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). To customize the console with an AI coding tool, start with
 [Changing the Operations Console](docs/operations-console/changing-the-console.md). It links the existing interfaces, task recipes and
 verification commands; the workflow does not require a private skill or a particular AI provider. Coding agents should
-read [AGENTS.md](AGENTS.md) and the console rules in [CLAUDE.md](CLAUDE.md). Report security issues as
+read [contributor guide](CONTRIBUTING.md) and the console rules in [contributor guide](CONTRIBUTING.md). Report security issues as
 [SECURITY.md](SECURITY.md) says, not in a public issue. Everyone taking part follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 

@@ -18,6 +18,7 @@
 // summaries, its open credit memos and its open invoices. The rows are a demo org's, as the spec's table has them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { discountedSince } from "../../../public/shared/data/om-rules.js";
 import { moneyState, returnCredit, MONEY_SETTLE_MS, CHARGE_SETTLE_MS } from "../../../public/shared/data/om-rules.js";
 
 const NOW = Date.parse('2026-10-26T12:00:00Z');
@@ -158,4 +159,14 @@ test('an even exchange has no payment of its own, and its return pays for all of
 test('what an exchange order’s return pays for is never a refund', () => {
   // A discount on it lowers what's owed; the return's value doesn't come back as charged too much.
   assert.deepEqual(flags(facts(10, [pay(2.09, 0)], { exchange: exchangeOf(RO(15.6), 17.69) })), []);
+});
+
+test('historical discounts include line and tax reductions on the retained quantity', () => {
+  const o = { OriginalOrderId: 'O1' };
+  const lines = [{ Id: 'L', Quantity: 1, UnitPrice: 10, TotalLineAmount: 9,
+    OriginalOrderItem: { Quantity: 2, UnitPrice: 10, TotalLineAmount: 20 } }];
+  const tax = (Amount, original, order) => ({ OrderItemSummaryId: 'L', Amount,
+    OriginalOrderItemTaxLineItem: { Amount: original, OrderItem: { OrderId: order } } });
+  const discounted = discountedSince(o, lines, [], [tax(1, 8, 'O1'), tax(-2, -2, 'change')]);
+  assert.deepEqual(discounted, { total: 6, prices: 1, taxes: 5, adjustments: 0 });
 });

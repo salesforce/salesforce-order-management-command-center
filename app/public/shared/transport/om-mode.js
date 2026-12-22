@@ -17,22 +17,25 @@
 // How a page reads the org, decided once from its address, the same for both apps (index.html and service/):
 //   DEMO: sample data (?demo=1), nothing reaches an org;
 //   PLATFORM: inside Salesforce (a Multi-Framework app on *.my.salesforce.app), with the user's own session (om-platform.js);
-//   BROWSER: signed in from this tab with OAuth + PKCE (om-browser.js): any host but localhost, or ?auth=browser there. On
-//     localhost a sign-in that's under way or done keeps this mode, because Salesforce redirects back to /?code=… without the query;
+//   BROWSER: signed in from this tab with OAuth + PKCE (om-browser.js): Service-only static hosting, any host but localhost,
+//     or ?auth=browser there. On localhost a sign-in that's under way or done keeps this mode after Salesforce redirects back;
 //   otherwise the local server's sf CLI sign-in (server.mjs). ?auth=server forces that on localhost.
 // The builds switch FORCE: the edit view (build-artifact.mjs) to 'demo', the live console (build-live-artifact.mjs) to 'platform'.
 const FORCE = null;
 
-export function modeOf({ search = '', hostname = '', signingIn = false } = {}, force = FORCE) {
+export function modeOf({ search = '', hostname = '', signingIn = false, serviceOnly = false, localHost = false } = {}, force = FORCE) {
   const q = new URLSearchParams(search), auth = q.get('auth');
   const demo = force === 'demo' || q.has('demo');
   const platform = !demo && (force === 'platform' || /\.my\.salesforce\.app$/i.test(hostname));
-  const browser = !demo && !platform && auth !== 'server' && (auth === 'browser' || !['localhost', '127.0.0.1'].includes(hostname) || signingIn);
+  const browser = !demo && !platform && auth !== 'server' && (serviceOnly && !localHost || auth === 'browser' || !['localhost', '127.0.0.1'].includes(hostname) || signingIn);
   return { demo, auth, platform, browser };
 }
 
+export const SERVICE_ONLY = globalThis.document?.documentElement?.hasAttribute?.('data-service-only') ?? false;
 const page = typeof location === 'undefined' ? {}
-  : { search: location.search, hostname: location.hostname, signingIn: !!(sessionStorage.getItem('omc.pkce') || sessionStorage.getItem('omc.auth')) };
+  : { search: location.search, hostname: location.hostname, serviceOnly: SERVICE_ONLY,
+    localHost: globalThis.document?.documentElement?.hasAttribute?.('data-local-host') ?? false,
+    signingIn: !!(sessionStorage.getItem('omc.pkce') || sessionStorage.getItem('omc.auth')) };
 const mode = modeOf(page);
 export const DEMO = mode.demo;
 export const AUTH = mode.auth;

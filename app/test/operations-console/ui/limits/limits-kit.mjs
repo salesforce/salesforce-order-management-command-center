@@ -33,9 +33,9 @@ export const calls = (now = NOW) => [
   { t: now - 100000, kind: 'apex', source: 'console', path: '/services/apexrest/somconsole/query', ms: 100, status: 200, apex: { rows: 10000, rowsMax: 50000 } },
   { t: now - 65000, kind: 'graphql', source: 'dashboard', path: '/services/data/v68.0/graphql', object: 'OrderSummary', rows: 30, ms: 5000, status: 200 },
   { t: now - 50000, kind: 'batch', source: 'dashboard', path: '/services/apexrest/somconsole/batch', ms: 200, status: 200, apex: { rows: 30000, rowsMax: 50000 } },
-  { t: now - 40000, kind: 'ui-api', source: 'service', path: '/services/data/v68.0/ui-api/records', rows: 2, ms: 60, status: 200 },
+  { t: now - 40000, kind: 'ui-api', source: 'console', path: '/services/data/v68.0/ui-api/records', rows: 2, ms: 60, status: 200 },
   { t: now - 30000, kind: 'connect', source: 'console', path: '/services/data/v68.0/commerce/webstores', rows: 4, ms: 150, status: 404 },
-  { t: now - 20000, kind: 'action', source: 'service', path: '/services/apexrest/somservice/action', ms: 1500, status: 500, apex: { rows: 46000, rowsMax: 50000 } },
+  { t: now - 20000, kind: 'apex', source: 'console', path: '/services/apexrest/somconsole/query', ms: 1500, status: 500, apex: { rows: 46000, rowsMax: 50000 } },
   { t: now - 10000, kind: 'graphql', source: 'dashboard', path: '/services/data/v68.0/graphql', rows: 18, ms: 300, status: 200 },
   { t: now - 1000, kind: 'apex', source: 'limits', path: '/services/apexrest/somconsole/query?q=SELECT+Id+FROM+Account+WHERE+Name%3D%27PrivateName%27', object: 'Account', ms: 90, status: 200, apex: { rows: 100, rowsMax: 50000 } },
 ];

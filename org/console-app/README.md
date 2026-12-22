@@ -60,7 +60,7 @@ From the repository root: `node app/tools/build-ui-bundle.mjs`. Good: it prints 
 
 ### 3. Set the tab address (a local edit; don't commit it)
 
-Replace `yourdomain` in `force-app/main/default/tabs/SOM_Console_Web.tab-meta.xml` with your My Domain. A tab left on the placeholder deploys without an error (a dry run accepts it), then frames an address that doesn't exist. The file in git stays a template. From `org/console-app`:
+Replace `yourdomain` in `force-app/main/default/tabs/SOM_Console_Web.tab-meta.xml` with your My Domain. Keep the file in git as a template. From `org/console-app`:
 
 ```bash
 sd 'yourdomain--c' '<mydomain>--c' force-app/main/default/tabs/SOM_Console_Web.tab-meta.xml
@@ -106,6 +106,7 @@ If the check succeeds, run the same command without `--dry-run`. A `Type is not 
 Do this after step 4 is really deployed, and after prerequisite A has finished. The permission set grants the Apex classes, so its dry run fails with `no ApexClass named SomConsoleAgent found` until then. It also lists the tab, so `tabs` must be in the same deploy; without it you get `no CustomTab named SOM_Console_Web found`.
 
 ```bash
+node ../check-deploy-metadata.mjs force-app/main/default/tabs && \
 sf project deploy start --dry-run \
   --source-dir force-app/main/default/uiBundles \
   --source-dir force-app/main/default/applications \
@@ -140,7 +141,7 @@ Build the bundle again and deploy `uiBundles` only (step 5 without the other fol
 On a first install in a production org (Enterprise, no Omnichannel Inventory), the four base Apex classes deployed with 23 passing tests. Step 5 deployed 51 components. The `AppMenuItem` query returned the app address, and the app and the Lightning tab both loaded the Operations Console, Dashboard, Service Console and Limits views. "Agent_Proposal__c not deployed" on the Operations Console is expected in an org without that object.
 
 1. **Deployment Status** (Setup) shows the base deploys succeeded and Apex tests passed. If you deployed the optional Apex, verify that deployment and its test as well.
-2. **Open the app** at its address: the Operations Console, Dashboard, Service Console and Limits views show data. Leave Auto-refresh off on a large org: each panel is its own request.
+2. **Open the app** at its address and verify that the Operations Console, Dashboard and Limits views show data. Leave Auto-refresh off on a large org because each panel makes its own request.
 3. **An empty panel** can mean a permission or field-level-security gap instead of no data.
 4. **Large orgs:** aggregates go through UI API GraphQL because Apex caps a transaction at 50,000 scanned rows (`docs/apex-limits.md`). Check the Limits view on a large org before calling a change done.
 

@@ -24,10 +24,14 @@ function checkAssetPath(name) {
   if (!name || name.startsWith('/') || name.split('/').includes('..')) throw new Error('static-site: unsafe asset path');
 }
 
-export function staticSite(publicDir, destination, { configuration } = {}) {
-  fs.cpSync(publicDir, destination, { recursive: true });
+const SERVICE_OWNERS = new Set(['service-center', 'shared']);
+const serviceAsset = (name, separator = '/') => SERVICE_OWNERS.has(name.split(separator)[0]);
+
+export function staticSite(publicDir, destination, { configuration, serviceOnly = false } = {}) {
   const manifest = path.join(publicDir, 'source-layout.js');
   if (!fs.existsSync(manifest)) {
+    if (serviceOnly) throw new Error('static-site: Service-only output requires the app ownership manifest');
+    fs.cpSync(publicDir, destination, { recursive: true });
     // Publishing an older flat revision keeps its original file/URL contract.
     if (configuration) fs.writeFileSync(path.join(destination, 'om-config.js'), configuration);
     return;
@@ -35,27 +39,37 @@ export function staticSite(publicDir, destination, { configuration } = {}) {
   const literal = fs.readFileSync(manifest, 'utf8').match(/export const PUBLIC_SOURCES = (\{[\s\S]*?\});/);
   if (!literal) throw new Error('static-site: source snapshot has no literal public asset map');
   const sources = JSON.parse(literal[1]);
+  if (serviceOnly && !sources['service/index.html']) throw new Error('static-site: Service entry is missing');
+  const filter = serviceOnly ? (file) => file === publicDir || serviceAsset(path.relative(publicDir, file), path.sep) : undefined;
+  fs.cpSync(publicDir, destination, { recursive: true, filter });
   for (const [legacy, canonical] of Object.entries(sources)) {
     checkAssetPath(legacy);
     checkAssetPath(canonical);
+    if (serviceOnly && !serviceAsset(canonical)) continue;
     const data = fs.readFileSync(path.join(publicDir, canonical));
     const target = path.join(destination, legacy);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     const facade = legacy.endsWith('.js') && legacyModule(legacy, sources);
-    fs.writeFileSync(target, facade || (legacy.endsWith('.html') ? canonicalDocument(data.toString(), legacy, legacy, sources) : data));
+    const content = legacy.endsWith('.html') ? canonicalDocument(data.toString(), legacy, legacy, sources) : data;
+    const marked = serviceOnly && legacy === 'service/index.html' ? content.replace(/<html(?=[\s>])/i, '<html data-service-only') : content;
+    fs.writeFileSync(target, facade || marked);
   }
   if (configuration) fs.writeFileSync(path.join(destination, sources['om-config.js']), configuration);
   // Only stable HTML entry URLs are published; source-only HTML paths must not become new OAuth callback locations.
-  for (const canonical of Object.values(sources).filter((name) => name.endsWith('.html'))) fs.rmSync(path.join(destination, canonical));
-  fs.rmSync(path.join(destination, 'source-layout.js'));
+  for (const canonical of Object.values(sources)) {
+    if (canonical.endsWith('.html') && (!serviceOnly || serviceAsset(canonical))) fs.rmSync(path.join(destination, canonical));
+  }
+  if (!serviceOnly) fs.rmSync(path.join(destination, 'source-layout.js'));
 }
 
 // Public hosting command: keep the deployment's own configuration and write only to an empty output directory.
 export function main(args = process.argv.slice(2)) {
-  if (args.length !== 1 || args[0].startsWith('-')) throw new Error('Usage: node app/tools/shared/static-site.mjs <empty output directory>');
-  const destination = path.resolve(args[0]);
+  const serviceOnly = args[0] === '--service';
+  const paths = serviceOnly ? args.slice(1) : args;
+  if (paths.length !== 1 || paths[0].startsWith('-')) throw new Error('Usage: node app/tools/shared/static-site.mjs [--service] <empty output directory>');
+  const destination = path.resolve(paths[0]);
   if (fs.existsSync(destination) && fs.readdirSync(destination).length) throw new Error('Static site output directory must be empty');
-  staticSite(fileURLToPath(new URL('public/', APP_URL)), destination);
+  staticSite(fileURLToPath(new URL('public/', APP_URL)), destination, { serviceOnly });
   console.log(`Built static site at ${destination}; deploy this directory to your static host.`);
 }
 

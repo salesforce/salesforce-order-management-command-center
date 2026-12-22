@@ -43,7 +43,6 @@ const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
 // control is recorded in the snapshot (the same on both sides if the controls are the same), and listed at the end.
 const click = async (p, sel, i = 0) => { await p.locator(sel).nth(i).click({ force: true, timeout: 2500 }); await settle(p); };
 const press = async (p, key) => { await p.keyboard.press(key); await settle(p); };
-const type = async (p, sel, text) => { await p.locator(sel).fill(text, { force: true, timeout: 2500 }); await settle(p, 3); };
 const DOMAINS = ['orders', 'customers', 'fulfillment', 'payments', 'service', 'returns', 'products', 'policies'];
 const demo = (hash = '') => `/?demo=1${hash}`;
 const SCENARIOS = [];
@@ -68,12 +67,7 @@ for (const d of DOMAINS) {
   add(`dash.${d}.narrow`, demo(`#dashboard/${d}`), async () => {}, { viewport: NARROW });
 }
 add('dash.data-map', demo('#dashboard/orders'), (p) => click(p, '#dataMapBtn'));
-add('dash.tab-click', demo('#dashboard/orders'), (p) => click(p, '#dTabs button', 3));
-add('service.initial', demo('#service'));
-for (let i = 0; i < 3; i++) add(`service.queue.tab${i}`, demo('#service'), (p) => click(p, '#qTabs button', i));
-add('service.row', demo('#service'), (p) => click(p, '#queue [data-q]'));
-add('service.search', demo('#service'), (p) => type(p, '#svcSearch', 'avery'));
-add('service.customer', demo('#service'), async (p) => { await type(p, '#svcSearch', 'avery'); await click(p, '#svcResults [data-hit]'); });
+add('dash.tab-click', demo('#dashboard/customers'), (p) => click(p, '#mode [data-m="payments"], #dTabs [data-t="payments"]'));
 add('limits.initial', demo('#limits'));
 add('limits.window', demo('#limits'), async (p) => { await p.locator('#lWin').selectOption({ index: 0 }, { force: true }); await settle(p); });
 add('limits.reference', demo('#limits'), (p) => click(p, '#lRef summary'));
@@ -86,8 +80,8 @@ for (const t of ['slds-light', 'slds-dark']) {
 add('gate.browser', '/?auth=browser', async () => {}, { ready: '#gate:not(.hide)' });
 add('gate.theme-menu', '/?auth=browser', (p) => click(p, '#gateTheme .theme-btn'), { ready: '#gate:not(.hide)' });
 add('topbar.theme-menu', demo(), (p) => click(p, '#theme .theme-btn'));
-add('route.service-hash', demo('#service'), (p) => click(p, '#mode button[data-m="dashboard"]'));
-add('route.mode-cycle', demo(), async (p) => { for (const m of ['dashboard', 'service', 'limits', 'console']) await click(p, `#mode button[data-m="${m}"]`); });
+add('route.service-hash', demo('#service'));
+add('route.mode-cycle', demo(), async (p) => { for (const m of ['dashboard', 'limits', 'console']) await click(p, `#mode button[data-m="${m}"]`); });
 
 // ---------- what a page looks like to the check ----------
 // Runs in the page. One line per element and per text run: the element's tag and attributes (sorted; long values hashed), a mark

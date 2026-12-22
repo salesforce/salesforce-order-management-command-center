@@ -20,11 +20,12 @@ import { loadPlaywright, UI, openSession, T0, WIDE, until } from '../../../../to
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { chooseDomain } from './dashboard-kit.mjs';
 const pw = await loadPlaywright();
 const run = (name, scenario, fn, options = {}) =>
   test(`Dashboard currency: ${name}`, { skip: UI.skip(pw), timeout: 60000 }, async () => {
     const s = await openSession(pw, `currency-${scenario}-${name.replace(/\W/g, '-')}`, {
-      path: `/?demo=1&demoCurrency=${scenario}#dashboard/orders`,
+      path: `/?demo=1&demoCurrency=${scenario}#orders-analytics`,
       time: T0,
       viewport: WIDE,
       ...options,
@@ -53,7 +54,7 @@ run('mixed currencies and filtering', 'multi', async (page) => {
   assert.match(await page.locator('#dTiles .kpi').first().locator('.v').innerText(), /^3$/);
 });
 run('monetary exports preserve currency and original values', 'multi', async (page) => {
-  await page.locator('#dTabs [data-t="products"]').click();
+  await chooseDomain(page, 'products');
   assert.equal(await page.locator('[data-csv="pProdRev"]').innerText(), 'CSV · converted');
   assert.match(await page.locator('[data-csv="pProdRev"]').getAttribute('title'), /converted to USD/);
   const pending = page.waitForEvent('download');
@@ -88,7 +89,7 @@ run('USD single currency uses symbols in dashboard and chart values while export
   assert.match(await value.innerText(), /^\$/);
   assert.doesNotMatch(await value.innerText(), /USD/);
   assert.equal(await page.locator('#dTiles .currency-conversion').count(), 0);
-  await page.locator('#dTabs [data-t="products"]').click();
+  await chooseDomain(page, 'products');
   assert.match(await page.locator('#pProdRev').innerText(), /\$[\d,]+\.\d{2}/);
   const pending=page.waitForEvent('download');
   await page.locator('[data-csv="pProdRev"]').click();
@@ -116,10 +117,6 @@ run('GBP single currency has no USD fallback', 'single-gbp', async (page) => {
   await page.locator('#oTabs [data-v="activity"]').click();
   await page.waitForFunction(()=>document.querySelector('#oBody')?.textContent.includes('Refunded'));
   assert.match(await page.locator('#oBody').innerText(),/£10\.00/);
-  await page.goto(new URL('/?demo=1&demoCurrency=single-gbp#service/DACC00000000000',page.url()).href);
-  await page.waitForFunction(()=>document.querySelector('#c360')?.textContent.includes('Returns'));
-  assert.match(await page.locator('#c360').innerText(),/£100\.00/);
-  assert.doesNotMatch(await page.locator('#c360').innerText(),/USD \d/);
 });
 run('multi enabled with EUR only', 'multi-one', async (page) => {
   assert.match(await page.locator('#dTiles .kpi').nth(1).innerText(), /USD 112\.50/);
@@ -139,6 +136,10 @@ run('empty orders have no invented average', 'empty', async (page) => {
   assert.equal(await page.locator('#dTiles .kpi').first().locator('.v').innerText(), '0');
   assert.equal(await page.locator('#dTiles .kpi').nth(2).locator('.v').innerText(), '—');
   assert.match(await page.locator('#dNotice').innerText(), /No orders/);
+  await chooseDomain(page, 'payments');
+  assert.ok(await page.locator('#dNotice').isHidden(), 'the Orders empty-state prompt stays on Orders');
+  await chooseDomain(page, 'orders');
+  assert.match(await page.locator('#dNotice').innerText(), /No orders/);
 });
 run(
   'settings discovery failure stays explicit and Refresh retries',
@@ -146,6 +147,8 @@ run(
   async (page) => {
     assert.match(await page.locator('#dNotice').innerText(), /Org currency settings unavailable/);
     assert.match(await page.locator('#dTiles .kpi').nth(1).innerText(), /USD 522\.70/);
+    await chooseDomain(page, 'payments');
+    assert.match(await page.locator('#dNotice').innerText(), /Org currency settings unavailable/);
     await page.evaluate(() => {
       globalThis.currencyUnavailable = false;
     });
@@ -188,7 +191,7 @@ run('map and order drawer use the same record currencies', 'multi', async (page)
   assert.match(await page.locator('#oBody').innerText(), /EUR 9\.00/);
 });
 run('account comparisons use currency-specific spend ranks and return rates', 'multi', async (page) => {
-  await page.locator('#dTabs [data-t="customers"]').click();
+  await chooseDomain(page, 'customers');
   const account = page.locator('#pTopSpend > table').getByRole('button', {name:/^Open /}).first();
   await account.focus();
   await page.keyboard.press('Enter');
@@ -200,7 +203,7 @@ run('account comparisons use currency-specific spend ranks and return rates', 'm
   assert.doesNotMatch(text, /NaN|Infinity|\[object Object\]/);
 });
 run('currency product buttons open records with Space', 'multi', async (page) => {
-  await page.locator('#dTabs [data-t="products"]').click();
+  await chooseDomain(page, 'products');
   const product = page.locator('#pProdRev > table').getByRole('button', {name:/^Open /}).first();
   await product.focus();
   await page.keyboard.press('Space');
@@ -208,21 +211,12 @@ run('currency product buttons open records with Space', 'multi', async (page) =>
   assert.ok(await page.locator('#pq').inputValue());
   assert.equal(await page.locator('#layers [data-l="inventory"]').getAttribute('aria-pressed'), 'true');
 });
-run('embedded Service view retains order and line currencies', 'multi', async (page) => {
-  await page.goto(new URL('/?demo=1&demoCurrency=multi#service/DACC00000000000', page.url()).href);
-  await page.waitForFunction(() => document.querySelector('#c360')?.textContent.includes('Returns'));
-  const text = await page.locator('#c360').innerText();
-  assert.match(text, /USD 100\.00/);
-  assert.match(text, /EUR 90\.00/);
-  assert.match(text, /CAD/);
-  assert.doesNotMatch(text, /NaN|Infinity|\[object Object\]/);
-});
-for (const theme of ['standard', 'slds-light', 'slds-dark'])
+for (const theme of ['sf-light', 'sf-dark'])
   run(
     `responsive ${theme}`,
     'multi',
     async (page) => {
-      assert.equal(await page.locator('html').getAttribute('data-theme'), theme === 'standard' ? null : theme);
+      assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
       assert.match(await page.locator('#dTiles').innerText(), /USD 522/);
       assert.doesNotMatch(await page.locator('#dash').innerText(), /NaN|Infinity|undefined/);
       await page.screenshot({ path: join(tmpdir(), `om-w24930990-${theme}.png`), fullPage: true });
@@ -259,7 +253,7 @@ run('corporate-only filters do not claim conversion occurred', 'corporate-only',
 run('non-USD corporate currency is used consistently', 'corporate-gbp', async (page) => {
   assert.equal(await page.locator('#dTiles .kpi').nth(1).locator('.v').innerText(),'GBP 418.16');
   assert.match(await page.locator('#dTiles .kpi').nth(1).locator('.v .currency-info').getAttribute('aria-label'),/Converted to GBP/);
-  await page.locator('#dTabs [data-t="products"]').click();
+  await chooseDomain(page, 'products');
   assert.match(await page.locator('#pProdRev').innerText(), /GBP 418.16/);
 });
 run('unavailable rates retain counts and withhold money and exports', 'rates-unavailable', async (page) => {
@@ -306,7 +300,7 @@ run('map currency details are reachable by keyboard and pointer outside hover to
 });
 run('corporate-only orders still indicate conversion of customer returns', 'converted-returns', async (page) => {
   assert.equal(await page.locator('#dTiles .kpi').nth(1).locator('.currency-conversion').count(), 0);
-  await page.locator('#dTabs [data-t="customers"]').click();
+  await chooseDomain(page, 'customers');
   for (const id of ['pTopSpend','pTopOrders']) {
     assert.match(await page.locator('#'+id+' > table').innerText(), /USD 10.00/);
     assert.equal(await page.locator('#'+id+' > table > tbody > tr > td:nth-child(3) > .currency-info').count(), 0);
@@ -383,7 +377,7 @@ run('converted KPI bubbles show an unclipped consistent hover and focus message'
 },{viewport:{width:900,height:900}});
 
 run('tables show conversion info beside every monetary amount without repeated currency headings', 'multi', async (page) => {
-  await page.locator('#dTabs [data-t="customers"]').click();
+  await chooseDomain(page, 'customers');
   for (const id of ['pTopSpend', 'pTopOrders', 'pTopRet']) {
     const panel = page.locator('#' + id);
     assert.equal(await panel.locator('h3.dh').count(), 0);
@@ -407,7 +401,7 @@ run('tables show conversion info beside every monetary amount without repeated c
 });
 
 run('return outcome original currencies share one header and preserve all refund rows', 'multi', async (page) => {
-  await page.locator('#dTabs [data-t="returns"]').click();
+  await chooseDomain(page, 'returns');
   const panel = page.locator('#pRetOut');
   const details = panel.locator('> .currency-breakdown');
   await details.locator('> summary').click();
@@ -425,7 +419,7 @@ run('return outcome original currencies share one header and preserve all refund
 
 run('converted charts remain between their main table and original-currency breakdown', 'multi', async (page) => {
   for (const [tab, id] of [['customers', 'pTopSpend'], ['products', 'pProdRev'], ['payments', 'pMoney']]) {
-    await page.locator(`#dTabs [data-t="${tab}"]`).click();
+    await chooseDomain(page, tab);
     const panel = page.locator('#' + id);
     const breakdown = panel.locator('> .currency-breakdown');
     await breakdown.locator('> summary').click();
@@ -481,7 +475,7 @@ for (const scenario of ['multi', 'corporate-gbp', 'corporate-only']) {
       assert.ok(await values.first().isHidden());
     }
     for (const [tab, ids] of Object.entries(currencyPanels)) {
-      await page.locator(`#dTabs [data-t="${tab}"]`).click();
+      await chooseDomain(page, tab);
       for (const id of ids) {
         const panel = page.locator('#' + id);
         const details = panel.locator('> .currency-breakdown');
@@ -497,7 +491,7 @@ for (const scenario of ['multi', 'corporate-gbp', 'corporate-only']) {
         assert.equal(await details.locator('.currency-info').count(), 0, id);
         assert.ok(await details.locator('thead').count() <= 1, id);
         if (await details.locator('tbody tr').count()) {
-          assert.equal(await details.locator('thead > tr > th').first().innerText(), 'CURRENCY', id);
+          assert.equal(await details.locator('thead > tr > th').first().innerText(), 'Currency', id);
           assert.equal(await details.locator('[data-csv="' + id + 'Original"]').count(), 1, id);
           const codes = await details.locator('tbody tr > td:first-child').allTextContents();
           assert.ok(codes.every((value) => /^[A-Z]{3}$/.test(value)), id);
@@ -526,13 +520,13 @@ for (const scenario of ['multi', 'corporate-gbp', 'corporate-only']) {
       assert.equal(await page.locator('#dGrid .currency-breakdown[open]').count(), 0);
     }
     for (const tab of ['fulfillment', 'service', 'policies']) {
-      await page.locator(`#dTabs [data-t="${tab}"]`).click();
+      await chooseDomain(page, tab);
       assert.equal(await page.locator('#dGrid .currency-info, #dGrid .currency-breakdown').count(), 0);
     }
   });
 }
 run('converted balance tables retain original currencies through repeated expand and collapse', 'conversion-balances', async (page) => {
-  await page.locator('#dTabs [data-t="payments"]').click();
+  await chooseDomain(page, 'payments');
   for (const id of ['pUnpaid', 'pUnrefunded']) {
     const panel = page.locator('#' + id);
     assert.ok(await panel.locator('> table .currency-info').count() > 0);
@@ -552,10 +546,11 @@ run('converted balance tables retain original currencies through repeated expand
 for (const scenario of ['', 'single-gbp']) {
   run('single-currency dashboard has no conversion controls across every tab: ' + (scenario || 'USD'), scenario, async (page) => {
     for (const tab of [...Object.keys(currencyPanels), 'fulfillment', 'service', 'policies']) {
-      await page.locator(`#dTabs [data-t="${tab}"]`).click();
+      await chooseDomain(page, tab);
       assert.equal(await page.locator('#dash .currency-info, #dash .currency-breakdown').count(), 0);
       assert.equal(await page.getByRole('button', { name: 'CSV · converted', exact: true }).count(), 0);
-      assert.match(await page.locator('#dTiles .kpi').nth(1).locator('.v').innerText(), scenario ? /^£/ : /^\$/);
+      if (tab === 'orders') assert.match(await page.locator('#dTiles .kpi').nth(1).locator('.v').innerText(), scenario ? /^£/ : /^\$/);
+      else assert.equal(await page.locator('#dTiles .kpi').count(), 0);
     }
   });
 }
@@ -563,7 +558,7 @@ for (const scenario of ['', 'single-gbp']) {
 run('final converted totals and CSV use correct cent rounding', 'rounding-precision', async (page) => {
   assert.equal(await page.locator('#dTiles .kpi').nth(1).locator('.v').innerText(),'GBP 25.08');
   assert.equal(await page.locator('#dTiles .kpi').nth(2).locator('.v').innerText(),'GBP 8.36');
-  await page.locator('#dTabs [data-t="products"]').click();
+  await chooseDomain(page, 'products');
   assert.match(await page.locator('#pProdRev > table').innerText(),/GBP 25.08/);
   const pending=page.waitForEvent('download');
   await page.locator('[data-csv="pProdRev"]').click();
@@ -571,14 +566,14 @@ run('final converted totals and CSV use correct cent rounding', 'rounding-precis
   try { assert.match(await readFile(await download.path(),'utf8'),/25.08/); } finally {await download.delete();}
 });
 run('unused failed refunds and null line fields do not hide valid report values', 'metric-validation', async (page) => {
-  await page.locator('#dTabs [data-t="products"]').click();
+  await chooseDomain(page, 'products');
   assert.match(await page.locator('#pProdRev > table').innerText(),/USD 300.00/);
   assert.equal(await page.locator('[data-csv="pProdRev"]').count(),1);
-  await page.locator('#dTabs [data-t="returns"]').click();
+  await chooseDomain(page, 'returns');
   assert.match(await page.locator('#pRetOut > table').innerText(),/USD 30.00/);
 });
 run('the converted top account remains present in the original currency breakdown and export', 'ranking-breakdown', async (page) => {
-  await page.locator('#dTabs [data-t="customers"]').click();
+  await chooseDomain(page, 'customers');
   const panel=page.locator('#pTopSpend');
   assert.match(await panel.locator('> table > tbody > tr').first().innerText(),/Combined account/);
   assert.match(await panel.locator('> table > tbody > tr').first().innerText(),/GBP 200.00/);
@@ -596,13 +591,14 @@ run('the converted top account remains present in the original currency breakdow
   assert.ok(await details.locator('table').isHidden());
 });
 run('rate outages preserve shopper counts while withholding converted monetary fields', 'rates-unavailable', async (page) => {
-  await page.locator('#dTabs [data-t="customers"]').click();
+  await chooseDomain(page, 'customers');
   const panel=page.locator('#pTopOrders');
   assert.match(await panel.innerText(),/Order counts remain available/);
   assert.match(await panel.locator('> table > tbody').innerText(),/Avery Chen/);
   assert.equal(await panel.locator('> table > tbody > tr').first().locator('td').nth(1).innerText(),'5');
   assert.equal(await panel.locator('> table .currency-info').count(),0);
   assert.equal(await page.locator('[data-csv="pTopOrders"]').count(),0);
+  await chooseDomain(page, 'orders');
   assert.equal(await page.locator('#dTiles .kpi').nth(1).locator('.v').innerText(),'Currency unavailable');
 });
 for(const scenario of ['zero-comparison','converted-comparison']) {
@@ -639,7 +635,7 @@ run('pooled unrecognized cities show the same exact converted total as overall K
   assert.match(await page.locator('#tip').innerText(),/GBP 25.03/);
 });
 run('unavailable captured and refunded amounts never appear as zero percentages', 'payment-unavailable', async (page) => {
-  await page.locator('#dTabs [data-t="payments"]').click();
+  await chooseDomain(page, 'payments');
   const table=page.locator('#pMoney > table');
   assert.match(await table.innerText(),/USD 100.00/);
   for(const stage of ['Captured','Refunded']) {

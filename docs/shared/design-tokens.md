@@ -1,11 +1,11 @@
 # Design tokens
 
-`app/public/shared/ui/tokens.css` holds every colour and every component value Salesforce Order Management Operations Console uses. The console and the design page link it, so they look the same in all three themes. `app/public/shared/design/` shows each token live in each theme. Locally that's `http://localhost:5178/design/`; it's also on the hosted page.
+`app/public/shared/ui/tokens.css` holds every colour and component value used by Operations Console. The console and design page link it. `app/public/shared/design/` shows the tokens live in each palette; locally, open `http://localhost:5178/design/`.
 
 ## Rules
 
-- **Style with tokens, never with raw values.** Spacing (`gap`, `margin`, `padding`), font sizes and weights, radii, transitions and tints come from the scale below; a value between two steps snaps to the nearer one. A page's `<style>` keeps raw only what's layout: grids, widths, heights and positions, `0` and 1px hairlines, negative offsets, `calc()`, spacing above 24px other than 32px (a page's padding, an indent to a column), animation loops, and blends of two colours past `--tint-line`. No hex or `rgb()` colour lives outside the theme blocks in `tokens.css`. `themes.test.mjs` checks the console page: colours and undeclared `var()`s in their stylesheets, and the scale (`offScale()`) in their stylesheets and `style="…"` attributes.
-- **A new colour is a new token in all three theme blocks**, and it must pass the contrast tests: 4.5:1 for text on every surface (`--bg`, `--panel`, `--panel2`, `--raise`), 3:1 for data colours and control borders.
+- **Style with tokens, never with raw values.** Spacing (`gap`, `margin`, `padding`), font sizes and weights, radii, transitions and tints come from the scale below; a value between two steps snaps to the nearer one. A page's `<style>` keeps raw only what's layout: grids, widths, heights and positions, `0` and 1px hairlines, negative offsets, `calc()`, spacing above 24px other than 32px (a page's padding, an indent to a column), animation loops, and blends of two colours past `--tint-line`. No hex or `rgb()` colour lives outside the theme blocks in `tokens.css`. `themes.test.mjs` checks the console page: colours and undeclared `var()`s in its stylesheets, and the scale (`offScale()`) in its stylesheets and `style="…"` attributes.
+- **A new colour is a new token in every applicable theme block**, and it must pass the contrast tests: 4.5:1 for text on every surface (`--bg`, `--panel`, `--panel2`, `--raise`), 3:1 for data colours and control borders.
 - **Component tokens refer to theme colours.** They hold no colour of their own: `--btn-primary-bg:var(--signal)`. Change a component's look in one place, and every page follows.
 - **Tones are mixed, not added.** A tinted fill, outline or alert takes its tone with `color-mix(in srgb, var(--tone) var(--tint-fill), transparent)`, using `--tint-fill` (16%), `--tint-line` (45%), `--tint-on` (13%, a selected state), `--tint-alert` (10%) or `--tint-row` (8%).
 - **Text on a tint mixes in ink.** A tinted fill lowers the contrast of whatever sits on it. Tone text on one is `color-mix(in srgb, var(--tone) var(--tint-ink), var(--ink))` (`--tint-ink` is 70%), and `--muted` steps up to `--ink2`. Each page has one `:is(…)` rule for the tinted surfaces that hold text.
@@ -14,7 +14,9 @@
 
 ## Themes
 
-Standard (no `data-theme`) is the console's own dark theme. `slds-light` and `slds-dark` follow SLDS 2 (Cosmos). A page sets `data-theme` on `<html>` before first paint, from `localStorage` `omc.theme`.
+Operations Console offers Light (`sf-light`, default) and Dark (`sf-dark`). The token reference uses `omc.designTheme` independently. Its preference uses `omc.theme.v2`; older Standard/SLDS preferences map to Light or Dark.
+
+The stylesheet retains Standard and SLDS palettes for the token reference. Operations Console uses the two V4 palettes listed above, Light and Dark; invalid theme values fall back to Light.
 
 | Group | Tokens | Use |
 |---|---|---|
@@ -22,6 +24,8 @@ Standard (no `data-theme`) is the console's own dark theme. `slds-light` and `sl
 | Lines | `--line` `--line2` | divider; control outline (3:1) |
 | Text | `--ink` `--ink2` `--muted` `--on-accent` | body, secondary, quietest at 4.5:1, text on a filled accent |
 | Accents | `--signal` `--signal2` `--green` `--amber` `--red` `--agent` | action, good, warning, bad, Agentforce |
+| Status text | `--signal-ink` `--green-ink` `--amber-ink` `--red-ink` | Operations Console status text (4.5:1 on its background) |
+| Status fills | `--signal-fill` `--green-fill` `--amber-fill` `--red-fill` | Operations Console dots, bars and chart marks (3:1 against adjacent colours) |
 | Neutral fills | `--chip` `--chip2` | tags, tracks |
 | Overlays | `--scrim` `--shade` `--bg-grad` | behind a drawer, shadow colour, backdrop glow |
 | Chart series | `--d1` … `--d6` | categorical, always in this order |
@@ -33,13 +37,16 @@ Standard (no `data-theme`) is the console's own dark theme. `slds-light` and `sl
 
 ## Scale
 
+**Sizes and spacing are rem** (`--sp-*`, `--fs-*`), so text and layout follow the browser's font size. The root font size stays at the browser default (16px), never set in px, so 16px = 1rem: 8px is 0.5rem, 14px 0.875rem, 12.5px 0.78125rem. Figma stays in px; the tables below list the px a token comes to at the default size. `tokens-rem.test.mjs` fails if one of these goes back to px.
+
 | Group | Tokens |
 |---|---|
 | Space | `--sp-1` 2px · `--sp-2` 4 · `--sp-3` 6 · `--sp-4` 8 · `--sp-5` 10 · `--sp-6` 12 · `--sp-7` 14 · `--sp-8` 16 · `--sp-9` 20 · `--sp-10` 24 · `--sp-11` 32; `--gutter` 20 (a page's edge) |
 | Radius | `--radius-xs` 3 (bar end) · `-sm` 5 (square tag) · `-md` 8 (control) · `-lg` 10 (popover, note) · `-xl` 12 (card, also `--r`) · `-2xl` 16 (dialog) · `-pill` · `-round` |
 | Type size | `--fs-3xs` 10.5 · `-2xs` 11 · `-xs` 11.5 · `-sm` 12 · `-md` 12.5 (controls) · `-base` 13 (dense tables) · `-body` 14 · `-lg` 16 · `-xl` 18 · `-2xl` 20 · `-3xl` 22 · `-4xl` 24 · `-kpi` 30 · `-hero` 48 |
-| Weight | `--fw-normal` 400 · `-medium` 500 · `-semibold` 600 · `-display` 650 · `-bold` 700 · `-black` 800 |
+| Weight | `--fw-light` 300 · `--fw-normal` 400 · `-medium` 500 · `-semibold` 600 · `-bold` 700 · `-black` 800. The same in every theme, as Figma's text styles: Light for big numbers and titles, Semibold for strong text and controls |
 | Type, other | `--lh-tight` `--lh-body`, `--stretch-title` `--stretch-figure` (Archivo's width), `--font-mono` |
+| Line height | `--lh-xs` 1rem (16px) · `--lh-sm` 1.25rem (20px) · `--lh-md` 1.5rem (24px) · `--lh-lg` 1.75rem (28px) · `--lh-xl` 2rem (32px) · `--lh-2xl` 2.25rem (36px) · `--lh-3xl` 2.5rem (40px) · `--lh-4xl` 3.25rem (52px), from Figma's text styles (font size / line height): caption .75rem/1rem (12/16px), body .875rem/1.25rem (14/20px), body-large 1rem/1.5rem (16/24px), subheading 1.25rem/1.75rem (20/28px), heading 1.5rem/2rem (24/32px), page 1.75rem/2.25rem (28/36px) and title 1.875rem/2.25rem (30/36px), kpi 2.25rem/2.5rem (36/40px), display 3rem/3.25rem (48/52px) |
 | Labels | `--label-size` `--label-track` (KPI, field), `--th-size` `--th-track` (table header), `--section-size` `--section-track` (card heading) |
 | Elevation | `--shadow-1` menu · `--shadow-2` popover, tooltip · `--shadow-3` dialog |
 | Motion | `--dur-fast` .15s · `--dur-med` .25s · `--dur-slow` .7s; `--ease-out` `--ease-pop` `--ease-settle`. Turn animation off under `prefers-reduced-motion`. |
@@ -60,7 +67,7 @@ Standard (no `data-theme`) is the console's own dark theme. `slds-light` and `sl
 | Card | `--card-bg` `--card-line` `--card-radius` `--card-pad` | Zones, KPIs, record cards. |
 | Popover | `--pop-bg` `--pop-line` `--pop-radius` `--pop-shadow` | Menus, tooltips, search results. |
 | Table | `--th-ink` `--th-weight` `--cell-pad` `--row-line` `--row-hover` | |
-| Chart | `--chart-grid` `--chart-axis` `--chart-axis-size` `--chart-track` `--chart-bar` `--chart-bar-radius` `--chart-hover` `--chart-mark-line` `--chart-key` `--chart-key-radius` | Series colours are `--d1` … `--d6`, statuses `--st*`, amounts `--ramp*`, set from script as `'var(--d1)'`. |
+| Chart | `--chart-grid` `--chart-axis` `--chart-axis-size` `--chart-track` `--chart-bar` `--chart-hbar` `--chart-bar-radius` `--chart-col-gap` `--chart-line` `--chart-grid-weight` `--chart-ring` `--chart-ring-gap` `--chart-ring-cap` `--chart-hover` `--chart-mark-line` `--chart-key` `--chart-key-radius` | Series colours are `--d1` … `--d6`, statuses `--st*`, amounts `--ramp*`, set from script as `'var(--d1)'`. V4 uses roomier rounded bars and a slimmer, square-ended donut. |
 
 ## Builds
 
@@ -76,3 +83,24 @@ Standard (no `data-theme`) is the console's own dark theme. `slds-light` and `sl
 - **Anywhere else that takes an HTML artifact** (claude.ai, a Claude Code session on the Anthropic API): hand it the built file as it is.
 
 Rebuild and republish after changing `tokens.css` or `design/`. The page shows what the file held when it was built.
+
+## Operations Console V4 layout
+
+The UX-only integration of PR 143 uses these layout tokens without changing shared theme colors or data semantics.
+
+| Token | Purpose |
+|---|---|
+| `--ux-nav-width` | Retained V4 layout measurement |
+| `--ux-nav-rail` | Retained V4 layout measurement |
+| `--ux-nav-item` | Retained V4 layout measurement |
+| `--ux-top-height` | Retained V4 layout measurement |
+| `--ux-card-radius` | Retained V4 layout measurement |
+| `--ux-page-size` | Retained V4 layout measurement |
+| `--ux-icon-stroke` | Retained V4 layout measurement |
+| `--ux-scope-width` | Retained V4 layout measurement |
+| `--ux-overview-card` | Retained V4 layout measurement |
+| `--ux-network-height` | Retained V4 layout measurement |
+
+| `--ux-mix-size` | Exception ring size from V4 |
+| `--ux-exception-row` | Exception row height from V4 |
+| `--ux-status-width` | V4 status card minimum width |

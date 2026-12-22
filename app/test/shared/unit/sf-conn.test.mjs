@@ -20,6 +20,7 @@ import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { createConn, envBlocked } from "../../../sf-conn.mjs";
 import { CONFIG } from "../../../public/shared/transport/om-config.js";
+import { SOM_FEATURES, cartLinkStatePath } from "../../../public/shared/data/read-runtime.js";
 
 // A block list of the tests' own, so they don't depend on what this deployment's om-config.js refuses.
 CONFIG.blocked = [/@blocked\.example$/i, /\/\/blocked[.-]/i];
@@ -78,6 +79,28 @@ test('api retries once on 401 with a fresh token', async () => {
   assert.deepEqual(seen, ['Bearer T1', 'Bearer T2']);
 });
 
+test('the local connection reads org schema features at the Apex REST path', async () => {
+  const run = fakeRun({ 'org display --target-org': display(), 'org auth show-access-token': { status: 0, result: { accessToken: 'T1' } } });
+  const c = createConn({ alias: 'a', run, fetchImpl: async (url, opts) => {
+    assert.equal(url, 'https://x.my.salesforce.com' + SOM_FEATURES);
+    assert.equal(opts.method ?? 'GET', 'GET');
+    return { status: 200, ok: true, json: async () => ({ paymentLinks: false }) };
+  } });
+  assert.deepEqual(await c.api(SOM_FEATURES), { paymentLinks: false });
+});
+
+test('the local connection reads current cart link state without a write or a versioned API path', async () => {
+  const run = fakeRun({ 'org display --target-org': display(), 'org auth show-access-token': { status: 0, result: { accessToken: 'T1' } } });
+  const path = cartLinkStatePath('0a6000000000001');
+  const c = createConn({ alias: 'a', run, fetchImpl: async (url, opts) => {
+    assert.equal(url, 'https://x.my.salesforce.com' + path);
+    assert.equal(opts.method ?? 'GET', 'GET');
+    assert.equal(opts.body, undefined);
+    return { status: 200, ok: true, json: async () => ({ active: true }) };
+  } });
+  assert.deepEqual(await c.api(path), { active: true });
+});
+
 test('a socket failure is retried, then reported with its cause', async () => {
   const run = async (args) => args[1] === 'display' ? display() : { status: 0, result: { accessToken: 'T' } };
   let n = 0;
@@ -85,6 +108,35 @@ test('a socket failure is retried, then reported with its cause', async () => {
   await assert.rejects(createConn({ alias: 'a', run, fetchImpl: fail({ code: 'ECONNRESET' }) }).api('/limits'), (e) => e.message === 'fetch failed (ECONNRESET)');
   assert.equal(n, 3);
   await assert.rejects(createConn({ alias: 'a', run, fetchImpl: fail() }).api('/limits'), (e) => e.message === 'fetch failed');
+});
+
+test('an action cannot use a different org after its connection is refreshed', async () => {
+  let org = display();
+  const seen = [];
+  const c = createConn({ alias: 'a',
+    run: async (args) => args[1] === 'display' ? org : { status: 0, result: { accessToken: 'synthetic' } },
+    fetchImpl: async (url) => {
+      seen.push(url);
+      org = display({ username: 'another@example.test', instanceUrl: 'https://another.my.salesforce.com' });
+      return new Response(null, { status: 401 });
+    },
+  });
+  const conn = await c.requireConn();
+  await assert.rejects(c.withConnection(conn, () => c.send('PATCH', '/sobjects/FulfillmentOrder/sample', {})),
+    { code: 409, kind: 'local-connection-changed' });
+  assert.deepEqual(seen, [conn.instanceUrl + '/services/data/v' + conn.apiVersion + '/sobjects/FulfillmentOrder/sample']);
+});
+
+test('the local transport sends the reviewed fulfillment timestamp as a write precondition', async () => {
+  const headers = [];
+  const c = createConn({ alias: 'a',
+    run: async (args) => args[1] === 'display' ? display() : { status: 0, result: { accessToken: 'synthetic' } },
+    fetchImpl: async (_url, opts) => { headers.push(opts.headers['If-Unmodified-Since']); return new Response(null, { status: 412 }); },
+  });
+  const scope = { fulfillmentStatus: 'Allocated', fulfillmentModifiedAt: '2026-12-10T10:00:00.000Z' };
+  const result = await c.send('PATCH', '/sobjects/FulfillmentOrder/sample', { Status: 'Assigned' }, true, scope);
+  assert.equal(result.status, 412);
+  assert.deepEqual(headers, ['Thu, 10 Dec 2026 10:00:00 GMT']);
 });
 
 test('a missing sf CLI says so instead of looking like a sign-in problem', async () => {

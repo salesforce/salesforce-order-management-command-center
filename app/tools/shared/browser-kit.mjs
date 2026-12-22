@@ -19,12 +19,12 @@ import { APP_URL } from "../../public/source-layout.js";
 // server on a free port, the page-side set-up that makes a ?demo=1 page repeatable, and a paused clock to step through.
 // Playwright is PLAYWRIGHT=<path to playwright-core's index.mjs> or whatever `playwright-core` resolves to; Chrome is the
 // installed one (channel 'chrome'). Nothing here is imported by app/public.
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { saveBrowserCoverage } from "./browser-coverage.mjs";
+import { serve } from './serve-test-site.mjs';
+export { serve };
 
 // The page's "now": fixed, and paused until a step runs the clock.
 export const T0 = Date.parse('2026-10-27T12:00:00Z');
@@ -55,14 +55,6 @@ export async function launchChrome(pw, { headed = !!process.env.HEADED, args = [
   if (process.env.CHROME_PATH) return pw.chromium.launch({ ...o, executablePath: process.env.CHROME_PATH });
   if (process.env.BROWSER !== 'chrome') { try { return await pw.chromium.launch(o); } catch { /* not installed: use Chrome */ } }
   return pw.chromium.launch({ ...o, channel: 'chrome' });
-}
-
-const freePort = () => new Promise((res) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });
-// Starts <dir>/app/server.mjs on a free port and resolves when it answers.
-export async function serve(dir) {
-  const port = await freePort(), child = spawn(process.execPath, [path.join(dir, 'app', 'server.mjs')], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
-  for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/?demo=1`)).ok) return { url: `http://localhost:${port}`, stop: () => child.kill() }; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
-  child.kill(); throw new Error(`browser-kit: the server in ${dir} didn't start`);
 }
 
 // Runs in every page before its own scripts: a seeded Math.random (the sample data draws from it), an optional saved theme,
@@ -128,8 +120,8 @@ async function closeSession({ browser, ctx, page, server, name, covering, covera
 // A page open on the app, ready for a test. `name` names the video (<name>.webm). `problems` collects what a demo page must never
 // do: throw, call /api/, or send anything but a GET. `step(fn)` runs an action and pauses; `close()` stops everything, and each
 // part on its own, so a browser that failed to start or has gone doesn't leave the server running.
-export async function openSession(pw, name, { path: start = '/?demo=1', viewport, theme, time, setup } = {}) {
-  const server = UI.baseUrl ? { url: UI.baseUrl, stop() {} } : await serve(REPO);
+export async function openSession(pw, name, { path: start = '/?demo=1', viewport, theme, time, setup, requestProblem, server: fixtureServer } = {}) {
+  const server = fixtureServer ?? (UI.baseUrl ? { url: UI.baseUrl, stop() {} } : await serve(REPO));
   let browser, ctx, page, covering = false;
   const problems = [];
   const coverageDir = process.env.UI_COVERAGE_DIR;
@@ -146,9 +138,13 @@ export async function openSession(pw, name, { path: start = '/?demo=1', viewport
     // Date stays fixed while timers run normally (Dashboard calendar periods and recorded actions).
     if (time != null) await page.clock.setFixedTime(time);
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/') || r.method() !== 'GET') problems.push(`${r.method()} ${u.pathname}`); });
+    page.on('request', (r) => {
+      const u = new URL(r.url());
+      const problem = requestProblem ? requestProblem(r) : (u.pathname.startsWith('/api/') || r.method() !== 'GET') && `${r.method()} ${u.pathname}`;
+      if (problem) problems.push(problem);
+    });
     // Optional test fixtures and a controlled clock are installed before any application script runs.
-    if (setup) await setup(page);
+    if (setup) await setup(page, { url: server.url, context: ctx });
     await page.goto(server.url + start);
   } catch (e) {
     try { await close(); }

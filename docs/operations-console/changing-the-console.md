@@ -1,10 +1,10 @@
 # Changing the Operations Console
 
 Use this workflow with an AI coding tool that can read your checkout. No particular provider or private skill is required.
-Start with [AGENTS.md](../../AGENTS.md) and the console rules at the top of [CLAUDE.md](../../CLAUDE.md).
+Start with [contributor guide](../../CONTRIBUTING.md) and the console rules at the top of [contributor guide](../../CONTRIBUTING.md).
 
-The console has four top-level modes: Operations Console (the map), Dashboard, Service Console and Limits. Shared drawers,
-the Data map dialog and the assistant are additional surfaces. Service Console is a read-only mode of this page.
+The sidebar opens Overview, Orders analytics, Customers, Fulfillment, Payments, Service, Returns, Products, Policies and Limits. Shared drawers, the Data map
+dialog and the assistant are additional surfaces.
 
 ## 1. Set the scope
 

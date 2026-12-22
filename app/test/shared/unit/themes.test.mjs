@@ -26,19 +26,21 @@ const read = (f) => readFileSync(new URL(`../../../public/${f}`, import.meta.url
 const html = consoleText, tokens = read('tokens.css');
 const sheet = (page) => page.slice(page.indexOf('<style>'), page.indexOf('</style>'));
 const style = sheet(html);
-const THEMES = [':root', ':root[data-theme="slds-light"]', ':root[data-theme="slds-dark"]'];
+const THEME_VALUES = ['slds-light', 'slds-dark', 'sf-light', 'sf-dark'];
+const THEMES = [':root', ...THEME_VALUES.map((t) => `:root[data-theme="${t}"]`)];
 const vars = (body) => Object.fromEntries([...body.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 const block = (sel) => { const i = tokens.indexOf(sel + '{'); assert.ok(i >= 0, `missing ${sel}`); return tokens.slice(i, tokens.indexOf('}', i)); };
 const blocks = () => {
-  const standard = vars(block(':root'));
-  return { standard, light: { ...standard, ...vars(block(':root[data-theme="slds-light"]')) }, dark: { ...standard, ...vars(block(':root[data-theme="slds-dark"]')) } };
+  const standard = Object.assign({}, ...Array.from(tokens.matchAll(/^:root\{([^{}]*)\}/gm), ([, body]) => vars(body)));
+  const over = (t) => ({ ...standard, ...vars(block(`:root[data-theme="${t}"]`)) });
+  return { standard, light: over('slds-light'), dark: over('slds-dark'), 'v4-light': over('sf-light'), 'v4-dark': over('sf-dark') };
 };
 const lum = (h) => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map((c) => c + c).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0); };
 const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const hex = (t, v) => { let x = t[v]; for (let k = 0; x && x.startsWith('var(') && k < 5; k++) x = t[x.slice(6, -1)]; assert.match(x || '', /^#[0-9a-f]{3,6}$/i, `--${v} is not a hex colour: ${x}`); return x; };
 
 const TEXT = ['ink', 'ink2', 'muted', 'signal', 'green', 'amber', 'red', 'agent'];
-for (const name of ['light', 'dark']) {
+for (const name of ['light', 'dark', 'v4-light', 'v4-dark']) {
   test(`${name}: text colours reach 4.5:1 on --panel`, () => {
     const t = blocks()[name];
     for (const v of TEXT) assert.ok(cr(hex(t, v), hex(t, 'panel')) >= 4.5, `--${v} ${cr(hex(t, v), hex(t, 'panel')).toFixed(2)}`);
@@ -49,7 +51,29 @@ for (const name of ['light', 'dark']) {
 // Every theme's text reaches 4.5:1 on every surface, and its control borders 3:1 (WCAG 1.4.3, 1.4.11). Light and Dark's
 // --muted, --signal, --green, --amber and --red were moved off the Salesforce values just enough to get there.
 const SURFACES = ['bg', 'panel', 'panel2', 'raise'];
-for (const name of ['standard', 'light', 'dark']) {
+const STATUS_TONES = ['signal', 'green', 'amber', 'red'];
+test('Salesforce Dark defines its four status fills', () => {
+  const dark = blocks()['v4-dark'];
+  assert.deepEqual(STATUS_TONES.map((tone) => dark[`${tone}-fill`]), ['#1B96FF', '#1AC391', '#F18524', '#F14D4D']);
+});
+for (const [name, theme] of Object.entries(blocks())) {
+  test(`${name}: status ink and fill meet their contrast thresholds`, () => {
+    for (const tone of STATUS_TONES) {
+      for (const [role, min, surfaces] of [
+        ['ink', 4.5, SURFACES],
+        ['fill', 3, [...SURFACES, 'land', 'chart-track']],
+      ]) {
+        const token = `${tone}-${role}`;
+        for (const surface of surfaces) {
+          const contrast = cr(hex(theme, token), hex(theme, surface));
+          assert.ok(contrast >= min, `--${token} on --${surface}: ${contrast.toFixed(2)} < ${min}:1`);
+        }
+      }
+      if (name === 'v4-light') assert.notEqual(hex(theme, `${tone}-ink`), hex(theme, `${tone}-fill`));
+    }
+  });
+}
+for (const name of ['standard', 'light', 'dark', 'v4-light', 'v4-dark']) {
   test(`${name}: text colours reach 4.5:1 on every surface`, () => {
     const t = blocks()[name];
     for (const v of TEXT) for (const s of SURFACES) assert.ok(cr(hex(t, v), hex(t, s)) >= 4.5, `--${v} on --${s} ${cr(hex(t, v), hex(t, s)).toFixed(2)}`);
@@ -66,6 +90,12 @@ test('standard: --muted reaches 4.5:1 on a tag (--chip)', () => {
 test('the sign-in field uses the control border, not the divider line', () => {
   assert.match(style, /\.gate input\{[^}]*border:1px solid var\(--field-line\)/);
   assert.match(tokens, /--field-line:var\(--line2\)/);
+});
+test('V4 inactive controls retain visible boundaries', () => {
+  const v4 = vars(block(':root[data-theme^="sf-"]'));
+  assert.equal(v4['btn-line'], 'var(--line2)');
+  assert.equal(v4['chip-line'], 'var(--line2)');
+  assert.equal(v4['btn-hover-line'], 'var(--signal)');
 });
 
 test('Standard keeps its values', () => {
@@ -107,7 +137,7 @@ function offScale(css) {
     if (/calc\(/.test(val)) continue;
     const raw = (why) => out.push(`${prop}:${val} (${why})`);
     if (/^(gap|row-gap|column-gap|margin(-[a-z]+)?|padding(-[a-z]+)?)$/.test(prop)) {
-      if ([...val.matchAll(/(^|[\s(])(\d*\.?\d+)px\b/g)].some((m) => Number(m[2]) > 1 && (Number(m[2]) <= 24 || Number(m[2]) === 32))) raw('--sp-*');
+      if ([...val.matchAll(/(^|[\s(])(\d*\.?\d+)(px|rem)\b/g)].some((m) => { const px = m[3] === 'rem' ? Number(m[2]) * 16 : Number(m[2]); return px > 1 && (px <= 24 || px === 32); })) raw('--sp-*');
     } else if (prop === 'font-size' || prop === 'font') { if (/\d(px|rem|em)\b/.test(val)) raw('--fs-*'); }
     else if (prop === 'font-weight') { if (/^\d+$/.test(val)) raw('--fw-*'); }
     else if (/^border(-[a-z]+)*-radius$/.test(prop)) { if (/(^|\s)\d*\.?\d+(px|%)/.test(val) && !/^0(px)?$/.test(val)) raw('--radius-*'); }
@@ -121,6 +151,7 @@ function offScale(css) {
 }
 test('the scale check catches raw values and lets layout through', () => {
   assert.deepEqual(offScale('a{gap:6px;padding:7px 10px;font-size:13.5px;font-weight:600;border-radius:9px;transition:left .15s;background:color-mix(in srgb,var(--green) 12%,transparent)}').length, 7);
+  assert.equal(offScale('a{gap:0.5rem;padding:1.25rem}').length, 2, 'a raw rem is as off the scale as a raw px');
   assert.deepEqual(offScale('a{gap:var(--sp-3);margin:0 0 1px;padding-left:44px;margin-top:-30px;width:32px;top:2px;font-size:var(--fs-md);border-radius:0;animation:spin .8s linear;border-color:color-mix(in srgb,var(--green) 60%,transparent)}'), []);
 });
 // The markup's and script's style="…" attributes count too.
@@ -133,7 +164,7 @@ for (const [name, page] of [['console', html]]) {
 }
 
 const DATA = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'st1', 'st2', 'st3', 'st4', 'st-done', 'st-fail', 'st-warn', 'st-run', 'st-o1', 'st-o2', 'st-o3'];
-for (const name of ['light', 'dark']) {
+for (const name of ['light', 'dark', 'v4-light', 'v4-dark']) {
   test(`${name}: data colours reach 3:1 on --panel`, () => {
     const t = blocks()[name];
     for (const v of DATA) assert.ok(cr(hex(t, v), hex(t, 'panel')) >= 3, `--${v} ${cr(hex(t, v), hex(t, 'panel')).toFixed(2)}`);
@@ -156,23 +187,32 @@ test('head script applies the saved theme before styles, and tolerates junk', ()
   const head = html.slice(0, html.indexOf('<style>'));
   const m = head.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(m, 'inline theme script must come before <style>');
-  const run = (stored, throws = false) => {
+  const run = (stored, search = '', throws = false) => {
     const el = { dataset: {}, removeAttribute(k) { delete this.dataset[k.replace('data-', '')]; } };
-    const w = { localStorage: { getItem: () => { if (throws) throw new Error('denied'); return stored; } } };
-    new Function('window', 'document', 'localStorage', m[1])(w, { documentElement: el }, w.localStorage);
-    return [el.dataset.theme, w.omcTheme()];
+    let saved = stored, replaced = '';
+    const storage = { getItem: () => { if (throws) throw new Error('denied'); return saved; }, setItem: (_, v) => { if (throws) throw new Error('denied'); saved = v; } };
+    const loc = { search, pathname: '/', hash: '#dashboard' }, history = { replaceState: (_, _2, value) => { replaced = value; } };
+    const w = { localStorage: storage, location: loc, history, URLSearchParams };
+    new Function('window', 'document', 'localStorage', 'location', 'history', 'URLSearchParams', m[1])(w, { documentElement: el }, storage, loc, history, URLSearchParams);
+    return [el.dataset.theme, w.omcTheme(), saved, replaced];
   };
-  assert.deepEqual(run('slds-dark'), ['slds-dark', 'slds-dark']);
-  assert.deepEqual(run('slds-light'), ['slds-light', 'slds-light']);
-  assert.deepEqual(run('purple'), [undefined, 'standard']);
-  assert.deepEqual(run(null), [undefined, 'standard']);
-  assert.deepEqual(run('x', true), [undefined, 'standard']);
+  assert.deepEqual(run('slds-dark').slice(0, 2), ['sf-dark', 'sf-dark']);
+  assert.deepEqual(run('sf-light').slice(0, 2), ['sf-light', 'sf-light']);
+  assert.deepEqual(run('sf-graphite').slice(0, 2), ['sf-light', 'sf-light']); // Graphite was removed: a saved choice falls back to Light
+  assert.deepEqual(run('standard').slice(0, 2), ['sf-dark', 'sf-dark']);
+  assert.deepEqual(run('slds-light', '?demo=1&theme=sf-dark'), ['sf-dark', 'sf-dark', 'sf-dark', '/?demo=1#dashboard']);
+  assert.deepEqual(run('sf-dark', '?theme=purple&demo=1'), ['sf-dark', 'sf-dark', 'sf-dark', '/?demo=1#dashboard']);
+  assert.deepEqual(run('purple').slice(0, 2), ['sf-light', 'sf-light']);
+  assert.deepEqual(run(null).slice(0, 2), ['sf-light', 'sf-light']);
+  assert.deepEqual(run('x', '', true).slice(0, 2), ['sf-light', 'sf-light']);
 });
 
-test('both theme controls offer the three themes', () => {
+test('both theme controls offer Light and Dark only, and no Graphite theme is left', () => {
+  assert.doesNotMatch(tokens, /graphite/i, 'tokens.css has no Graphite theme');
+  assert.doesNotMatch(html, /sf-graphite/, 'the console page offers no Graphite theme');
   for (const id of ['theme', 'gateTheme']) {
     const i = html.indexOf(`id="${id}"`); assert.ok(i > 0, id);
     const ctl = html.slice(i, html.indexOf('</div>', i));
-    assert.deepEqual([...ctl.matchAll(/data-theme-v="([\w-]+)"/g)].map((x) => x[1]), ['standard', 'slds-light', 'slds-dark']);
+    assert.deepEqual([...ctl.matchAll(/data-theme-v="([\w-]+)"/g)].map((x) => x[1]), ['sf-light', 'sf-dark']);
   }
 });

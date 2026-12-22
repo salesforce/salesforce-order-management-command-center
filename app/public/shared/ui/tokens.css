@@ -14,9 +14,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/* Design tokens for the Salesforce Order Management Operations Console and OM Service Console: one file, so both apps look like one product in all three themes.
+/* Design tokens for the Salesforce Order Management Operations Console and OM Service Console: one file, so both apps look like one product across their supported themes.
    Two layers:
-   1. Theme colours, one block per theme (Standard, Salesforce Light, Salesforce Dark). Every hex colour lives here and only
+   1. Theme colours, one block per theme (Standard, Salesforce Light/Dark and V4 Light/Dark). Every hex colour lives here and only
       here. A page sets the theme with data-theme on <html> before first paint (no attribute is Standard).
    2. Scale and component tokens: space, radius, type, elevation, motion, layers, and the buttons, tags, fields, cards,
       popovers, tables and charts built from them. These hold no colours of their own, only the theme colours above.
@@ -70,12 +70,46 @@
   --st1:#0176d3; --st2:#1b96ff; --st3:#78b0fd; --st4:#c3d9ff; --st-done:#3ba755; --st-fail:#fe5c4c; --st-warn:#dd7a01; --st-run:#78b0fd;
   --st-o1:#8f8f8f; --st-o2:#aeaeae; --st-o3:#757575;
 }
+/* V4 themes: the refreshed Salesforce blue palette from the V4 design system. They are additional choices during the
+   migration; Standard and both SLDS themes remain supported. */
+:root[data-theme="sf-light"]{
+  --bg:#F4F7FA; --panel:#ffffff; --panel2:#EBF3FF; --raise:#E4ECF7; --line:#D5DEEB; --line2:#66768F;
+  --ink:#16407E; --ink2:#3B4D66; --muted:#4C5C75;
+  --signal:#0B5CAB; --signal2:#16407E; --green:#256F3A; --amber:#825101; --red:#BA0517; --agent:#5A3EC8;
+  /* Console status marks stay vivid while reaching 3:1 even on tinted surfaces and chart tracks. */
+  --signal-fill:#0176D3; --green-fill:#008C65; --amber-fill:#B46A08; --red-fill:#DB3444;
+  --on-accent:#ffffff; --bg-grad:#F4F7FA; --scrim:rgba(3,45,96,.45); --shade:#000; --chip:#E4ECF7; --chip2:#D5DEEB;
+  --land:#D3E6FC; --land-line:#B4C4DA; --lbl:#ffffff; --lbl-ink:#032D60;
+  --font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --d1:#0176D3; --d2:#C9246F; --d3:#2E844A; --d4:#A96404; --d5:#5867E8; --d6:#0B827C;
+  --ramp1:#BBD9F9; --ramp2:#5EB1FF; --ramp3:#0B5CAB; --ramp4:#032D60;
+  --st1:#032D60; --st2:#16407E; --st3:#0B5CAB; --st4:#0176D3; --st-done:#2E844A; --st-fail:#BA0517; --st-warn:#A96404; --st-run:#0B5CAB;
+  --st-o1:#66768F; --st-o2:#8190A8; --st-o3:#4C5C75;
+  --brand-grad:linear-gradient(135deg,#0B5CAB,#1B96FF); --img-bg:#ffffff;
+}
+:root[data-theme="sf-dark"]{
+  --bg:#0A1829; --panel:#11263F; --panel2:#17314F; --raise:#1D3B5E; --line:#25446A; --line2:#8197B3;
+  --ink:#EBF3FF; --ink2:#B9CADF; --muted:#B4C4DA;
+  --signal:#5EB1FF; --signal2:#BBD9F9; --green:#4CC78A; --amber:#F2A93B; --red:#FF8D7E; --agent:#B9A7FF;
+  --signal-fill:#1B96FF; --green-fill:#1AC391; --amber-fill:#F18524; --red-fill:#F14D4D;
+  --on-accent:#0A1829; --bg-grad:#0F2A4A; --scrim:rgba(2,10,24,.6); --shade:#000; --chip:#1D3B5E; --chip2:#25446A;
+  --land:#17314F; --land-line:#2F4E75; --lbl:#0A1829; --lbl-ink:#EAF2FC;
+  --font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --d1:#1B96FF; --d2:#F06BA8; --d3:#00A372; --d4:#DD7A01; --d5:#818CF8; --d6:#08ABED;
+  --ramp1:#16407E; --ramp2:#0B5CAB; --ramp3:#1B96FF; --ramp4:#8CC4FF;
+  --st1:#1B96FF; --st2:#08ABED; --st3:#8CC4FF; --st4:#BBD9F9; --st-done:#1AC391; --st-fail:#FF6B5E; --st-warn:#F18524; --st-run:#8CC4FF;
+  --st-o1:#8197B3; --st-o2:#B4C4DA; --st-o3:#66768F;
+  --brand-grad:linear-gradient(135deg,#0B5CAB,#1B96FF); --img-bg:#ffffff;
+}
 
 /* Scale and components. No colours here: only the theme's, through var(). Values below are the ones the apps already
    used most, so a component keeps its look when it moves to them. */
 :root{
+  /* Status ink is for text. Fill is for marks and can vary independently by theme. */
+  --signal-ink:var(--signal); --green-ink:var(--green); --amber-ink:var(--amber); --red-ink:var(--red);
+  --signal-fill:var(--signal); --green-fill:var(--green); --amber-fill:var(--amber); --red-fill:var(--red);
   /* Space: gaps and padding inside components. --gutter is a page's edge. */
-  --sp-1:2px; --sp-2:4px; --sp-3:6px; --sp-4:8px; --sp-5:10px; --sp-6:12px; --sp-7:14px; --sp-8:16px; --sp-9:20px; --sp-10:24px; --sp-11:32px;
+  --sp-1:0.125rem; --sp-2:0.25rem; --sp-3:0.375rem; --sp-4:0.5rem; --sp-5:0.625rem; --sp-6:0.75rem; --sp-7:0.875rem; --sp-8:1rem; --sp-9:1.25rem; --sp-10:1.5rem; --sp-11:2rem;
   --gutter:20px;
 
   /* Radius: xs a bar's end, sm a square tag, md a control, lg a popover or note, xl (--r) a card, 2xl a dialog. */
@@ -84,10 +118,14 @@
 
   /* Type. Sizes are the apps' own steps: 12.5px is a control's, 13px a dense table's, 14px the body's. */
   --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
-  --fs-3xs:10.5px; --fs-2xs:11px; --fs-xs:11.5px; --fs-sm:12px; --fs-md:12.5px; --fs-base:13px; --fs-body:14px;
-  --fs-lg:16px; --fs-xl:18px; --fs-2xl:20px; --fs-3xl:22px; --fs-4xl:24px; --fs-kpi:30px; --fs-hero:48px;
-  --fw-normal:400; --fw-medium:500; --fw-semibold:600; --fw-display:650; --fw-bold:700; --fw-black:800;
+  --fs-3xs:0.65625rem; --fs-2xs:0.6875rem; --fs-xs:0.71875rem; --fs-sm:0.75rem; --fs-md:0.78125rem; --fs-base:0.8125rem; --fs-body:0.875rem;
+  --fs-lg:1rem; --fs-xl:1.125rem; --fs-2xl:1.25rem; --fs-3xl:1.375rem; --fs-4xl:1.5rem; --fs-kpi:1.875rem; --fs-hero:3rem;
+  --fw-light:300; --fw-normal:400; --fw-medium:500; --fw-semibold:600; --fw-bold:700; --fw-black:800;
   --lh-tight:1.1; --lh-body:1.45;
+  /* Line heights from Figma's text styles (font size / line height): caption .75rem/1rem (12/16px), body .875rem/1.25rem (14/20px),
+     body-large 1rem/1.5rem (16/24px), subheading 1.25rem/1.75rem (20/28px), heading 1.5rem/2rem (24/32px), page 1.75rem/2.25rem (28/36px)
+     and title 1.875rem/2.25rem (30/36px), kpi 2.25rem/2.5rem (36/40px), display 3rem/3.25rem (48/52px). */
+  --lh-xs:1rem; --lh-sm:1.25rem; --lh-md:1.5rem; --lh-lg:1.75rem; --lh-xl:2rem; --lh-2xl:2.25rem; --lh-3xl:2.5rem; --lh-4xl:3.25rem;
   /* Archivo is a variable-width face: headings and big numbers run narrower. Other fonts ignore it. */
   --stretch-title:85%; --stretch-figure:78%;
   /* Uppercase labels: a field's or KPI's (--label-*), a table header's (--th-*), a section's (--section-*). */
@@ -151,9 +189,31 @@
   /* Charts. Series colours are --d1…--d6 (above); these are what's around them. A bar's track is --chart-track, its end
      rounded --chart-bar-radius; a mark on the chart is outlined in --chart-mark-line so marks read apart. */
   --chart-grid:var(--line); --chart-axis:var(--muted); --chart-axis-size:var(--fs-2xs);
-  --chart-track:var(--chip); --chart-bar:6px; --chart-bar-radius:var(--radius-xs);
+  --chart-track:var(--chip); --chart-bar:6px; --chart-hbar:10px; --chart-bar-radius:var(--radius-xs);
   --chart-hover:color-mix(in srgb,var(--signal) 6%,transparent); --chart-mark-line:var(--bg);
   --chart-key:9px; --chart-key-radius:2px;
+  /* Column spacing, line and grid weights, and donut geometry are explicit so every chart keeps the same shape. */
+  --chart-col-gap:2px; --chart-line:2px; --chart-grid-weight:1px; --chart-ring:14px; --chart-ring-gap:2px; --chart-ring-cap:initial;
+}
+
+/* V4 component presentation: a roomier system scale, flat controls and elevated cards. The values override existing
+   component tokens only while one of the V4 themes is selected. */
+:root[data-theme^="sf-"]{
+  --fs-3xs:0.75rem; --fs-2xs:0.75rem; --fs-xs:0.75rem; --fs-sm:0.75rem; --fs-md:0.875rem; --fs-base:0.875rem; --fs-body:0.875rem;
+  --fs-lg:1.125rem; --fs-xl:1.25rem; --fs-2xl:1.5rem; --fs-3xl:1.75rem; --fs-4xl:1.875rem; --fs-kpi:2.125rem;
+  --lh-body:1.5;
+  --stretch-title:normal; --stretch-figure:normal;
+  --radius-xs:4px; --radius-sm:6px; --radius-md:8px; --radius-lg:12px; --radius-xl:16px; --radius-2xl:20px;
+  --card-line:transparent; --btn-line:var(--line2); --btn-hover-line:var(--signal); --badge-line:transparent; --chip-line:var(--line2); --pop-line:var(--line);
+  --shadow-1:0 4px 24px color-mix(in srgb,var(--shade) 10%,transparent);
+  --shadow-2:0 8px 32px color-mix(in srgb,var(--shade) 14%,transparent);
+  --shadow-3:0 24px 64px color-mix(in srgb,var(--shade) 20%,transparent);
+  --btn-pad:5px 14px; --btn-weight:var(--fw-medium);
+  --chip-pad:4px 12px; --chip-size:var(--fs-md);
+  --tag-pad:3px 10px; --tag-square-pad:2px 8px; --tag-square-weight:var(--fw-medium);
+  --field-bg:var(--panel); --field-pad:8px 12px;
+  --card-pad:18px 20px; --cell-pad:11px 14px;
+  --chart-bar-radius:12px; --chart-col-gap:12px; --chart-ring:12px; --chart-ring-gap:1px; --chart-ring-cap:butt;
 }
 
 /* Windows high contrast (forced colours): the system repaints both apps in its own colours and drops backgrounds and
@@ -162,4 +222,11 @@
 @media (forced-colors:active){
   button.on,[aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
   :focus-visible{outline-color:Highlight}
+}
+
+/* Retained PR #143 V4 layout measurements. Values are shared tokens; consumers stay in Operations Console. */
+:root{
+  --ux-nav-width:256px; --ux-nav-rail:68px; --ux-nav-item:44px; --ux-top-height:64px;
+  --ux-card-radius:12px; --ux-page-size:30px; --ux-icon-stroke:1.5;
+  --ux-status-width:120px; --ux-mix-size:88px; --ux-exception-row:48px; --ux-scope-width:160px; --ux-overview-card:356px; --ux-network-height:520px;
 }

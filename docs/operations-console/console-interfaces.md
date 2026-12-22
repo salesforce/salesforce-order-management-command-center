@@ -4,18 +4,17 @@ This reference describes the implementation as it exists. It adds no component A
 mechanism. Use it with the [customization walkthrough](changing-the-console.md) and
 [recipes](console-customization-recipes.md). The source links are authoritative if the code later changes.
 
-## Views, tabs, panels and components
+## Views, panels and components
 
 | Term | Existing implementation |
 |---|---|
-| Top-level mode | `console`, `dashboard`, `service` or `limits` in [`index.html`](../../app/public/operations-console/index.html); a button, page container, loading path and URL behavior |
-| Dashboard tab | An entry in `DOMAINS`, selected by `S.dtab` and rendered by `views` in [`console-dash-view.js`](../../app/public/operations-console/console-dash-view.js) |
+| Sidebar view | A direct link in [`index.html`](../../app/public/operations-console/index.html). Overview and Limits have their own containers |
+| Analytics view | A sidebar link marked `data-analytics`. These share the analytics container and reporting period, and use `S.dtab` to select a renderer in [`console-dash-view.js`](../../app/public/operations-console/console-dash-view.js) |
 | Panel | A section within a view; Dashboard sections often use `panel()` and an existing body ID such as `pOrders` |
 | Component | A smaller piece of markup or drawing, such as a KPI, table, chart, gauge or status label; there is no universal component base class |
 | Shared surface | Drawers, the Data map dialog and the assistant; these are not additional entries in `MODES` |
 
-The Dashboard tabs are Orders, Customers, Fulfillment, Payments, Service, Returns, Products and Policies. Service Console
-is the `service` mode of the console. It is read-only like every other mode.
+Customers, Fulfillment, Payments, Service, Returns, Products and Policies open directly from the sidebar.
 
 ## Ownership and factory contracts
 
@@ -29,7 +28,6 @@ closes over its own state, and returns the functions its callers use. Shared sta
 | [`createMapView(page)`](../../app/public/operations-console/console-map-view.js) | `render`, `renderMap`, `loadInventory`, `clearProduct`, `zoomBy`, `toggleFull`, `resetZoom`, formatting helpers |
 | [`createDashView(page)`](../../app/public/operations-console/console-dash-view.js) | `dp`, `renderDash`, `setDTab`, `hideDTip` |
 | [`createDrawers(page)`](../../app/public/operations-console/console-drawers.js) | `openOrder`, `openRecord`, `openAny`, `closeDrawer`, `closeModal`, `enterLayer`, `drawerFacts`, shared helpers |
-| [`createServiceView(page)`](../../app/public/operations-console/console-service-view.js) | `renderQueue`, `openQueueItem`, `moveQueue`, `loadCustomer`, `clearCustomer` |
 | [`createLimitsView(page)`](../../app/public/operations-console/console-limits-view.js) | `limLoad`, `limApply`, `limEnter`, `limLeave`, `limSync`, `everyMs`, `pollMs`, metering/context helpers |
 
 Read the factory's initial destructuring and final return alongside its call in `index.html` for the complete contract.
@@ -42,9 +40,9 @@ Typical shared state groups are:
 
 | State | Examples and meaning |
 |---|---|
-| Loaded results | `S.data` for the map, `S.dash` for Dashboard, `S.svc` for the service queue, `S.cust` for the open customer |
-| Selection | `S.mode`, `S.range`, `S.store`, `S.channel`, `S.dtab`, `S.layer`, `S.focusKey`, service queue filters and `S.custId` |
-| Work in flight | Customer, inventory and page load sequence counters prevent an older answer painting over a newer selection |
+| Loaded results | `S.data` for the map and `S.dash` for Dashboard |
+| Selection | `S.mode`, `S.range`, `S.store`, `S.channel`, `S.dtab`, `S.layer` and `S.focusKey` |
+| Work in flight | Inventory and page load sequence counters prevent an older answer painting over a newer selection |
 | Assistant | `S.agent`, `S.agentAsk`; context is built from the current view and permitted facts |
 
 Updating `S` alone does not redraw a view. Follow the existing handler's render calls. `keepFocus(paint)` in
@@ -74,7 +72,7 @@ and `askStore[id]`; a falsy CSV descriptor deletes the old CSV entry. It does no
 create a separately mounted component. `paintDash()` renders the sections, draws charts that need DOM elements and binds
 CSV, Ask and row navigation handlers afterwards.
 
-The Orders tab's existing `pOrders` panel is a worked example: it uses `OrderSummary.OrderedDate`, the already-loaded
+The Orders view's `pOrders` panel is a worked example. It uses `OrderSummary.OrderedDate`, the already-loaded
 `ordersSeries` result, calendar buckets shared by the chart and CSV, and `span2`. Its behavior and export are checked by
 [`dashboard/orders.test.mjs`](../../app/test/operations-console/ui/dashboard/orders.test.mjs). Inspect that example rather than
 inventing a new panel shape.
@@ -100,8 +98,6 @@ framework.
 | `/api/console?range=...[&store=...&channel=...]` | `S.data`; `demoData(range, scope)` |
 | `/api/dashboard?period=...[&store=...&channel=...]` | `S.dash`; `demoDash(period, scope)` |
 | `/api/filters` | `S.scopes` (the Store and Sales channel pickers); `demoFilters()` |
-| `/api/service/queue?range=...` | `S.svc`; `demoService(range)` |
-| `/api/service/customer/<id>` | `S.cust`; `demoCustomer(id, focusOrder)` |
 | `/api/order/<id>`, `/api/record/<object>/<id>` | Shared drawers; `demoOrder(id)`, `demoRecord(object, id)` |
 | `/api/limits` | Limits' `lim.d`; internal `demoLimits()` in [`console-limits-view.js`](../../app/public/operations-console/console-limits-view.js) |
 
@@ -128,21 +124,26 @@ parts; a future new mode needs an explicit review of all of them.
 
 | Part | Current responsibility |
 |---|---|
-| Markup and `MODES` in `index.html` | Mode buttons/containers and recognized initial modes |
-| `DOMAINS` and Dashboard's `views` | Tab labels/order, validation and render functions; `setDTab()` selects a tab |
-| `syncMode()` / `setMode()` | Container visibility, range/period controls, Limits entry/exit, drawer/tooltip handling, loading and context |
-| Initial hash parsing and `hashchange` | Dashboard tab, Limits and service customer routes |
+| Markup and `MODES` in `index.html` | Sidebar links, recognized routes and keyboard cycle order |
+| `analyticsViews` and the renderer's `views` | Analytics paths and labels, validation and render functions. `setDTab()` selects an analytics view |
+| `navigate()`, `applyRoute()` and `syncMode()` | Browser history entries, active panels and controls, Limits entry/exit, and cleanup for overlays and map fullscreen |
+| `readRoute()` and `followLocation()` | Initial links and browser history through `hashchange` and `popstate` |
 | `load()`, `loadFailed()` and view-name mapping | Endpoint selection, applying results, timestamps, error labels and retry |
-| `viewShortcuts()` / `dashboardShortcut()` in `console-drawers.js` | Top-level keyboard navigation and numeric Dashboard shortcuts |
+| `viewShortcuts()` in `console-drawers.js` | Sidebar keyboard navigation with V |
 | Assistant context selection in `index.html` | Facts for the active view and any permitted open-drawer facts |
 
-Current URLs are `#dashboard/<domain>`, `#limits` and `#service[/<accountId>]`; the normal pathname/query represents the map.
-Drawers and the Data map are overlays. A visible label change must not silently rename these identifiers or URLs.
+The URL without a hash opens the Operations overview. Use `#exceptions`, `#orders`, `#fulfillment-orders`, or `#locations`
+to open a specific Operations page. Orders and Service analytics use `#orders-analytics` and `#service-analytics`. The other
+analytics views use their names as fragments, such as `#payments`. The old `#dashboard/<domain>` links still work, and
+`#dashboard` opens Customers. Limits uses `#limits`.
+Direct links, Reload, Back and Forward use the same routing rules. Retired `#service[/<accountId>]` links open the
+Operations overview and drop the legacy `mode` query parameter. Drawers and the Data map are overlays. An
+`order` query parameter can open a shared order drawer with its `view` tab. Keep these URLs stable when labels change.
 
 `load()` clears the short cache, advances a sequence counter and fetches the requested range/period. Only its newest
-answer can paint. A failed refresh keeps the previous data and its labels and explains the failure in a banner. Dashboard
-tab selection can repaint the loaded payload without fetching another whole dashboard. Customer loading has its own
-sequence guard. Views keep their factory state while the page exists; switching modes does not generically dispose them.
+answer can paint. A failed refresh keeps the previous data and its labels and explains the failure in a banner. Switching between
+analytics views can repaint the loaded payload without fetching it again. Views keep their factory state
+while the page exists; switching modes does not generically dispose them.
 
 Automatic refresh starts off. The default interval, when enabled, is one minute for other modes and five minutes for
 Limits, subject to the stored choice and Limits' idle adjustment. Hidden-page/missed-poll behavior and the distinction

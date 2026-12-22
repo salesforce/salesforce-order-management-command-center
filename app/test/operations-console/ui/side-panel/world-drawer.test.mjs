@@ -61,7 +61,7 @@ panelTest(pw, 'order drawer represents Canada Mexico and EU country-only address
 });
 
 panelTest(pw, 'unplaced drawer passes accessibility in all three themes', async ({ page }) => {
-  for (const theme of ['Standard', 'Salesforce Light', 'Salesforce Dark']) {
+  for (const theme of ['Light', 'Dark']) {
     await page.keyboard.press('Escape');
     await page.locator('#theme .theme-btn').click();
     await page.locator(`#theme .theme-menu button:text-is("${theme}")`).click();

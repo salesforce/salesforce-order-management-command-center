@@ -11,32 +11,50 @@
   },
   "console-charts.js": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "cb0935ce46fa33a8d4030173f3755d7977729b365dad7375187c80b069fbac8b",
+    "reason": "Preserve localized chart summaries while applying token-driven geometry and shared stack-legend interaction without changing metric definitions or data identifiers.",
+    "sha256": "e4cc9ac556ba5b9b686fe7f3f7d3d4e9b226edf6f806f07ef11e9accadf62252",
     "tests": [
       "operations-console/unit/i18n.test.mjs",
+      "operations-console/unit/chart-shapes.test.mjs",
+      "operations-console/unit/console-charts.test.mjs",
       "shared/unit/user-settings.test.mjs",
-      "operations-console/ui/localization.test.mjs"
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/dashboard/fulfillment.test.mjs",
+      "operations-console/ui/map-view/status-board.test.mjs"
     ]
   },
   "console-dash-view.js": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "e8d86ff220539a361c1a981ade21318bbe10f194d7ada2ca5114870c377021f4",
+    "reason": "Render the selected sidebar analytics view and update navigation counts without an in-page tab strip. W-25302541: Use dedicated status fills in dashboard badges and product performance bars. Refactor the policy and product renderers to reduce cognitive complexity. Localize complete policy rules for return windows and adjustment limits. W-25362776. Mark the actionable record names in analytics tables.",
+    "sha256": "7c8c259055352ab75244c009557945b91868ad5b23eafc24c1f548c554f7e16f",
     "tests": [
+      "operations-console/ui/side-panel/link-styles.test.mjs",
+      "operations-console/ui/dashboard/products.test.mjs",
+      "operations-console/ui/dashboard/policies.test.mjs",
+      "operations-console/ui/dashboard/controls.test.mjs",
+      "operations-console/ui/dashboard/page.test.mjs",
       "operations-console/unit/i18n.test.mjs",
+      "operations-console/unit/chart-shapes.test.mjs",
       "shared/unit/user-settings.test.mjs",
-      "operations-console/ui/localization.test.mjs"
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/dashboard/currency.test.mjs",
+      "operations-console/ui/dashboard/fulfillment.test.mjs",
+      "operations-console/ui/dashboard/service.test.mjs",
+      "operations-console/ui/dashboard/theme-a11y.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs"
     ]
   },
   "console-drawers.js": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "bdfbe9f8475aa1799fc90adcae20226c0deaf1399aef7489c46ecd6ec053fee4",
+    "reason": "Cycle all sidebar links in order and focus the selected link on keyboard navigation. W-25362776. Mark the actionable record labels in Side panel rows.",
+    "sha256": "645bcadfc12d266801ca3386466bdb2b9a3b7d9e8ef50456a54ffa221d0601d7",
     "tests": [
+      "operations-console/ui/side-panel/link-styles.test.mjs",
+      "operations-console/ui/dashboard/page.test.mjs",
       "operations-console/unit/i18n.test.mjs",
       "shared/unit/user-settings.test.mjs",
-      "operations-console/ui/localization.test.mjs"
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs"
     ]
   },
   "console-geo.js": {
@@ -81,43 +99,53 @@
   },
   "console-limits-view.js": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "b7011f1fc9c338e3561df32657ba055b386511781b46761b655540de121d0b2e",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context. W-25181947 removes the retired demo source and excludes standalone Service requests from the Limits dashboard's own counts while retaining their ledger entries. Keep untagged peer requests out of live flow and count them only in the ledger.",
+    "sha256": "546f7579fae3857886432c2a4a50683edb3980c20c8bca25e5688a0c809ad41b",
     "tests": [
       "operations-console/unit/i18n.test.mjs",
       "shared/unit/user-settings.test.mjs",
       "operations-console/ui/localization.test.mjs",
       "operations-console/ui/localization-regressions.test.mjs",
       "operations-console/unit/localization-contracts.test.mjs",
-      "operations-console/ui/localization-review.test.mjs"
+      "operations-console/ui/localization-review.test.mjs",
+      "operations-console/ui/limits/flow.test.mjs"
     ]
   },
   "console-limits.js": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "f9900fa36689e4bd2640e4c271b1454f7fb0172804997a2d31d7204a8c03e55b",
+    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context. W-25181947 updates the Limits layout to three sources and excludes standalone Service requests from source lookup. Keep untagged peer requests out of live flow and count them only in the ledger.",
+    "sha256": "7af412a86ace350ee4cb1ec4dc4b74782e111d23e8d21555cba68095490245c0",
     "tests": [
       "operations-console/unit/i18n.test.mjs",
       "shared/unit/user-settings.test.mjs",
       "operations-console/ui/localization.test.mjs",
       "operations-console/ui/localization-regressions.test.mjs",
-      "operations-console/unit/localization-contracts.test.mjs"
+      "operations-console/unit/localization-contracts.test.mjs",
+      "operations-console/ui/limits/flow.test.mjs",
+      "operations-console/unit/limits-view.test.mjs"
     ]
   },
   "console-map-view.js": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "561c79e1eb4df126600a82a83ac58aa31770657a4a328be121dc8c2b0accda07",
+    "reason": "Preserve localized map and status labels under map-owned keys and restore main's exception queue by removing only the V4-only donut while preserving accessible map targets; W-25203501 keeps a visible product-search highlight synchronized with its keyboard selection without changing labels, data, auth, APIs or calculations. W-25302541: Use status ink for warning text and dedicated fills for matching map and legend marks. Refactor location tooltip rendering to reduce cognitive complexity. W-25362776. Mark the actionable record IDs in Activity and Exceptions.",
+    "sha256": "8bad2c9f93e15f9e440a1572cce763f6ac4d7854816ac4522a66f4bbfea3ae27",
     "tests": [
+      "operations-console/ui/side-panel/link-styles.test.mjs",
+      "operations-console/ui/map-view/map-view.test.mjs",
       "operations-console/unit/i18n.test.mjs",
       "shared/unit/user-settings.test.mjs",
-      "operations-console/ui/localization.test.mjs"
+      "operations-console/ui/localization.test.mjs",
+      "operations-console/ui/map-view/status-board.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs",
+      "operations-console/ui/map-view/v4-integration.test.mjs",
+      "operations-console/ui/map-view/inventory-async.test.mjs",
+      "operations-console/ui/map-view/theme.test.mjs"
     ]
   },
   "console-panels.js": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "61a45b680d7268492132451db7dbb3b9a4808b85daefc0ca32d0e9d707302d9c",
+    "reason": "Preserve localized panel titles and stable CSV identifiers while adding an accessible theme-aware download icon.",
+    "sha256": "ae1d83277d073e8c0d00fb0a180d67d800b2efdae4b13a8588af641b4d7dd7ee",
     "tests": [
       "operations-console/unit/i18n.test.mjs",
       "shared/unit/user-settings.test.mjs",
@@ -126,28 +154,31 @@
       "operations-console/ui/localization-review.test.mjs"
     ]
   },
-  "console-service-view.js": {
-    "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "aae7081cd2cfd793692767fbe7f867cfe65a59474ce544331109048cea8a1146",
-    "tests": [
-      "operations-console/unit/i18n.test.mjs",
-      "shared/unit/user-settings.test.mjs",
-      "operations-console/ui/localization.test.mjs",
-      "operations-console/ui/localization-regressions.test.mjs",
-      "operations-console/ui/localization-review.test.mjs"
-    ]
-  },
   "index.html": {
     "authorization": "User-approved Command Console localization plan (2026-12-01)",
-    "reason": "Localize Command Console with independent app language packs and shared translation/settings support, preserving data identifiers, CSV contracts and English agent context.",
-    "sha256": "a9ef1e6e3061bc3fd8b9915bc9089e55c065f5776b4fd3ca83fd1611c2108c42",
+    "reason": "Expose every analytics view as a localized sidebar link with compatible bookmarks and shared reporting controls. W-25302541: Separate status text ink from fills in alerts, badges, map marks and limits indicators. W-25199720: Authenticate local API requests. W-25324804. Migrate the remaining status tints, indicators and limit projection marks to status fills. W-25199723: Pin the deployed OAuth client and require opt-in for hosted Agentforce scopes. W-25363283: Remove the Graphite theme; Operations Console offers Light and Dark. W-25362776: Unify Console link, focus and row hover styles with existing tokens. W-25304809: Draw big numbers at the Light weight token, as Figma's text styles do. Load Archivo from its 300 face so Standard draws the Light weight.",
+    "sha256": "2d1b0ca13e0f1dfa76b4f73e703aeced1362f09429c2249baaa5ccf5325abdbb",
     "tests": [
+      "operations-console/ui/side-panel/link-styles.test.mjs",
+      "operations-console/unit/link-styles.test.mjs",
+      "operations-console/ui/dashboard/controls.test.mjs",
+      "operations-console/ui/dashboard/page.test.mjs",
       "operations-console/unit/i18n.test.mjs",
+      "operations-console/unit/chart-shapes.test.mjs",
       "shared/unit/user-settings.test.mjs",
       "operations-console/ui/localization.test.mjs",
       "operations-console/unit/localization-preferences.test.mjs",
-      "operations-console/ui/localization-review.test.mjs"
+      "operations-console/ui/localization-review.test.mjs",
+      "shared/unit/tokens-weights.test.mjs",
+      "shared/unit/themes.test.mjs",
+      "operations-console/ui/map-view/theme.test.mjs",
+      "operations-console/ui/map-view/status-board.test.mjs",
+      "operations-console/ui/dashboard/theme-a11y.test.mjs",
+      "operations-console/ui/map-view/v4-integration.test.mjs",
+      "operations-console/ui/map-view/navigation.test.mjs",
+      "operations-console/ui/limits/theme-a11y.test.mjs",
+      "integration/ui/local-connection.test.mjs",
+      "operations-console/unit/j-cache.test.mjs"
     ]
   }
 }

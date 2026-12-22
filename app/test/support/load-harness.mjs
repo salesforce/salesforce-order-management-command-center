@@ -27,7 +27,7 @@ const line = (re) => html.match(re)[0];
 
 export function loadSource() {
   const load = html.match(/async function viewPayload\([^)]*\) \{[\s\S]*?\n\}/)[0] + '\n' + html.match(/async function load\(\) \{[\s\S]*?\n\}/)[0], fail = html.match(/function loadFailed\([^)]*\) \{[\s\S]*?\n\}/)[0];
-  return [line(/^const shownRange = .*;$/m), line(/^const rangeText = .*;$/m), line(/^const VIEW_NAME = .*;$/m), fail, load].join('\n');
+  return [line(/^const activeMode = .*;$/m), line(/^const shownRange = .*;$/m), line(/^const rangeText = .*;$/m), line(/^const VIEW_NAME = .*;$/m), fail, load].join('\n');
 }
 const make = new Function('s', `with (s) { ${loadSource()}\nreturn load; }`);
 

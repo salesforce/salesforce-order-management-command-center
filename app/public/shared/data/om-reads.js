@@ -273,7 +273,7 @@ export const READS = {
     ],
   },
 
-  // Find a customer by name, email, phone or order number (SOQL LIKE, like the Service tab's search).
+  // The shared customer-search read matches names, email, phone and order numbers with SOQL LIKE.
   'customer-search': {
     params: { q: { type: 'text', required: true } },
     queries: [

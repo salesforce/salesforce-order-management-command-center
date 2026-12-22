@@ -22,6 +22,7 @@ import {
   currencyValues,
   currencyValueHtml,
   currencyComparison,
+  tokenPx,
 } from '../../../public/operations-console/console-currency.js';
 import {
   demoCurrencyPayload,
@@ -469,4 +470,11 @@ test('corporate reporting tables omit the currency column while original breakdo
     assert.equal(currencyCsv(report).cols[0], 'currency');
     assert.equal(currencyCsv(report.original).cols[0], 'currency');
   }
+});
+test('the conversion hint reads a size token in px whether it is declared in rem or px', () => {
+  assert.equal(tokenPx('0.5rem', 16), 8);
+  assert.equal(tokenPx(' 0.5rem', 20), 10);
+  assert.equal(tokenPx('8px'), 8);
+  assert.equal(tokenPx(''), 0);
+  assert.equal(tokenPx('var(--x)'), 0);
 });

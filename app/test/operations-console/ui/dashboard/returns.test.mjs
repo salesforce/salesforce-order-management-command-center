@@ -17,14 +17,14 @@
 /* Returns: timeline/statuses, reasons/products, days histogram, denominator-based rates, outcomes, CSVs and periods. */
 import assert from 'node:assert/strict';
 import { loadPlaywright } from "../../../../tools/browser-kit.mjs";
-import { panelTests, n, usd, rate, stats, bars, chart, calendar, stack, kv, sum, text } from "./dashboard-kit.mjs";
+import { panelTests, n, usd, rate, stats, bars, chart, calendar, donut, kv, sum, text } from "./dashboard-kit.mjs";
 const pw = await loadPlaywright();
 const rates = (rows) => rows.filter((r) => r.ordered > 0).map((r) => ({ key: r.key === '(blank)' ? '(no channel)' : r.key, n: r.returned / r.ordered, s: `${n(r.returned)} / ${n(r.ordered)}` }));
 
 panelTests(pw, 'returns', [
   ['pRetTime', 'Returns per day', 'ReturnOrder.CreatedDate', async (p, d) => {
     await chart(p, '#pRetTime', calendar(d, 'returnsSeries'), 'Returns');
-    await stack(p, '#pRetTime', d.retStatus.data);
+    await donut(p, '#pRetTime', d.retStatus.data);
     assert.equal(sum(d.returnsSeries.data), d.tiles.data.returns.cur);
     assert.equal(sum(d.retStatus.data), d.tiles.data.returns.cur);
   }, (d) => [['bucket', 'returns'], ...calendar(d, 'returnsSeries').map((r) => [r.key, r.n])]],

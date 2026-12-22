@@ -19,7 +19,7 @@
 // change CONFIG and see the change. Imports nothing.
 /**
  * This deployment's settings.
- * @type {{clientId: string, domain: string, blocked: RegExp[]}}
+ * @type {{clientId: string, domain: string, agentEnabled: boolean, blocked: RegExp[]}}
  */
 export const CONFIG = {
   // The hosted (PKCE) sign-in: the External Client App's consumer key, a public client id (PKCE, no secret), not a credential,
@@ -27,6 +27,8 @@ export const CONFIG = {
   // ask for the consumer key; an empty domain makes it ask for the My Domain URL.
   clientId: '',
   domain: 'https://login.salesforce.com',
+  // Hosted Agentforce is opt-in and requests its own OAuth scopes.
+  agentEnabled: false,
   // Orgs this deployment refuses, matched against the username and the org's address on every sign-in path. An empty list
   // refuses nothing; OM_BLOCKED adds more for a local run (sf-conn.mjs).
   blocked: [],
