@@ -21,6 +21,7 @@ import { CORE_STANDARD_LANGUAGE_PACKS, createI18n, toTag } from '../../../public
 import { preferences, setLanguage, language, locale, msg, htmlMsg, localized, richMsg, trustedHtml, english, agentText, agentPrompts, localizedContext } from '../../../public/operations-console/console-i18n.js';
 import en from '../../../public/operations-console/i18n-en.js';
 import es from '../../../public/operations-console/i18n-es.js';
+import fr from '../../../public/operations-console/i18n-fr.js';
 import { RANGE_LABEL } from '../../../public/operations-console/console-labels.js';
 import { num, money, ago } from '../../../public/operations-console/console-kit.js';
 import { S } from '../../../public/operations-console/console-state.js';
@@ -52,7 +53,7 @@ test('Language selection matches Service Console; a separate locale URL override
 test('regional packs, locale changes, English fallback and lazy labels survive language changes', async () => {
   await setLanguage({ language: 'fr_CA', locale: 'fr_CA' });
   assert.equal(language(), 'fr'); assert.equal(locale(), 'fr-CA');
-  assert.equal(RANGE_LABEL['7d'], msg('labels.last7'));
+  assert.equal(RANGE_LABEL['7d'], fr['labels.last7']);
   assert.equal(num(1234.5), new Intl.NumberFormat('fr-CA').format(1234.5));
   S.currency = { mode: 'single', defaultCurrency: 'USD' };
   assert.equal(money(1234.5), new Intl.NumberFormat('fr-CA', { style: 'currency', currency: 'USD', currencyDisplay: 'symbol' }).format(1234.5).replace(/[\u00a0\u202f]/g, ' '));
