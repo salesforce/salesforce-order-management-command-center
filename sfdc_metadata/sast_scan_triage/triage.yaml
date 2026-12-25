@@ -1,0 +1,9 @@
+false_positive: []
+not_exploitable:
+  - id: org/service-app/force-app/main/default/classes/SomServicePayment.cls:bd3c536c0ed32a02657e57abae30aa69c44fd28690c5e487f5eb73f1c467713c
+    justification: >-
+      The system-mode insert creates a private exchange-cart binding. The method
+      reads the order in user mode and checks that the requested account and store
+      match the order before creating the cart. It writes only the authorized
+      order ID and the new cart ID returned by Commerce. A regression test
+      verifies that an inaccessible order creates no binding.
