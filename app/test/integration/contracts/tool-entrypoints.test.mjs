@@ -21,14 +21,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkPicture } from '../../../tools/service-center/image-check.mjs';
 
 const tool = (file, args = []) => execFileSync(process.execPath, [fileURLToPath(new URL('../../../tools/' + file, import.meta.url)), ...args], { encoding: 'utf8' });
-test('both golden entry points retain all console scenarios without loading a browser', () => {
+test('both golden entry points retain all Command and Service scenarios without loading a browser', () => {
   const names = tool('shared/golden.mjs', ['--list']);
   assert.equal(tool('golden.mjs', ['--list']), names);
   const rows = names.trim().split('\n');
-  assert.equal(rows.length, 72); assert.equal(new Set(rows).size, 72);
-  assert.equal(rows.filter((row) => row.startsWith('service-center.')).length, 0);
+  assert.equal(rows.length, 102); assert.equal(new Set(rows).size, 102);
+  assert.equal(rows.filter((row) => row.startsWith('service-center.')).length, 30);
   for (const name of ['console.initial', 'dash.orders.mtd', 'limits.initial', 'gate.browser', 'route.service-hash', 'route.mode-cycle']) assert.ok(rows.includes(name), name);
 });
 test('both Agentforce comparison entry points preserve saved-run results and require no org connection', (t) => {
@@ -44,4 +45,23 @@ test('both Agentforce comparison entry points preserve saved-run results and req
   assert.match(table, /\| Question \| first \| second \|/);
   assert.match(table, /\| Status\? \| ok 1 s \| FAIL \(missing status\) 1 s \|/);
   assert.match(table, /\| \*\*Passed\*\* \| 1\/1 \| 0\/1 \|/);
+});
+test('picture checks retain ok, broken, missing and failed states using only the existing reads', async () => {
+  const product = { store: 'store', account: 'account', productId: 'product' };
+  for (const [status, state] of [[200, 'ok'], [403, 'broken'], [0, 'broken']]) {
+    const calls = [], core = { route: async (url) => { calls.push(url); return { image: 'https://example.invalid/image', from: 'details' }; } };
+    assert.deepEqual(await checkPicture(core, product, async () => status), { ...product, state, status, from: 'details', image: 'https://example.invalid/image' });
+    assert.deepEqual(calls, ['/api/cs/picture/product?store=store&account=account']);
+  }
+  for (const failed of [false, true]) {
+    const calls = [], core = { route: async (url) => {
+      calls.push(url);
+      if (failed) throw new Error('Can&#39;t read &quot;details&quot; &amp; catalog');
+      return {};
+    } };
+    const result = await checkPicture(core, product);
+    assert.equal(result.state, failed ? 'failed' : 'none');
+    assert.equal(result.why, failed ? 'Can\'t read "details" & catalog' : null);
+    assert.deepEqual(calls, ['/api/cs/picture/product?store=store&account=account', '/api/cs/product/product?store=store&account=account']);
+  }
 });

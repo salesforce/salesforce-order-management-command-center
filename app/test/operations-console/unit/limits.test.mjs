@@ -643,6 +643,21 @@ test('status 0 (network failure or timeout) counts as an error', () => {
 
 // ---------- feature gating (Omnichannel Inventory, Delivery Estimation) ----------
 
+test('features: a delivery estimate is skipped while Delivery Estimation is off, and asked as before when unknown', async () => {
+  const off = org({ tooling: { DeliveryEstimationEnabled: false } });
+  assert.deepEqual(await off.core.route('/api/cs/estimates?cart=0a6000000000001AAA&store=0ZE000000000001AAA&methods=0Dy000000000001AAA'),
+    { estimates: {}, note: 'Delivery Estimation is turned off in this org.' });
+  const unknown = await org().core.route('/api/cs/estimates?cart=0a6000000000001AAA&store=0ZE000000000001AAA&methods=0Dy000000000001AAA');
+  assert.notEqual(unknown.note, 'Delivery Estimation is turned off in this org.');
+});
+
+test('feature gating: the setting is read once for several lookups, and an unreadable one is not "off"', async () => {
+  const o = org({ tooling: { DeliveryEstimationEnabled: false } });
+  const url = '/api/cs/estimates?cart=0a6000000000001AAA&store=0ZE000000000001AAA&methods=0Dy000000000001AAA';
+  await o.core.route(url); await o.core.route(url);
+  assert.equal(o.calls.filter((c) => c.startsWith('/tooling')).length, 2, 'two settings, each read once');
+});
+
 // Stock: with Omnichannel Inventory off the availability call is never sent; unknown still tries it.
 const stockOrg = (tooling) => {
   const f2 = (...n) => n.map((name) => ({ name }));
@@ -661,14 +676,6 @@ test('feature gating: stock lookup is skipped when Omnichannel Inventory is off,
     const o = stockOrg(t);
     assert.equal((await o.core.route(url)).source, 'Omnichannel Inventory');
   }
-});
-
-test('feature gating: the settings are read once for several stock lookups', async () => {
-  const o = stockOrg({ IsOmniChannelInventoryEnabled: false });
-  const url = '/api/inventory?id=01t000000000001AAA';
-  await o.core.route(url); await o.core.route(url);
-  assert.equal(o.calls.filter((c) => c.startsWith('/tooling')).length, 2, 'two settings, each read once');
-  assert.ok(!o.calls.some((c) => /get-availability/.test(c)));
 });
 
 test('limits route: access says what this user can read, part by part', async () => {

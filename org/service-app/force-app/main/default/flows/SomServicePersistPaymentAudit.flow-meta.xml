@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!--
+      Copyright (c) 2026, Salesforce, Inc.
+      SPDX-License-Identifier: Apache-2.0
+
+      Licensed under the Apache License, Version 2.0 (the "License");
+      you may not use this file except in compliance with the License.
+      You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+      Unless required by applicable law or agreed to in writing, software
+      distributed under the License is distributed on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+      See the License for the specific language governing permissions and
+      limitations under the License.
+    -->
+    <apiVersion>67.0</apiVersion>
+    <description>Persist the payment relay's internal audit event in the private payment audit log.</description>
+    <label>Persist OM Service Payment Audit</label>
+    <processType>AutoLaunchedFlow</processType>
+    <recordCreates>
+        <name>Append_Payment_Audit</name>
+        <label>Append Payment Audit</label>
+        <locationX>176</locationX>
+        <locationY>170</locationY>
+        <inputAssignments>
+            <field>EventData__c</field>
+            <value>
+                <elementReference>$Record.EventData__c</elementReference>
+            </value>
+        </inputAssignments>
+        <object>SomServicePaymentAudit__c</object>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Append_Payment_Audit</targetReference>
+        </connector>
+        <object>SomServicePaymentAuditEvent__e</object>
+        <triggerType>PlatformEvent</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

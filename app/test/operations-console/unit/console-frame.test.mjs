@@ -60,7 +60,7 @@ test('a page that carries the frame sets every property', () => {
   // App Builder's defaults come from the page, not from the component. No page carries it for now
   // (it was briefly a tab on Order Management's Order Summary page); this holds when one does again.
   const fallback = read('console-app/force-app/main/default/lwc/somConsoleFrame/somConsoleFrame.js-meta.xml').match(/name="consoleUrl"[^>]*default="([^"]+)"/)[1];
-  for (const dir of ['console-app', 'oms-app']) {
+  for (const dir of ['console-app', 'oms-app', 'service-app']) {
     const at = new URL(`../../../../org/${dir}/force-app/main/default/flexipages/`, import.meta.url);
     if (!existsSync(at)) continue;
     for (const f of readdirSync(at)) {

@@ -17,11 +17,11 @@ or sketch helps define composition; identify the properties it illustrates rathe
 
 **Inspect:** `index.html` for the page's rules, the owning view for markup, `tokens.css` and
 [design-tokens.md](../shared/design-tokens.md) for semantic values, and the existing `/design/` reference. The Standard theme and
-the two SLDS themes all need consideration. Shared token changes also affect the design reference page.
+the two SLDS themes all need consideration. Shared token changes also affect OM Service Console.
 
 **Example request:** "In sidebar Orders, improve the light-theme hierarchy of [panels] to match [reference]. Preserve
 the displayed data, panel order, dimensions and interactions. Use existing surface, text, border, spacing and type tokens.
-Identify any shared-token change separately before editing; keep the other themes outside the change."
+Identify any shared-token change separately before editing; keep the other themes and OM Service Console outside the change."
 
 **Evidence:** before/after on the same sample data, theme and viewport; empty/error/focus states; contrast, keyboard and
 the relevant theme/accessibility suites. A reference palette alone does not show whether the whole page is coherent.
@@ -130,12 +130,12 @@ affect several views. Keep `openOrder`, `openRecord`, `enterLayer` and their exi
 sections, Escape/Back behavior, focus restoration, cache eligibility, URLs and assistant privacy. Test entry from [views]."
 
 **Evidence:** the shared `side-panel/` suites, all affected entry points, rapid selection changes, delayed/failed reads,
-empty results, keyboard focus and narrow layouts. The console stays read-only.
+empty results, keyboard focus and narrow layouts. A console request does not authorize OM Service Console write operations.
 
 ## Rename labels or prepare localization
 
 Separate visible wording from mode/tab/panel IDs, data keys, routes and storage keys. Specify the affected labels and
-whether the request includes formatting and locale support. The console has app-owned English, Spanish and French packs over the shared localization engine.
+whether the request includes formatting and locale support. The console has app-owned English and Core standard-label packs over the shared localization engine.
 Follow [localization](localization.md) for label keys, locale overrides, translation maintenance and demo tests.
 
 **Example request:** "Rename [visible heading] to [new text] in [view]. Keep the element ID, route, CSV columns, query and

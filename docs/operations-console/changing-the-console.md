@@ -4,7 +4,8 @@ Use this workflow with an AI coding tool that can read your checkout. No particu
 Start with [contributor guide](../../CONTRIBUTING.md) and the console rules at the top of [contributor guide](../../CONTRIBUTING.md).
 
 The sidebar opens Overview, Orders analytics, Customers, Fulfillment, Payments, Service, Returns, Products, Policies and Limits. Shared drawers, the Data map
-dialog and the assistant are additional surfaces.
+dialog and the assistant are additional surfaces. OM Service Console under `app/public/service-center/` is a separate
+application with write capabilities. Keep it outside a console-only request.
 
 ## 1. Set the scope
 
@@ -52,7 +53,7 @@ Preserve: [existing functionality, appearance, URLs, calculations and other boun
 
 Use the existing design tokens and read-only data routes. Preserve privacy, schema
 tolerance, keyboard focus, CSV consistency and the existing refresh/caching behavior.
-Identify affected files
+Keep OM Service Console outside scope unless explicitly requested. Identify affected files
 and checks. Do not refactor surrounding code or weaken checks to make the task pass.
 For an implementation change, add/update the relevant tests and demo data, run the
 existing checks and report browser execution/skips. For documentation-only work,
@@ -83,7 +84,7 @@ The existing syntax check reads each `.js` as a module:
 
 ```sh
 for f in app/*.mjs app/tools/*.mjs; do node --check "$f" || exit 1; done
-for f in app/public/*.js app/tools/*.js; do
+for f in app/public/*.js app/public/service-center/*.js app/tools/*.js; do
   node --input-type=module --check < "$f" || exit 1
 done
 ```

@@ -1,0 +1,184 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identify · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<style>
+/* Identify: one field that understands what the agent typed, and an honest count that shrinks as clues are added. */
+.page{display:grid;grid-template-columns:minmax(0,760px) 280px;gap:56px;padding:56px 56px 80px;max-width:1180px}
+h1{font-size:40px;line-height:1.1;letter-spacing:-.02em;margin:0 0 22px;font-weight:800}
+.field{position:relative;display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--rule-2);border-radius:var(--r-hero);padding:10px 14px 10px 12px;transition:border-color .15s}
+.field:focus-within{border-color:var(--ink)}
+.field.sure{border-color:var(--teal)}
+.token{flex:none;border-radius:var(--r-chip);padding:5px 12px;font-size:14px;font-weight:700;background:var(--sunk);color:var(--ink-2);transition:background .2s,color .2s}
+.token.on{background:var(--ink);color:#fff}
+.field input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:26px;font-weight:500;padding:6px 0}
+.field kbd{font:600 13px var(--ui);color:var(--ink-3);border:1.5px solid var(--rule);border-radius:6px;padding:2px 7px}
+.how{margin:10px 2px 0;color:var(--ink-2);font-size:15px;min-height:24px}
+.how b{color:var(--ink)}
+
+/* the result: one identity, or an honest count with clues */
+.result{margin-top:34px}
+.idcard{border:2px solid var(--teal);border-radius:var(--r-hero);background:var(--surface);padding:24px 26px;display:grid;grid-template-columns:64px 1fr;gap:6px 20px}
+.idcard .ini{width:64px;height:64px;font-size:22px;background:var(--teal);grid-row:span 3}
+.idcard h2{margin:0;font-size:28px;line-height:1.15}
+.idcard .where{color:var(--ink-2)}
+.verify{grid-column:2;margin:14px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.verify li{display:flex;gap:12px;align-items:flex-start}
+.verify input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--teal)}
+.verify label{display:flex;flex-direction:column}
+.verify small{color:var(--ink-3);font-size:14px}
+.idcard .acts{grid-column:2;display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.meter{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.meter .n{font-size:56px;font-weight:800;letter-spacing:-.03em;line-height:1;transition:color .2s}
+.meter .n.few{color:var(--teal)}
+.meter p{margin:0;font-size:18px;color:var(--ink-2);max-width:420px}
+.scale{position:relative;height:10px;border-radius:5px;background:var(--sunk);margin:18px 0 6px;overflow:hidden}
+.scale i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:5px;transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.scale i.few{background:var(--teal)}
+.scale-k{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-3)}
+.clues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:26px}
+.clue{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600;color:var(--ink-2)}
+.clue input,.clue select{border:1.5px solid var(--rule-2);border-radius:var(--r-ctl);padding:10px 12px;font-size:17px;font-weight:500;background:var(--surface);color:var(--ink)}
+.clue input:focus,.clue select:focus{border-color:var(--ink);outline:0}
+.toggles{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.toggle{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--rule-2);border-radius:var(--r-chip);padding:7px 14px;font-weight:600;font-size:15px;background:var(--surface)}
+.toggle input{accent-color:var(--teal);width:18px;height:18px;margin:0}
+.toggle:has(input:checked){border-color:var(--teal);background:var(--teal-wash);color:var(--teal-ink)}
+.cands{margin-top:30px;border-top:2px solid var(--ink)}
+.cands h3{font-size:16px;margin:14px 0 6px;color:var(--ink-2);font-weight:600}
+.cand{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:16px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--rule);padding:14px 4px}
+.cand:hover{background:var(--surface)}
+.cand b{font-size:17px}
+.cand .quiet{font-size:14px}
+.cand .open{color:var(--amber);font-weight:700;font-size:14px}
+.none{border:2px dashed var(--rule-2);border-radius:var(--r-hero);padding:22px 24px;color:var(--ink-2)}
+.none b{color:var(--ink)}
+
+/* the side: what to try, and why it scales */
+aside h2{font-size:15px;margin:6px 0 10px;color:var(--ink-2)}
+aside ul{list-style:none;margin:0 0 30px;padding:0;display:grid;gap:6px}
+aside li button{width:100%;text-align:left;border:1.5px solid var(--rule);background:var(--surface);border-radius:var(--r-ctl);padding:9px 12px}
+aside li button:hover{border-color:var(--ink-2)}
+aside li small{display:block;color:var(--ink-3);font-size:13px}
+aside p{font-size:14px;color:var(--ink-2);margin:0 0 10px}
+@media (max-width:980px){.page{grid-template-columns:minmax(0,1fr);padding:32px 20px}.clues{grid-template-columns:1fr}.cand{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header id="study" class="study"></header>
+<main class="page">
+  <section>
+    <h1>Who are we helping?</h1>
+    <div class="field" id="field">
+      <span class="token" id="token">Anything</span>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Email, phone, order number or name" aria-describedby="how" placeholder="Email, phone, order number or name">
+      <kbd>/</kbd>
+    </div>
+    <p class="how" id="how" aria-live="polite">An email, a phone number or an order number finds one customer straight away.</p>
+    <div class="result" id="result"></div>
+  </section>
+  <aside>
+    <h2>Try one</h2>
+    <ul id="tries"></ul>
+    <h2>Why this holds up at 2.4 million</h2>
+    <p>Email, order and case numbers are exact lookups on indexed fields, so they never scan the customer table.</p>
+    <p>Names and phones go to the search index, which ranks matches instead of reading every row.</p>
+    <p>A common name is narrowed with one more clue the caller knows, rather than paging through thousands.</p>
+  </aside>
+</main>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { classify, totalFor, sampleMatches, TOTAL, count, ago } from './data.js';
+frame();
+
+const q = document.querySelector('#q'), token = document.querySelector('#token'), how = document.querySelector('#how'), field = document.querySelector('#field'), out = document.querySelector('#result');
+const clues = { zip: '', city: '', domain: '', recent: false, open: false };
+const TRIES = [['avery.chen@example.com', 'An email: exact'], ['(512) 555-0110', 'A phone: any format'], ['00035800', 'An order number'], ['Jennifer Smith', 'A common name: 4,182'], ['Chen', 'A surname'], ['78704', 'A ZIP code on its own']];
+mount(document.querySelector('#tries'), TRIES.map(([v, note]) => h('li', h('button', { onclick: () => { q.value = v; resetClues(); render(); q.focus(); } }, v, h('small', note)))));
+const resetClues = () => Object.assign(clues, { zip: '', city: '', domain: '', recent: false, open: false });
+// Before the agent confirms who they're talking to, contact details stay masked.
+const mask = (email) => email.replace(/^(.)[^@]*(@.).*(\.\w+)$/, (m, a, b, c) => `${a}•••${b}•••${c}`);
+const tail = (phone) => `••• ${phone.slice(-4)}`;
+
+function render() {
+  const c = classify(q.value);
+  token.textContent = c.kind === 'empty' ? 'Anything' : c.label;
+  token.classList.toggle('on', c.kind !== 'empty');
+  how.textContent = c.kind === 'empty' ? 'An email, a phone number or an order number finds one customer straight away.' : c.how;
+  if (c.kind === 'empty') { field.classList.remove('sure'); return mount(out); }
+  const exact = ['email', 'number', 'case', 'phone'].includes(c.kind), list = sampleMatches(q.value, clues), total = totalFor(q.value, clues);
+  field.classList.toggle('sure', exact && list.length === 1);
+  if (exact && list.length === 1) return mount(out, identity(list[0], c));
+  if (exact && !list.length) return mount(out, h('div', { class: 'none' }, h('b', `No customer has this ${c.label.toLowerCase()}.`), ' Ask for another one they might have used, or try their order number.'));
+  mount(out, narrowing(c, total, list));
+}
+
+function identity(p, c) {
+  const checks = [['zip', 'Billing ZIP code', 'Ask them for it. Don’t read it out.'], ['order', 'Their most recent order', `Placed ${ago(new Date(Date.now() - p.lastOrder * 864e5).toISOString())}. Ask what was in it.`]];
+  const done = new Set();
+  const go = h('a', { class: 'btn go', href: 'customer-brief.html', 'aria-disabled': 'true' }, `Open ${p.name}`);
+  const skip = h('span', { class: 'quiet' }, 'Confirm both to open their details.');
+  const sync = () => { const ok = done.size === checks.length; go.setAttribute('aria-disabled', String(!ok)); go.style.opacity = ok ? '1' : '.45'; go.style.pointerEvents = ok ? 'auto' : 'none'; skip.textContent = ok ? 'Identity confirmed.' : 'Confirm both to open their details.'; };
+  const card = h('article', { class: 'idcard', 'aria-label': 'Matched customer' },
+    h('div', { class: 'ini' }, p.name.split(' ').map((w) => w[0]).join('')),
+    h('h2', p.name),
+    h('div', { class: 'where' }, `${p.city}, ${p.state}`, p.tier ? ` and a ${p.tier} member` : '', `. Matched on ${c.label.toLowerCase()}.`),
+    h('div', { class: 'quiet' }, `${mask(p.email)}, phone ${tail(p.phone)}`),
+    h('ol', { class: 'verify' }, checks.map(([k, label, hint]) => h('li', h('input', { type: 'checkbox', id: `v-${k}`, onchange: (e) => { if (e.target.checked) done.add(k); else done.delete(k); sync(); } }),
+      h('label', { for: `v-${k}` }, label, h('small', hint))))),
+    h('div', { class: 'acts' }, go, skip));
+  sync();
+  return card;
+}
+
+function narrowing(c, total, list) {
+  const few = total <= 25, ratio = Math.log10(Math.max(1, total)) / Math.log10(TOTAL);
+  const input = (k, label, ph, attrs = {}) => h('label', { class: 'clue' }, label, h('input', { value: clues[k], placeholder: ph, ...attrs, oninput: (e) => { clues[k] = e.target.value.trim(); renderKeep(e.target); } }));
+  const toggle = (k, label) => h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: clues[k], onchange: (e) => { clues[k] = e.target.checked; render(); } }), label);
+  return [
+    h('div', { class: 'meter' }, h('span', { class: ['n', few && 'few'] }, count(total)),
+      h('p', total === 1 ? 'customer matches. Confirm it’s them below.' : few ? 'customers match. Pick the one you’re talking to.' : `customers match “${c.value}”. Ask for one more thing they know to narrow it down.`)),
+    h('div', { class: 'scale', role: 'img', 'aria-label': `${count(total)} of ${count(TOTAL)} customers` }, h('i', { class: few ? 'few' : null, style: { width: `${Math.max(1.5, ratio * 100)}%` } })),
+    h('div', { class: 'scale-k' }, h('span', '1'), h('span', `${count(TOTAL)} customers`)),
+    // The clues stay put once the count is small, so the agent can keep typing or take one away.
+    total <= 1 && !Object.values(clues).some(Boolean) ? null : [h('div', { class: 'clues' }, input('zip', 'ZIP code', '78704', { inputmode: 'numeric', maxlength: '5' }), input('city', 'City', 'Austin'), input('domain', 'Email ends with', 'gmail.com')),
+      h('div', { class: 'toggles' }, toggle('recent', 'Ordered in the last 90 days'), toggle('open', 'Has an open case or exception'))],
+    few && list.length ? h('section', { class: 'cands' }, h('h3', 'Contact details stay hidden until you’ve confirmed who you’re talking to.'),
+      list.slice(0, 25).map((p) => h('button', { class: 'cand', onclick: () => { q.value = p.email; resetClues(); render(); } },
+        h('span', h('b', p.name), h('div', { class: 'quiet' }, `${p.city}, ${p.state} ${p.zip}`)),
+        h('span', { class: 'quiet' }, mask(p.email), h('br'), tail(p.phone)),
+        h('span', { class: 'quiet' }, `Last ordered ${ago(new Date(Date.now() - p.lastOrder * 864e5).toISOString())}`, h('br'), `${count(p.orders)} orders`),
+        p.openCases || p.openExceptions ? h('span', { class: 'open' }, 'Open issue') : h('span')))) : null,
+    few && !list.length ? h('div', { class: 'none' }, h('b', 'Nobody matches all of that.'), ' Take a clue away, or check the spelling with the caller.') : null];
+}
+// Re-render while a clue is being typed, and keep the agent in that field.
+function renderKeep(el) { const k = el.placeholder; render(); const again = [...out.querySelectorAll('input')].find((i) => i.placeholder === k); if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } }
+
+q.addEventListener('input', () => { resetClues(); render(); });
+document.addEventListener('keydown', (e) => { if (e.key === '/' && document.activeElement !== q && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
+q.focus();
+</script>
+</body>
+</html>

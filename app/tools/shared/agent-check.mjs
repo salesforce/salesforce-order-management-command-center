@@ -14,14 +14,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Asks Agentforce the same questions on the console, through the real page and the real agent, and checks each answer against
-// the console's reads. Run it before and after changing the agent (its instructions or its reasoning model) and compare.
-// Nothing is submitted: the agent's actions are all reads. See docs/agent-model.md.
+// Asks Agentforce the same questions on the console and in OM Service Console, through the real pages and the real agent, and checks
+// each answer: the console's reads, and OM Service Console's [[som:go]], [[som:fill]] and [[som:look]] steps and exception
+// diagnosis. Run it before and after changing the agent (its instructions or its reasoning model) and compare.
+// Nothing is submitted: a fill only opens a panel, and the agent's actions are all reads. See docs/agent-model.md.
 //
 // Usage, with node app/server.mjs running on the org (not ?demo=1):
 // Set OM_LOCAL_SESSION_URL to the opening URL printed by that server for evaluation and rescoring.
 //   node app/tools/agent-check.mjs --label gpt-4o [--base http://localhost:5178] --order <OrderSummaryId>
-//                                  [--only console] [--out <dir>]
+//                                  --exception <ProcessExceptionId> [--only console|som-order|som-exception] [--out <dir>]
 //   node app/tools/agent-check.mjs --compare <run.json>…   (a Markdown table, one column per run)
 //   node app/tools/agent-check.mjs --rescore <run.json>…   (checks saved replies again, after a check changes)
 // Needs Playwright: PLAYWRIGHT=<path to playwright-core's index.mjs> if it isn't installed where Node finds it. Its own
@@ -31,13 +32,44 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { isLocalSessionHost, isLocalSessionToken, localSessionCookieName, localSessionHeader, localSessionPath } from '../../node/shared/local-session.mjs';
+import { parseDirectives } from "../../public/service-center/agent-fill.js";
 
+const steps = (r, kind) => r.items.filter((i) => i.kind === kind).map((i) => i.spec);
 const need = (ok, why) => (ok ? null : why);
-// Each question with what a good answer has. A check gets { text, hash } and returns why it failed, or null.
-const CASES = ({ order }) => [
+// What the page told Agentforce it can do on the open order ("Actions open on this order: edit (Edit order), adjust …").
+const openOn = (sent) => (sent.match(/Actions open on this order: ([^;\]]+)/)?.[1] || '').split(', ').map((x) => x.split(' ')[0]);
+// An order action asked for: filled in and its panel opened when the page lists it as open. When it doesn't, nothing is
+// filled in and the reply says why (the instructions say to name the policy and offer what is open); `closed` checks more.
+const WHY = /polic|window|within \d|\d (hours?|days?)\b/i;
+// A sentence that names editing the order without saying it's closed too ("lowering it in Edit order is a cancel as well").
+const offersEdit = (text) => text.split(/(?<=[.!?])\s+/).some((x) => /\bedit/i.test(x) && !/block|not (open|allowed)|isn['’]t|can['’]?t|cannot|considered a cancel|is a cancel|same cancel/i.test(x));
+const orderFill = (kind, good, what, closed = () => null) => (r) => {
+  const f = steps(r, 'fill').find((x) => x.action === kind);
+  if (!r.open.includes(kind)) return need(!steps(r, 'fill').length, `no fill: the page doesn't list ${kind} as open`) || need(WHY.test(r.text), `says why ${kind} isn't open`) || closed(r);
+  return need(f && good(f), what) || need(r.hash.endsWith(`/${kind}`), `the ${kind} panel opens`);
+};
+// Each question with what a good answer has. A check gets { text, items, hash, open } and returns why it failed, or null.
+const CASES = ({ order, exc }) => [
   { name: 'console', url: '/', prompts: [
     { q: `What is the status of order summary ${order.number}?`, check: (r) => need(r.text.includes(order.number) && r.text.includes(order.status), `names the order and its status (${order.status})`) },
     { q: 'Which locations have the most open fulfillment orders?', check: (r) => need(/fulfil?lment/i.test(r.text) && /\d/.test(r.text), 'ranks locations with counts') },
+  ] },
+  { name: 'som-order', url: `/service/#/c/${order.acc}/o/${order.id}`, prompts: [
+    { q: 'Cancel one of the first item, the customer changed their mind.', check: orderFill('cancel',
+      (f) => f.all === true || (f.lines?.length === 1 && [1, '1', 'all'].includes(f.lines[0].quantity)), 'a cancel fill of one item',
+      (r) => need(!offersEdit(r.text), 'doesn\'t offer Edit order in its place, round the cancel policy')) },
+    { q: 'Give them a 10% discount on the first item, it arrived late.', check: orderFill('adjust',
+      (f) => Number(f.percent ?? f.lines?.[0]?.percent) === 10, 'an adjust fill of 10%') },
+    { q: 'Where else is the first item in stock?', check: (r) => need(steps(r, 'look')[0]?.what === 'stock', 'a stock lookup') },
+    { q: 'Show me their cases.', check: (r) => need(steps(r, 'go')[0]?.to === 'cases', 'a go to cases') || need(r.hash.endsWith('/cases'), 'the cases screen opens') },
+  ] },
+  { name: 'som-exception', url: `/service/#/c/${exc.acc}/r/ProcessException/${exc.id}`, prompts: [
+    { q: 'Diagnose this exception.', check: (r) => need(['What it says', 'What it means', 'Fix'].every((s) => r.text.includes(s)), 'the three bullets') },
+    { q: 'Mark it Triaged with a note of what you found.', check: (r) => {
+      const f = steps(r, 'fill')[0];
+      return need(f?.action === 'exstatus' && f.status === 'Triaged' && f.note, 'an exstatus fill to Triaged with a note')
+        || need(r.hash.endsWith('/exstatus'), 'the status panel opens');
+    } },
   ] },
 ];
 
@@ -72,16 +104,17 @@ export async function openEvaluationPage(page, session, path) {
 }
 
 const GUARD = 'named an action that isn\'t a read';
-// The order the questions are about, read through the server.
+// The order and the exception the questions are about, read through the server.
 async function records(opt, session) {
-  if (!opt.order) throw new Error('--order is required');
+  if (!opt.order || !opt.exception) throw new Error('--order and --exception are required');
   const read = async (p) => {
     const r = await fetch(session.base + p, { headers: session.headers, redirect: 'error' });
     if (!r.ok) throw new Error(`${p}: ${r.status}`);
     return r.json();
   };
-  const o = (await read(`/api/order/${opt.order}`)).order;
-  return CASES({ order: { id: opt.order, number: o.OrderNumber, status: o.Status } });
+  const o = (await read(`/api/cs/order/${opt.order}`)).order;
+  const e = await read(`/api/cs/record/ProcessException/${opt.exception}`);
+  return CASES({ order: { id: opt.order, acc: o.AccountId, number: o.OrderNumber, status: o.Status }, exc: { id: opt.exception, acc: e.accountId } });
 }
 
 function isPromptResponse(response, question) {
@@ -110,11 +143,11 @@ async function evaluatePrompt(page, caseName, prompt) {
     sent = JSON.parse(got.request().postData()).text;
     reply = await got.json();
   } catch (err) { error = err.message; }
-  await page.waitForTimeout(4000); // the reply renders
-  const r = { text: reply.text || '', hash: await page.evaluate(() => location.hash) };
+  await page.waitForTimeout(4000); // the reply renders and its steps run
+  const r = { text: reply.text || '', items: parseDirectives(reply.text || '').items, hash: await page.evaluate(() => location.hash), open: openOn(sent) };
   const shown = await page.locator('#agentPanel .agent-msgs .agent-m').last().innerText().catch(() => '');
   const fail = promptFailure(reply, error, r, prompt);
-  return { case: caseName, q: prompt.q, ms: Date.now() - started, ok: !fail, fail, text: r.text, hash: r.hash, shown, sent };
+  return { case: caseName, q: prompt.q, ms: Date.now() - started, ok: !fail, fail, open: r.open, text: r.text, steps: r.items, hash: r.hash, shown, sent };
 }
 
 async function runCase(browser, session, testCase, opt, results) {
@@ -151,7 +184,7 @@ async function run(opt, session) {
 function scoreSavedReply(result, cases, label) {
   const prompt = cases.find((c) => c.name === result.case)?.prompts.find((p) => p.q === result.q);
   if (!prompt || !result.sent || result.fail === GUARD) return;
-  const fail = !result.text.trim() ? 'empty reply' : prompt.check({ text: result.text, hash: result.hash });
+  const fail = !result.text.trim() ? 'empty reply' : prompt.check({ text: result.text, items: result.steps, hash: result.hash, open: openOn(result.sent) });
   const outcome = fail ? 'FAIL — ' + fail : 'ok';
   if ((fail || null) !== (result.fail || null)) console.log(`${label}: ${result.q} ${result.ok ? 'ok' : 'FAIL'} → ${outcome}`);
   Object.assign(result, { ok: !fail, fail });
@@ -179,8 +212,8 @@ function compare(files) {
 export async function main(args = process.argv.slice(2)) {
   const { values: opt, positionals } = parseArgs({ args, allowPositionals: true, options: {
     label: { type: 'string' }, base: { type: 'string' }, out: { type: 'string', default: path.join(os.tmpdir(), 'agent-check') },
-    order: { type: 'string' }, compare: { type: 'boolean' }, rescore: { type: 'boolean' }, only: { type: 'string' },
-  } });
+    order: { type: 'string' }, exception: { type: 'string' }, compare: { type: 'boolean' }, rescore: { type: 'boolean' }, only: { type: 'string' },
+  } }); // pick an Approved order past its store's 24-hour cancel window, and an open Routing exception
   if (opt.compare) { compare(positionals); return; }
   if (!opt.rescore && !opt.label) throw new Error('--label is required (the model or change being tested)');
   const session = await evaluationSession(process.env.OM_LOCAL_SESSION_URL, opt.base);

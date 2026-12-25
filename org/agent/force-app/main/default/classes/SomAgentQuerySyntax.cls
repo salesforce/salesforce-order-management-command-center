@@ -17,7 +17,7 @@
 
 // Parse the read forms the agent uses. Unrecognized syntax is refused before any query runs.
 public with sharing class SomAgentQuerySyntax {
-    static final Pattern TOKENS = Pattern.compile(
+    static final Pattern TOKEN_PATTERN = Pattern.compile(
         '(?i)\\s+|\'\'|[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2}))?'
         + '|-?[0-9]+(?:\\.[0-9]+)?|[a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*)*|!=|<=|>=|<>|[=<>(),:]'
     );
@@ -57,7 +57,7 @@ public with sharing class SomAgentQuerySyntax {
 
     static List<String> tokenize(String bare) {
         List<String> found = new List<String>();
-        Matcher m = TOKENS.matcher(bare);
+        Matcher m = TOKEN_PATTERN.matcher(bare);
         Integer scanned = 0;
         while (m.find()) {
             if (scanned != m.start()) throw unsupported();

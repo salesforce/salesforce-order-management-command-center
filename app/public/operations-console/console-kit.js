@@ -19,13 +19,17 @@ import { msg, htmlMsg, locale } from './console-i18n.js';
 // The Salesforce Order Management Operations Console page's small helpers (index.html): escaping for the page's HTML strings, number and date formats,
 // pressed buttons, tooltips at an element, and keeping focus where it was across a redraw. No state of the page's own.
 
-import { formatMoney, mergeMoney } from '../shared/currency.js';
+import { CURRENCY_UNAVAILABLE, formatMoney, mergeMoney } from '../shared/currency.js';
 import { S } from './console-state.js';
 export const $ = (s) => document.querySelector(s);
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const displayedMoney = (value, currency) => {
+  const formatted = formatMoney(value, currency, { mode: S.currency?.mode, locale: locale() });
+  return formatted === CURRENCY_UNAVAILABLE ? msg('currency.currency_unavailable') : formatted;
+};
 export const money = (v, currency) => {
-  if (v && typeof v === 'object' && 'status' in v) return v.status === 'complete' ? ((v.groups || []).map((g) => formatMoney(g[v.metric || 'value'],g.currency, {mode:S.currency?.mode, locale:locale()})).join(' · ') || '—') + (v.excludedCount ? ` (${Number(v.excludedCount)} excluded)` : '') : msg("kit.currency_unavailable");
-  return formatMoney(v, currency || (S.currency?.mode === 'single' ? S.currency.defaultCurrency : null), {mode:S.currency?.mode, locale:locale()});
+  if (v && typeof v === 'object' && 'status' in v) return v.status === 'complete' ? ((v.groups || []).map((g) => displayedMoney(g[v.metric || 'value'], g.currency)).join(' · ') || '—') + (v.excludedCount ? ` ${msg('kit.excluded_count', { v0: Number(v.excludedCount) })}` : '') : msg("kit.currency_unavailable");
+  return displayedMoney(v, currency || (S.currency?.mode === 'single' ? S.currency.defaultCurrency : null));
 };
 export const moneyDifference = (a,b) => a && typeof a === 'object' ? mergeMoney([a,b],true) : a-b;
 export const moneySum = (a,b) => a && typeof a === 'object' || b && typeof b === 'object' ? mergeMoney([...(a && typeof a === 'object' ? [a] : []),...(b && typeof b === 'object' ? [b] : [])]) : a+b;

@@ -45,6 +45,7 @@ test('a test that imports the browser kit is a UI test, wherever it sits', () =>
     assert.ok(ui.includes(`app/test/operations-console/ui/limits/${name}.test.mjs`), `Limits ${name}`);
   for (const name of ['panel', 'order-details', 'order-history', 'record-details', 'customer', 'states'])
     assert.ok(ui.includes(`app/test/operations-console/ui/side-panel/${name}.test.mjs`), `Side panel ${name}`);
+  assert.ok(ui.includes("app/test/service-center/ui/service-reasons.test.mjs"));
   assert.ok(unit.includes("app/test/shared/unit/themes.test.mjs") && !ui.includes("app/test/shared/unit/themes.test.mjs"));
   assert.ok(unit.includes("app/test/integration/contracts/browser-session.test.mjs"), 'fake-browser lifecycle tests need no Chrome');
   for (const f of ui) assert.ok(f.split(path.sep).slice(0, -1).includes('ui') || /^import\s[^;]*browser-kit/m.test(fs.readFileSync(f, 'utf8')), f);

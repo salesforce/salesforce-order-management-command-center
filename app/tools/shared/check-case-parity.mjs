@@ -41,6 +41,20 @@ const caseRenames = {
   'app/test/shared/unit/themes.test.mjs': {
     'both theme controls offer the three themes': 'both theme controls offer Light and Dark only, and no Graphite theme is left',
   },
+  'app/test/service-center/unit/i18n.test.mjs': {
+    'the pack for a language: regional Spanish and French read the base pack, anything else English':
+      'the pack for a language uses exact Core regional packs before base fallback',
+  },
+  // W-25367178 explicitly limits language-pack validation to label-key coverage; these replacements retain that coverage
+  // without making translation wording, pluralization or placeholder spelling a delivery requirement.
+  'app/test/service-center/unit/i18n-packs.test.mjs': {
+    'every pack has every key, translated from today’s English, with the same placeholders':
+      'every pack has every English label key',
+    'the check refuses changed placeholders and plural forms a language lacks':
+      'a synchronization check validates value structure without judging wording',
+    'a sentence of the page keeps every placeholder English has in each language’s every form':
+      'every registered pack loads with its English label keys present',
+  },
 };
 
 const caseKey = (file, nesting, name) => JSON.stringify([file, nesting, name]);

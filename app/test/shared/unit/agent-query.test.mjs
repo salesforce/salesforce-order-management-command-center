@@ -67,6 +67,19 @@ test('each Apex action’s schema names exactly the class’s invocable variable
   }
 });
 
+test('Apex query parser fields have distinct names ignoring case', () => {
+  // Match class-level field declarations. Apex uses a single namespace for static and instance fields.
+  const declarations = /^ {4}(?:(?:public|private|protected|static|final) )*\w+(?:<[^>\n]+>)? (\w+)[ \t]*(?=[=;])/gm;
+  const fields = [...code(SYNTAX).matchAll(declarations)].map((match) => match[1]);
+  assert.ok(fields.includes('tokens'), 'the guard must inspect the instance token list');
+  const seen = new Map();
+  for (const field of fields) {
+    const name = field.toLowerCase();
+    assert.ok(!seen.has(name), `Apex fields ${seen.get(name)} and ${field} differ only by case`);
+    seen.set(name, field);
+  }
+});
+
 test('Run Query and Describe Object only read, in user mode, and the permission set grants just them', () => {
   for (const [name, src] of [['SomAgentQuery', QUERY], ['SomAgentDescribe', DESCRIBE], ['SomAgentQuerySyntax', SYNTAX]]) {
     const c = code(src);

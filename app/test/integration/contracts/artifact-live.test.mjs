@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fakeOrg, SCHEMA } from "../../support/fake-org.mjs";
-import { createCore } from "../../../public/operations-console/data/core.js";
+import { createCore } from "../../../public/composition/om-core.js";
 import { CONNECTOR, TOOL, API_VERSION, PROBE, connectorRequest, readAnswer, unwrap, probe } from "../../../tools/artifact-connector.js";
 import { readTools, createBucket, retryRateLimited, RETRY_MS, PACE_PER_MINUTE } from "../../../tools/artifact-call.js";
 import { buildLiveHtml, buildConsoleHtml, buildSkill, ENTRY, SKILL, PAGES, STATIC_PAGES, PLACEHOLDER } from "../../../tools/build-live-artifact.mjs";

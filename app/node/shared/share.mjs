@@ -21,10 +21,11 @@ import os from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { SERVICE_DOCUMENT_HEADERS } from './service-security.mjs';
 import { PUBLIC_SOURCES, sourcePath, deploymentName, canonicalDocument, APP_URL, legacyModule } from '../../public/source-layout.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('public/', APP_URL)));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 export function shareUrls(address, port, interfaces = os.networkInterfaces()) {
   let addresses = [address];
@@ -55,7 +56,8 @@ const server = http.createServer(async (req, res) => {
   try {
     let body = await readFile(file);
     if (file.endsWith('.html')) body = canonicalDocument(String(body), deploymentName(sourcePath(name)), name);
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    const headers = name === 'service/index.html' ? SERVICE_DOCUMENT_HEADERS : {};
+    res.writeHead(200, { ...headers, 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     res.end(body);
   } catch { res.writeHead(404); res.end('Not found'); }
 }).listen(port, host, () => {

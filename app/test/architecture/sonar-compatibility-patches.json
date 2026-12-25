@@ -19,6 +19,60 @@
       }
     ]
   },
+  "om-actions-records.js": {
+    "rule": "javascript:S6324",
+    "reason": "Replace intentional control-character regexes with equivalent character-code cleaning.",
+    "patches": [
+      {
+        "before": "// Order Management, so each preview is what would change, from and to; a submit needs `confirm: true`.\nexport function recordOps(kit) {\n  const { connect, record, osPath, apiVersion, fail, checks: { anId, whole, words, money, some, once, confirmed }, limits: { STATUS_RE, WAREHOUSE_STATUS, RETURN_NOT_SET, NOTE_MAX } } = kit;\n  const url = (o, rest = '') => `/services/data/v${apiVersion()}/sobjects/${o}${rest}`;\n\n",
+        "after": "// Order Management, so each preview is what would change, from and to; a submit needs `confirm: true`.\nexport function recordOps(kit) {\n  const { connect, record, osPath, apiVersion, fail, checks: { anId, whole, words, controlSpaces, money, some, once, confirmed }, limits: { STATUS_RE, WAREHOUSE_STATUS, RETURN_NOT_SET, NOTE_MAX } } = kit;\n  const url = (o, rest = '') => `/services/data/v${apiVersion()}/sobjects/${o}${rest}`;\n\n"
+      },
+      {
+        "before": "  // Notes keep their line breaks; other control characters go.\n  const noteText = (v, what, max = 2000) => {\n    const s = String(v ?? '').replace(/\\r\\n?/g, '\\n').replace(/[\\x00-\\x09\\x0b-\\x1f\\x7f]/g, ' ').trim();\n    if (s.length > max) throw fail(`${what} is too long (${max} characters at most)`);\n    return s;\n",
+        "after": "  // Notes keep their line breaks; other control characters go.\n  const noteText = (v, what, max = 2000) => {\n    const s = controlSpaces(String(v ?? '').replace(/\\r\\n?/g, '\\n'), true).trim();\n    if (s.length > max) throw fail(`${what} is too long (${max} characters at most)`);\n    return s;\n"
+      }
+    ]
+  },
+  "om-actions.js": {
+    "rule": "javascript:S6324",
+    "reason": "Replace intentional control-character regexes with equivalent character-code cleaning.",
+    "patches": [
+      {
+        "before": "// send functions and nothing else. om-core.js and the Salesforce Order Management Operations Console page must never import this file.\nimport { ID_RE } from '../../shared/data/om-reads.js';\nimport { CUSTOMER_FIELDS, customerRecords, POLICY_ACTIONS, policyCheck, STATUS_RE, WAREHOUSE_STATUS, RETURN_NOT_SET, MONEY_SETTLE_MS, SKU_RE } from '../../shared/data/om-rules.js';\nimport { returnOps } from './om-actions-returns.js';\n",
+        "after": "// send functions and nothing else. om-core.js and the Salesforce Order Management Operations Console page must never import this file.\nimport { ID_RE } from '../../shared/data/om-reads.js';\nimport { controlSpaces } from '../../shared/data/om-core-util.js';\nimport { CUSTOMER_FIELDS, customerRecords, POLICY_ACTIONS, policyCheck, STATUS_RE, WAREHOUSE_STATUS, RETURN_NOT_SET, MONEY_SETTLE_MS, SKU_RE } from '../../shared/data/om-rules.js';\nimport { returnOps } from './om-actions-returns.js';\n"
+      },
+      {
+        "before": "};\nconst words = (v, what, { max = 255, required = true } = {}) => {\n  const s = String(v ?? '').replace(/[\\x00-\\x1f\\x7f]/g, ' ').trim();\n  if (required && !s) throw fail(`${what} is required`);\n  if (s.length > max) throw fail(`${what} is too long (${max} characters at most)`);\n",
+        "after": "};\nconst words = (v, what, { max = 255, required = true } = {}) => {\n  const s = controlSpaces(v).trim();\n  if (required && !s) throw fail(`${what} is required`);\n  if (s.length > max) throw fail(`${what} is too long (${max} characters at most)`);\n"
+      },
+      {
+        "before": "  const kit = { connect, invoke, first, record, eachInput, ensureRefunds, settle, allocate, creditMemo, osPath, apiVersion, balances, fail, changeInput, changeOrderOf, cancel: (b, submit) => cancel(b, submit), adjust: (b, submit, o) => adjust(b, submit, o),\n    paymentFacts: payments, paylinks, newKey: () => crypto.randomUUID(), settleMs: MONEY_SETTLE_MS,\n    checks: { anId, whole, money, words, lineReason, some, once, confirmed, address, round2, where },\n    limits: { PAYLINK_FIELDS, EXPIRES, ROUNDING: 0.05, STATUS_RE, WAREHOUSE_STATUS, RETURN_NOT_SET, NOTE_MAX, FULFILLED, SHIPMENT_COPY, SHIPMENT_READ, TRACKING_URL } };\n  kit.pay = paymentKit(kit);\n",
+        "after": "  const kit = { connect, invoke, first, record, eachInput, ensureRefunds, settle, allocate, creditMemo, osPath, apiVersion, balances, fail, changeInput, changeOrderOf, cancel: (b, submit) => cancel(b, submit), adjust: (b, submit, o) => adjust(b, submit, o),\n    paymentFacts: payments, paylinks, newKey: () => crypto.randomUUID(), settleMs: MONEY_SETTLE_MS,\n    checks: { anId, whole, money, words, controlSpaces, lineReason, some, once, confirmed, address, round2, where },\n    limits: { PAYLINK_FIELDS, EXPIRES, ROUNDING: 0.05, STATUS_RE, WAREHOUSE_STATUS, RETURN_NOT_SET, NOTE_MAX, FULFILLED, SHIPMENT_COPY, SHIPMENT_READ, TRACKING_URL } };\n  kit.pay = paymentKit(kit);\n"
+      }
+    ]
+  },
+  "om-core-find.js": {
+    "rule": "javascript:S6324",
+    "reason": "Replace intentional control-character regexes with equivalent character-code cleaning.",
+    "patches": [
+      {
+        "before": "import { ID_RE, OPEN_PE } from '../../shared/data/om-reads.js';\nimport { customerRecords } from '../../shared/data/om-rules.js';\nimport { likeEsc, idList, notFound, bad, okId } from '../../shared/data/om-core-util.js';\n\n// What an agent typed into OM Service Console's Find a customer, which decides the lookup (csFind) and what the page says it will do.\n",
+        "after": "import { ID_RE, OPEN_PE } from '../../shared/data/om-reads.js';\nimport { customerRecords } from '../../shared/data/om-rules.js';\nimport { controlSpaces, likeEsc, idList, notFound, bad, okId } from '../../shared/data/om-core-util.js';\n\n// What an agent typed into OM Service Console's Find a customer, which decides the lookup (csFind) and what the page says it will do.\n"
+      },
+      {
+        "before": "// index. Five digits could be a ZIP code or a short order number, so 'zip' tries the numbers and otherwise asks for a name.\nexport function classifyQuery(raw) {\n  const q = String(raw ?? '').replace(/[\\x00-\\x1f\\x7f]/g, ' ').trim().slice(0, 80), d = q.replace(/\\D/g, '');\n  if (!q) return { kind: 'empty', value: '' };\n  if (/^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i.test(q)) return { kind: 'email', value: q.toLowerCase() };\n",
+        "after": "// index. Five digits could be a ZIP code or a short order number, so 'zip' tries the numbers and otherwise asks for a name.\nexport function classifyQuery(raw) {\n  const q = controlSpaces(raw).trim().slice(0, 80), d = q.replace(/\\D/g, '');\n  if (!q) return { kind: 'empty', value: '' };\n  if (/^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i.test(q)) return { kind: 'email', value: q.toLowerCase() };\n"
+      },
+      {
+        "before": "  // scan; `via` says which ran. \"Ordered in the last 90 days\" and \"has an open issue\" then filter the matches found.\n  const FIND_MAX = 200, FIND_SHOW = 25;\n  const strEsc = (s) => String(s ?? '').replace(/[\\x00-\\x1f\\x7f]/g, ' ').trim().slice(0, 80).replace(/[\\\\']/g, '\\\\$&');\n  const soslEsc = (s) => String(s ?? '').replace(/[\\x00-\\x1f\\x7f;]/g, ' ').trim().slice(0, 80).replace(/[?&|!{}[\\]()^~*:\\\\\"'+-]/g, '\\\\$&');\n  const sosl = async (q) => (await get(`/search?q=${encodeURIComponent(q)}`))?.searchRecords ?? [];\n  const ACC_FIND = ['Id', 'Name', 'IsPersonAccount', 'PersonEmail', 'Phone', 'PersonMobilePhone', 'BillingCity', 'BillingState', 'BillingPostalCode'];\n",
+        "after": "  // scan; `via` says which ran. \"Ordered in the last 90 days\" and \"has an open issue\" then filter the matches found.\n  const FIND_MAX = 200, FIND_SHOW = 25;\n  const strEsc = (s) => controlSpaces(s).trim().slice(0, 80).replace(/[\\\\']/g, '\\\\$&');\n  const soslEsc = (s) => controlSpaces(s).replace(/;/g, ' ').trim().slice(0, 80).replace(/[?&|!{}[\\]()^~*:\\\\\"'+-]/g, '\\\\$&');\n  const sosl = async (q) => (await get(`/search?q=${encodeURIComponent(q)}`))?.searchRecords ?? [];\n  const ACC_FIND = ['Id', 'Name', 'IsPersonAccount', 'PersonEmail', 'Phone', 'PersonMobilePhone', 'BillingCity', 'BillingState', 'BillingPostalCode'];\n"
+      },
+      {
+        "before": "    ['/api/cs/duplicates', (m, q) => {\n      if (!['person', 'business'].includes(q('kind')) || !okId(q('recordTypeId'))) bad('Bad input');\n      const t = (k) => String(q(k) || '').replace(/[\\x00-\\x1f\\x7f]/g, ' ').trim().slice(0, 255);\n      return csDuplicates({ kind: q('kind'), recordTypeId: q('recordTypeId') || null, firstName: t('firstName'), lastName: t('lastName'), company: t('company'), email: t('email'), phone: t('phone'),\n        address: { street: t('street'), city: t('city'), state: t('state'), postalCode: t('postalCode'), country: t('country') },\n",
+        "after": "    ['/api/cs/duplicates', (m, q) => {\n      if (!['person', 'business'].includes(q('kind')) || !okId(q('recordTypeId'))) bad('Bad input');\n      const t = (k) => controlSpaces(q(k) || '').trim().slice(0, 255);\n      return csDuplicates({ kind: q('kind'), recordTypeId: q('recordTypeId') || null, firstName: t('firstName'), lastName: t('lastName'), company: t('company'), email: t('email'), phone: t('phone'),\n        address: { street: t('street'), city: t('city'), state: t('state'), postalCode: t('postalCode'), country: t('country') },\n"
+      }
+    ]
+  },
   "om-core-util.js": {
     "rule": "javascript:S6324",
     "reason": "Retain input sanitization while replacing control-character regexes, HTML stripping and transcript-prefix matching with equivalent character scans.",
@@ -37,6 +91,16 @@
       }
     ]
   },
+  "service/history.js": {
+    "rule": "javascript:S2189",
+    "reason": "Make calendar cursor assignment explicit while preserving local calendar arithmetic.",
+    "patches": [
+      {
+        "before": "  if (gap > 36 * 3600e3) {\n    const step = Math.max(1, Math.ceil(gap / 864e5 / 9)), d0 = new Date(a); d0.setHours(0, 0, 0, 0);\n    for (d0.setDate(d0.getDate() + 1); +d0 < b; d0.setDate(d0.getDate() + step)) out.push([+d0, day(d0, false)]);\n  } else {\n    const step = (gap <= 6 * 3600e3 ? 1 : gap <= 14 * 3600e3 ? 2 : 3) * 3600e3, d0 = new Date(a); d0.setMinutes(0, 0, 0);\n",
+        "after": "  if (gap > 36 * 3600e3) {\n    const step = Math.max(1, Math.ceil(gap / 864e5 / 9)), d0 = new Date(a); d0.setHours(0, 0, 0, 0);\n    for (let tick = d0.setDate(d0.getDate() + 1); tick < b; tick = d0.setDate(d0.getDate() + step)) out.push([tick, day(d0, false)]);\n  } else {\n    const step = (gap <= 6 * 3600e3 ? 1 : gap <= 14 * 3600e3 ? 2 : 3) * 3600e3, d0 = new Date(a); d0.setMinutes(0, 0, 0);\n"
+      }
+    ]
+  },
   "console-csv.js": {
     "rule": "javascript:S5852",
     "reason": "Replace a reported unbounded regex with equivalent linear matching.",
@@ -44,6 +108,48 @@
       {
         "before": "\nexport const CSV_FORMULA = /^[\\t\\r]|^\\s*[=+\\-@]/;\nexport const CSV_NUMBER = /^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?$/i;\nexport function csvCell(v) {\n  let s = v == null ? '' : String(v);\n",
         "after": "\nexport const CSV_FORMULA = /^[\\t\\r]|^\\s*[=+\\-@]/;\nexport const CSV_NUMBER = /^[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?$/i;\nexport function csvCell(v) {\n  let s = v == null ? '' : String(v);\n"
+      }
+    ]
+  },
+  "om-actions-returns.js": {
+    "rule": "javascript:S5852",
+    "reason": "Replace a reported unbounded regex with equivalent linear matching.",
+    "patches": [
+      {
+        "before": "// for the order's state answers 422, never 409: the page reads a 409 as the sign-in guard.\nconst ROUNDING = 0.05; // what an exchange may come out over, from tax rounding alone\n\nexport function returnOps(kit) {\n",
+        "after": "// for the order's state answers 422, never 409: the page reads a 409 as the sign-in guard.\nconst ROUNDING = 0.05; // what an exchange may come out over, from tax rounding alone\n\nfunction sentenceEnd(value) {\n  const text = value.trimEnd();\n  return text.endsWith('.') ? text : text + '.';\n}\n\nexport function returnOps(kit) {\n"
+      },
+      {
+        "before": "        if (!noAnswer(e)) throw e;\n        x.raised = { unsure: true, amount: up, due: 0 };\n        throw Object.assign(fail(`${String(e?.message || 'No answer came back').replace(/\\.?\\s*$/, '.')} The exchange order may already have the agreed changes: check it before trying again.`, e?.code === 401 ? 401 : 504), { unsure: true });\n      }\n      const bal2 = balances(out.changeBalances);\n",
+        "after": "        if (!noAnswer(e)) throw e;\n        x.raised = { unsure: true, amount: up, due: 0 };\n        throw Object.assign(fail(`${sentenceEnd(String(e?.message || 'No answer came back'))} The exchange order may already have the agreed changes: check it before trying again.`, e?.code === 401 ? 401 : 504), { unsure: true });\n      }\n      const bal2 = balances(out.changeBalances);\n"
+      }
+    ]
+  },
+  "service/agent-fill.js": {
+    "rule": "javascript:S5852",
+    "reason": "Replace a reported unbounded regex with equivalent linear matching.",
+    "patches": [
+      {
+        "before": "// Each [[som:<kind> {json}]] comes out of the text and becomes an item. The JSON's end is found by counting braces outside\n// strings, so a line list's own braces don't end it early. A malformed one is dropped and said so, never guessed at.\nexport function parseDirectives(text) {\n  const src = String(text ?? ''), items = [];\n",
+        "after": "// Each [[som:<kind> {json}]] comes out of the text and becomes an item. The JSON's end is found by counting braces outside\n// strings, so a line list's own braces don't end it early. A malformed one is dropped and said so, never guessed at.\nfunction cleanReplyLines(text) {\n  const lines = text.split('\\n');\n  for (let index = 0; index < lines.length - 1; index++) {\n    let end = lines[index].length;\n    while (end > 0 && (lines[index][end - 1] === ' ' || lines[index][end - 1] === '\\t')) end--;\n    lines[index] = lines[index].slice(0, end);\n  }\n  return lines.join('\\n');\n}\n\nexport function parseDirectives(text) {\n  const src = String(text ?? ''), items = [];\n"
+      },
+      {
+        "before": "  }\n  out += src.slice(at);\n  return { text: out.replace(/[ \\t]+\\n/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim(), items };\n}\nfunction labelOf(kind, spec) {\n",
+        "after": "  }\n  out += src.slice(at);\n  return { text: cleanReplyLines(out).replace(/\\n{3,}/g, '\\n\\n').trim(), items };\n}\nfunction labelOf(kind, spec) {\n"
+      }
+    ]
+  },
+  "service/tracker.js": {
+    "rule": "javascript:S5852",
+    "reason": "Replace a reported unbounded regex with equivalent linear matching.",
+    "patches": [
+      {
+        "before": "}\n\n// Service: open cases, how they get in touch, and their last conversation.\nfunction service(c) {\n",
+        "after": "}\n\nfunction subjectText(value) {\n  const text = String(value);\n  let end = text.length;\n  while (end > 0 && (text[end - 1] === '.' || text[end - 1].trim() === '')) end--;\n  return text.slice(0, end);\n}\n\n// Service: open cases, how they get in touch, and their last conversation.\nfunction service(c) {\n"
+      },
+      {
+        "before": "    how ? h('p', how) : null,\n    // A chat's or a call's title is its channel (\"Chat\", \"Inbound call\"); only a real subject is worth quoting.\n    talk ? h('p', talk.kind === 'email' && talk.title ? t('tracker.lastTalkSubject', { channel: t(SAID[talk.kind]), when: ago(talk.at), subject: String(talk.title).replace(/[.\\s]+$/, '') }) : t('tracker.lastTalk', { channel: t(SAID[talk.kind]), when: ago(talk.at) })) : null,\n    cases?.open ? h('p', { class: 'tk-go' }, link(t('tracker.seeCases'), hashOf.tab(c.id, 'cases'))) : null);\n}\n",
+        "after": "    how ? h('p', how) : null,\n    // A chat's or a call's title is its channel (\"Chat\", \"Inbound call\"); only a real subject is worth quoting.\n    talk ? h('p', talk.kind === 'email' && talk.title ? t('tracker.lastTalkSubject', { channel: t(SAID[talk.kind]), when: ago(talk.at), subject: subjectText(talk.title) }) : t('tracker.lastTalk', { channel: t(SAID[talk.kind]), when: ago(talk.at) })) : null,\n    cases?.open ? h('p', { class: 'tk-go' }, link(t('tracker.seeCases'), hashOf.tab(c.id, 'cases'))) : null);\n}\n"
       }
     ]
   }

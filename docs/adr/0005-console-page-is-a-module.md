@@ -32,6 +32,7 @@ Static serving listed every module by name in three places:
 - The edit-view bundler inlines the page script as one more module (`__omcImport('index.html')`).
 - `build-ui-bundle.mjs` keeps `type="module"` when it moves inline scripts into files.
 - `server.mjs` serves any top-level `.js` in `app/public` (`/^\/([\w-]+\.js)$/`).
+- `build-ui-bundle.mjs --service` works out the shared modules from OM Service Console's imports instead of a list.
 
 ## Consequences
 

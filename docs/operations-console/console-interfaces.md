@@ -14,7 +14,9 @@ mechanism. Use it with the [customization walkthrough](changing-the-console.md) 
 | Component | A smaller piece of markup or drawing, such as a KPI, table, chart, gauge or status label; there is no universal component base class |
 | Shared surface | Drawers, the Data map dialog and the assistant; these are not additional entries in `MODES` |
 
-Customers, Fulfillment, Payments, Service, Returns, Products and Policies open directly from the sidebar.
+Customers, Fulfillment, Payments, Service, Returns, Products and Policies open directly from the sidebar. The separate
+[`service/`](../../app/public/service-center) application is OM Service Console and can write to Salesforce; a console
+customization must preserve that boundary.
 
 ## Ownership and factory contracts
 
@@ -89,7 +91,7 @@ telephone numbers and addresses must not enter those facts. The explicit expecta
 ## Data and sample-data contracts
 
 UI code calls the page's `j(url, opts)` for reads instead of constructing SOQL. The page selects the local, hosted or
-in-org transport, and [`data/core.js`](../../app/public/operations-console/data/core.js) and the providers it selects implement the read model. See
+in-org transport, and [`om-core.js`](../../app/public/composition/om-core.js) plus its area modules implement the read model. See
 [ARCHITECTURE.md](../../ARCHITECTURE.md) for transport and route ownership. The factories are not an additional data-provider
 framework.
 
@@ -106,7 +108,7 @@ must keep the live and sample shapes aligned, including timestamps, range/period
 records for examples; never copy production customer responses into prompts or fixtures.
 
 The Store and Sales channel filters (`?store=` a WebStore Id, `?channel=` a SalesChannel Id) apply to the Operations Console and
-Dashboard. `scoper()` in `read-runtime.js` adds each object's condition through its path to `OrderSummary` (`SCOPE_PATH` in
+Dashboard. `scoper()` in `om-core.js` adds each object's condition through its path to `OrderSummary` (`SCOPE_PATH` in
 `om-core-util.js`; Invoice and CreditMemo by a `ReferenceEntityId` semi-join, Case through the org's lookup). A panel whose object
 can't reach an order fails with `UNSCOPED` instead of counting every store; locations and stock aren't filtered. Each payload
 echoes the `scope` it was read with.
@@ -159,7 +161,7 @@ results for 30 seconds, up to 40 entries. Eligibility is explicit in `J_ROUTES`;
 
 | Setting | Existing source and meaning |
 |---|---|
-| Theme | `tokens.css`; `omc.theme` in local storage. Recognized `slds-light` / `slds-dark` select those themes; otherwise Standard. Shared with the design reference page |
+| Theme | `tokens.css`; `omc.theme` in local storage. Recognized `slds-light` / `slds-dark` select those themes; otherwise Standard. Shared with OM Service Console |
 | Layout | CSS/markup in `index.html`, with per-view markup and Dashboard panel order/classes in `console-dash-view.js`. `span2` spans two grid columns; `span3` spans the full row; existing media rules collapse these |
 | Range and period | `S.range` starts at `90d`, page `period` at `mtd`; allowed labels are in `console-labels.js`. Loaded payload labels remain authoritative after a failed refresh |
 | Refresh preferences | `omc.every.<mode>`, with `omc.limitsEvery` for Limits; intervals selected from the existing list in `console-limits-view.js` |
@@ -168,7 +170,7 @@ results for 30 seconds, up to 40 entries. Eligibility is explicit in `J_ROUTES`;
 
 There is no persisted panel-order schema, theme editor or layout import/export feature. The design page displays tokens
 and examples; it does not configure the console. Use [design-tokens.md](../shared/design-tokens.md) for the current token catalogue
-and styling rules.
+and styling rules, including shared-token effects on OM Service Console.
 
 ## Source discovery and packaging constraints
 

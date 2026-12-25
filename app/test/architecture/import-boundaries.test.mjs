@@ -45,7 +45,7 @@ test('each forbidden boundary fails, including a dependency reached through shar
     ['operations-console/view.js', ['../service-center/actions/om-actions.js']],
     ['shared/helper.js', ['../operations-console/view.js']],
     ['shared/helper.js', ['../om-core.js']],
-    ['operations-console/app.js', ['../../node/shared/host.mjs']],
+    ['service-center/app.js', ['../../node/shared/host.mjs']],
     ['shared/helper.js', ['node:fs']],
   ]) assert.ok(boundaryProblems(from, imports).length, from);
 });
@@ -58,8 +58,8 @@ test('every canonical app/shared module resolves and respects dependency ownersh
       if (entry.isDirectory()) walk(file); else if (file.endsWith('.js')) files.push(file);
     }
   };
-  for (const folder of ['operations-console', 'shared']) walk(folder);
-  assert.ok(files.length > 40);
+  for (const folder of ['operations-console', 'service-center', 'shared']) walk(folder);
+  assert.ok(files.length > 100);
   for (const file of files) {
     assert.ok(Object.values(PUBLIC_SOURCES).includes(file), `${file}: canonical module needs an explicit serving/deployment name`);
     let imports;
@@ -72,7 +72,7 @@ test('every canonical app/shared module resolves and respects dependency ownersh
 
 test('all declared legacy public names stay within the canonical browser source tree', () => {
   for (const [legacy, source] of Object.entries(PUBLIC_SOURCES)) {
-    assert.match(source, /^(operations-console|shared)\//, legacy);
+    assert.match(source, /^(operations-console|service-center|shared|composition)\//, legacy);
     assert.ok(!source.includes('..') && !legacy.includes('..'), legacy);
     assert.ok(existsSync(new URL(source, root)), `${legacy} -> ${source}`);
   }

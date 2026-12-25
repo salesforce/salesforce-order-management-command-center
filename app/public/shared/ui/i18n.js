@@ -15,10 +15,24 @@
  * limitations under the License.
  */
 // Each app owns its packs and gets an independent translator instance.
+// These are the non-English locales with checked-in Core standard-label resources. Regional
+// packs are separate only where Core ships a distinct resource tree for them.
+export const CORE_STANDARD_LANGUAGE_PACKS = Object.freeze([
+  'da', 'de', 'es', 'es-MX', 'fi', 'fr', 'it', 'ja', 'ko', 'nl', 'no',
+  'pt', 'pt-BR', 'pt-PT', 'ru', 'sv', 'th', 'zh-CN', 'zh-TW'
+]);
+export const CORE_STANDARD_LANGUAGE_FALLBACKS = Object.freeze({
+  zh: 'zh-CN',
+  'zh-Hans': 'zh-CN',
+  'zh-Hant': 'zh-TW'
+});
+
 export function toTag(sf) {
-  const [l, r] = String(sf || '').split(/[_-]/);
+  const [l, r, v] = String(sf || '').split(/[_-]/);
   if (!/^[a-z]{2,3}$/i.test(l || '')) return undefined;
-  for (const t of [r && /^([a-z]{2}|\d{3})$/i.test(r) ? `${l}-${r}` : null, l].filter(Boolean)) {
+  const script = l.toLowerCase() === 'zh' && r && /^[a-z]{4}$/i.test(r) ? r : null;
+  const region = script ? v : r;
+  for (const t of [script && region && /^([a-z]{2}|\d{3})$/i.test(region) ? `${l}-${script}-${region}` : null, script && `${l}-${script}`, !script && region && /^([a-z]{2}|\d{3})$/i.test(region) ? `${l}-${region}` : null, l].filter(Boolean)) {
     try { return Intl.getCanonicalLocales(t)[0]; } catch {}
   }
   return undefined;
@@ -26,10 +40,17 @@ export function toTag(sf) {
 
 export function createI18n(en, packs = {}, setDocumentLanguage = (value) => {
   if (typeof document !== 'undefined') document.documentElement.lang = value;
-}) {
-  const PACKS = packs;
+}, fallbackPacks = {}) {
+  const PACKS = Object.fromEntries(Object.entries(packs).map(([key, load]) => [toTag(key) || key, load]));
+  const FALLBACKS = Object.fromEntries(Object.entries(fallbackPacks).map(([key, value]) => [String(key).replaceAll('_', '-').toLowerCase(), toTag(value) || value]));
   const LANGUAGES = ['en', ...Object.keys(PACKS)];
-  const packFor = (l) => { const p = String(l || '').toLowerCase().split(/[_-]/)[0]; return Object.hasOwn(PACKS, p) ? p : 'en'; };
+  const packFor = (l) => {
+    const raw = String(l || '').trim().replaceAll('_', '-').toLowerCase();
+    const tag = toTag(l), [base, script] = tag?.split('-') || [];
+    const scriptTag = script && /^[a-z]{4}$/i.test(script) ? `${base}-${script}`.toLowerCase() : null;
+    const candidates = [tag, FALLBACKS[raw], scriptTag && FALLBACKS[scriptTag], base, FALLBACKS[tag?.toLowerCase()], FALLBACKS[base]];
+    return candidates.find((candidate) => Object.hasOwn(PACKS, candidate)) || 'en';
+  };
 let lang = 'en', tag, pack = en, rules = null;
 const language = () => lang;
 // The BCP 47 tag Intl formats with, or undefined (the browser's own locale) until a user's is known.
@@ -92,4 +113,8 @@ function translateDom(root = document) {
     try { return run(); } finally { [lang, tag, pack, rules] = previous; }
   }
   return { inEnglish, LANGUAGES, language, locale, packFor, setLanguage, t, translateDom };
+}
+
+export function createCoreI18n(en, packs, setDocumentLanguage) {
+  return createI18n(en, packs, setDocumentLanguage, CORE_STANDARD_LANGUAGE_FALLBACKS);
 }

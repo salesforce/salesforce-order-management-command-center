@@ -1,0 +1,151 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterfall · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<link rel="stylesheet" href="order.css">
+<style>
+/* Waterfall: each line opens into the steps from its list price to what they pay, a bar shrinking with each discount.
+   Under the items, the whole order's promotions sit in their own band; the coupon is one bar split into each line's
+   share, and a share opens its line at the step it explains. Read top to bottom, like the receipt beside it. */
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+.items{background:var(--surface);border:1.5px solid var(--rule);border-radius:var(--r-ctl);overflow:hidden}
+.items > h2{margin:0;padding:14px 18px;font-size:18px;border-bottom:1.5px solid var(--rule)}
+.line{border-bottom:1.5px solid var(--rule)}
+.line > button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 18px;cursor:pointer}
+.line > button:hover{background:var(--porcelain)}
+.line > button:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
+.caret{width:10px;height:10px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:rotate(-45deg);transition:transform .15s;justify-self:center}
+.line.open .caret{transform:rotate(45deg)}
+.nm b{display:block;font-size:16px}
+.nm span{color:var(--ink-3);font-size:14px}
+.qty{color:var(--ink-2);white-space:nowrap}
+.pays{font-weight:800;font-size:17px;min-width:92px}
+.flags{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.flag{font-size:12.5px;font-weight:600;border-radius:var(--r-chip);padding:1px 9px}
+.flag.item{background:var(--item-wash);color:var(--item)} .flag.order{background:var(--order-wash);color:var(--order)}
+/* the ladder: one row per step, the bar's length is what's left of the list price */
+.ladder{display:none;padding:2px 18px 18px 54px}
+.line.open .ladder{display:grid;gap:2px}
+.step{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(120px,1.4fr) 90px 92px;gap:14px;align-items:center;padding:6px 8px;border-radius:7px}
+.step .lbl{font-size:15px}
+.step .lbl small{display:block;color:var(--ink-3);font-size:13px}
+.step .d{color:var(--ink-3)}
+.bar{height:10px;border-radius:5px;background:var(--sunk);position:relative;overflow:hidden}
+.bar .left{position:absolute;inset:0 auto 0 0;background:var(--ink-2);border-radius:5px}
+.bar .cut{position:absolute;top:0;bottom:0;border-radius:0 5px 5px 0}
+.cut.list{background:var(--rule-2)} .cut.item{background:var(--item)} .cut.order{background:var(--order)}
+.step.total{border-top:1.5px solid var(--rule);border-radius:0;margin-top:4px;padding-top:10px}
+.step.total .lbl,.step.total .amt{font-weight:800}
+.step.lit{animation:lit 1.4s ease-out}
+@keyframes lit{from{background:var(--order-wash)}to{background:transparent}}
+.ship{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 18px;border-bottom:1.5px solid var(--rule)}
+.ship .dot{width:10px;height:10px;border-radius:50%;background:var(--ship);justify-self:center}
+/* the whole order's promotions */
+.band{padding:18px 18px 20px;background:linear-gradient(var(--order-wash),var(--order-wash)) left/5px 100% no-repeat,var(--surface)}
+.band h3{margin:0 0 12px;font-size:16px}
+.promo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;margin-bottom:16px}
+.promo p{margin:0;color:var(--ink-2);font-size:14.5px;grid-column:1/3;max-width:70ch}
+.split{grid-column:1/3;display:flex;gap:3px;margin-top:8px}
+.split button{all:unset;box-sizing:border-box;min-width:0;background:var(--order-wash);border-top:6px solid var(--order);padding:6px 8px 7px;border-radius:0 0 6px 6px;cursor:pointer;font-size:13.5px}
+.split button:hover{background:var(--order-line)}
+.split button:focus-visible{outline:3px solid var(--order);outline-offset:2px}
+.split b{display:block;color:var(--order);font-variant-numeric:tabular-nums}
+.split span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+.promo.shipping{margin-bottom:0;padding-top:14px;border-top:1.5px solid var(--rule)}
+aside{position:sticky;top:16px;display:grid;gap:14px}
+@media (max-width:960px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static}}
+@media (max-width:640px){.ladder{padding-left:18px}.step{grid-template-columns:minmax(0,1fr) 80px 84px}.step .bar{display:none}.line > button{grid-template-columns:22px minmax(0,1fr) auto}.qty{display:none}}
+@media (prefers-reduced-motion:reduce){.step.lit{animation:none;background:var(--order-wash)}}
+</style>
+</head>
+<body>
+<header class="study" id="study"></header>
+<main class="page" id="app"></main>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { BD, LINES, SHIPPING, ORDER, PROMOS, takes, shareWhy, money, pct } from './order-data.js';
+
+frame();
+const open = new Set(['it-socks']);
+let lit = null;
+const legend = () => h('div', { class: 'legend', 'aria-label': 'Colors' }, [['k-item', 'An item’s own promotion'], ['k-order', 'On the whole order'], ['k-ship', 'Shipping'], ['k-tax', 'Tax']].map(([k, t]) => h('span', h('i', { class: k }), t)));
+const bar = (left, cut, kind, start) => h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { class: 'left', style: { width: `${left / start * 100}%` } }), cut ? h('span', { class: `cut ${kind}`, style: { left: `${left / start * 100}%`, width: `${cut / start * 100}%` } }) : null);
+
+function ladder(l) {
+  const start = l.list ? l.list * l.quantity : l.subtotal, rows = [];
+  let left = start;
+  if (l.list) rows.push(h('div', { class: 'step' }, h('span', { class: 'lbl' }, 'List price', h('small', `${l.quantity} × ${money(l.list)}`)), bar(start, 0, '', start), h('span', { class: 'amt d' }), h('span', { class: 'amt' }, money(start))));
+  const step = (cls, label, sub, amount, kind, key) => { const after = Math.round((left + amount) * 100) / 100;
+    rows.push(h('div', { class: ['step', key && lit === key && 'lit'], data: key ? { key } : {} }, h('span', { class: 'lbl' }, label, sub ? h('small', sub) : null), bar(after, -amount, kind, start),
+      h('span', { class: ['amt', cls] }, money(amount)), h('span', { class: 'amt' }, money(after)))); left = after; };
+  if (l.list) step('d', `${ORDER.store}’s price`, `${l.quantity} × ${money(l.unit)}, below list`, l.subtotal - start, 'list');
+  else rows.push(h('div', { class: 'step' }, h('span', { class: 'lbl' }, `${ORDER.store}’s price`, h('small', `${l.quantity} × ${money(l.unit)}`)), bar(start, 0, '', start), h('span', { class: 'amt d' }), h('span', { class: 'amt' }, money(start))));
+  for (const p of l.promotions) step('off-item', p.name, 'This item’s own promotion', p.amount, 'item');
+  for (const p of l.orderShare) step('off-order', 'Share of the coupon', `${PROMOS.trail.code}, ${p.name}`, p.amount, 'order', `${l.id}:share`);
+  for (const t of l.tax) rows.push(h('div', { class: 'step' }, h('span', { class: 'lbl' }, `Tax ${pct(t.rate)}`, h('small', `On ${money(l.total)}`)), h('span'), h('span', { class: 'amt d' }, `+${money(t.amount)}`), h('span', { class: 'amt' }, money(l.pays))));
+  rows.push(h('div', { class: 'step total' }, h('span', { class: 'lbl' }, 'They pay'), h('span'), h('span'), h('span', { class: 'amt' }, money(l.pays))));
+  return h('div', { class: 'ladder', id: `ladder-${l.id}` }, rows);
+}
+function line(l) {
+  const isOpen = open.has(l.id);
+  return h('div', { class: ['line', isOpen && 'open'] },
+    h('button', { 'aria-expanded': String(isOpen), 'aria-controls': `ladder-${l.id}`, onclick: () => { isOpen ? open.delete(l.id) : open.add(l.id); lit = null; render(); } },
+      h('span', { class: 'caret', 'aria-hidden': 'true' }),
+      h('span', { class: 'nm' }, h('b', l.name), h('span', l.sku),
+        h('span', { class: 'flags' }, l.promotions.map((p) => h('span', { class: 'flag item' }, p.name)), l.orderShare.length ? h('span', { class: 'flag order' }, `Coupon ${PROMOS.trail.code}`) : null)),
+      h('span', { class: 'qty' }, `${l.quantity} × ${money(l.unit)}`), h('span', { class: 'amt pays' }, money(l.pays))),
+    ladder(l));
+}
+function band() {
+  const trail = BD.order[0];
+  return h('section', { class: 'band', 'aria-label': 'On the whole order' }, h('h3', 'On the whole order'),
+    h('div', { class: 'promo' }, h('b', h('span', { class: 'code' }, trail.code), ' ', trail.name), h('span', { class: 'amt off-order' }, money(trail.amount)),
+      h('p', `${PROMOS.trail.rule} Each part below is one line’s share; open it to see how it was worked out.`),
+      h('div', { class: 'split', role: 'list' }, LINES.map((l) => { const s = takes(PROMOS.trail, l);
+        return h('button', { role: 'listitem', style: { flex: `${-s} 1 0` }, title: shareWhy(l), onclick: () => { open.add(l.id); lit = `${l.id}:share`; render(); document.getElementById(`ladder-${l.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } },
+          h('b', money(s)), h('span', l.short)); }))),
+    h('div', { class: 'promo shipping' }, h('b', PROMOS.ship.name), h('span', { class: 'amt off-ship' }, money(SHIPPING.promotions[0].amount)), h('p', `${PROMOS.ship.rule} ${SHIPPING.method} would be ${money(SHIPPING.fee)}.`)));
+}
+const receipt = () => h('section', { class: 'receipt', 'aria-label': 'Order total' }, h('h2', 'The order'),
+  h('dl', [['List price', money(BD.totals.list)], ['Below list', h('span', money(-BD.totals.savings))], ['Products', money(BD.totals.products)],
+    ...BD.lines.flatMap((l) => l.promotions).map((p) => [p.name, h('span', { class: 'off-item' }, money(p.amount))]),
+    ...BD.order.map((p) => [h('span', h('span', { class: 'code' }, p.code), ' on the order'), h('span', { class: 'off-order' }, money(p.amount))]),
+    ['Shipping', h('span', h('span', { class: 'was' }, money(SHIPPING.fee)), ' ', money(SHIPPING.total))], [`Tax ${pct(ORDER.rate)}`, money(BD.totals.tax)]].flatMap(([k, v]) => [h('dt', k), h('dd', v)]),
+    h('dt', { class: 'sum' }, 'Total'), h('dd', { class: 'sum' }, money(BD.totals.total))),
+  h('p', { class: 'saved' }, h('b', `${ORDER.customer} saves ${money(ORDER.saved)}`), `: ${money(BD.totals.savings)} below list, ${money(-(BD.totals.promotions + BD.totals.orderPromotions))} in promotions and ${money(SHIPPING.fee)} on shipping.`));
+
+function render() {
+  mount(document.querySelector('#app'),
+    h('div', { class: 'ohead' }, h('div', h('h1', `New order for ${ORDER.customer}`), h('p', `${ORDER.store}, shipping to ${ORDER.ship}`)), legend()),
+    h('div', { class: 'wrap' },
+      h('section', { class: 'items', 'aria-label': 'Items' }, h('h2', 'What’s in it, line by line'), LINES.map(line),
+        h('div', { class: 'ship' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'nm' }, h('b', 'Shipping'), h('span', SHIPPING.method)), h('span', { class: 'qty' }, h('span', { class: 'was' }, money(SHIPPING.fee))), h('span', { class: 'amt pays' }, money(SHIPPING.pays))),
+        band()),
+      h('aside', receipt())));
+}
+render();
+</script>
+</body>
+</html>

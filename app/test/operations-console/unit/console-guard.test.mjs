@@ -20,6 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { html, modules, MODULES, ARTWORK_FILES, consoleCode } from "../../support/console-source.mjs";
 import { colourLiterals, queriesIn, untested, testTexts, jsRefs } from "../../support/console-guard.mjs";
+import { CORE_STANDARD_LANGUAGE_PACKS } from '../../../public/shared/ui/i18n.js';
 
 test('a colour typed into a style string, attribute or script is found; tokens are not', () => {
   for (const bad of [
@@ -71,7 +72,7 @@ test('every .js the console names is one the guards scanned (no import form or f
 
 test('the console never mentions the write layer', () => {
   const found = Object.entries({ 'index.html': html, ...modules }).filter(([, text]) => /om-actions/.test(text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|[^:\w"'`])\/\/.*$/gm, '$1'))).map(([file]) => file);
-  assert.deepEqual(found, [], 'the console is read-only: it never loads a write layer (om-actions.js)');
+  assert.deepEqual(found, [], 'the console is read-only: only OM Service Console sends changes (om-actions.js)');
 });
 
 // Console files that no test imports. The views draw into the page, so browser tests under operations-console/ui/ and source checks exercise them,
@@ -81,6 +82,8 @@ const NO_OWN_TEST = {
   'console-map-view.js': 'the map and its KPI row: only the browser tests (operations-console/ui/map-view/) drive it',
   'console-dash-view.js': 'the Dashboard: source checks read it; operations-console/ui/dashboard/ drives every panel in the browser',
   'console-limits-view.js': 'Limits: limits-view.test.mjs reads its source; operations-console/ui/limits/ drives its components and page flows',
+  ...Object.fromEntries(CORE_STANDARD_LANGUAGE_PACKS.filter((language) => !['es', 'fr'].includes(language))
+    .map((language) => [`command-i18n-${language}.js`, 'i18n.test.mjs dynamically imports and validates every registered language pack'])),
 };
 test('every console file has a test, or is listed with a reason', () => {
   const files = MODULES.filter((f) => !f.startsWith('om-') && !['cities.js', 'geo.js'].includes(f)); // geo.js and cities.js are map data

@@ -1,0 +1,176 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbound · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<style>
+/* Inbound: the customer usually arrives with an identifier already (the number they call from, the email they chat with).
+   Start from the people waiting, matched before the agent picks up; searching is the fallback, one shortcut away. */
+.wrap{display:grid;grid-template-columns:420px minmax(0,1fr);min-height:calc(100vh - 44px)}
+.queue{background:var(--ink);color:#E6EBF1;padding:22px 0}
+.queue h1{font-size:22px;margin:0 22px 4px}
+.queue .sub{margin:0 22px 18px;color:#AEB8C6;font-size:14px}
+.queue ol{list-style:none;margin:0;padding:0}
+.item{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;text-align:left;background:transparent;border:0;border-top:1px solid rgba(255,255,255,.08);color:inherit;padding:16px 22px}
+.item:hover{background:rgba(255,255,255,.05)}
+.item[aria-current="true"]{background:#E6EBF1;color:var(--ink)}
+.ch{grid-row:span 3;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:rgba(255,255,255,.12)}
+.item[aria-current="true"] .ch{background:var(--ink);color:#fff}
+.item b{font-size:16px}
+.wait{font-weight:700;font-size:15px}
+.wait.long{color:#F5B86B}
+.item[aria-current="true"] .wait.long{color:var(--amber)}
+.item .said{grid-column:2/4;font-size:14px;color:#C9D1DC}
+.item[aria-current="true"] .said{color:var(--ink-2)}
+.state{grid-column:2/4;justify-self:start;font-size:13px;font-weight:700;border-radius:var(--r-chip);padding:2px 10px;margin-top:4px}
+.state.sure{background:#CBEDE9;color:var(--teal-ink)}
+.state.check{background:#F7DFAE;color:#6B4400}
+.state.none{background:rgba(255,255,255,.14);color:#E6EBF1}
+.item[aria-current="true"] .state.none{background:var(--sunk);color:var(--ink-2)}
+.hint{margin:18px 22px 0;color:#AEB8C6;font-size:13.5px}
+.hint kbd{font:700 12px var(--ui);border:1.5px solid rgba(255,255,255,.3);border-radius:5px;padding:1px 6px}
+/* the contact being answered */
+.detail{padding:36px 48px;max-width:860px}
+.detail h2{font-size:30px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+.detail .heard{font-size:18px;color:var(--ink-2);margin:0 0 30px}
+.who h3{font-size:17px;margin:0 0 12px}
+.why{border-left:4px solid var(--amber);background:var(--amber-wash);padding:10px 14px;border-radius:0 8px 8px 0;margin:0 0 16px;color:#5C3A00}
+.match{display:grid;grid-template-columns:56px 1fr auto;gap:4px 18px;align-items:center;border:2px solid var(--rule-2);border-radius:var(--r-hero);background:var(--surface);padding:18px 20px;margin-bottom:12px;width:100%;text-align:left}
+.match.sure{border-color:var(--teal)}
+.match .ini{width:56px;height:56px;font-size:19px;grid-row:span 2}
+.match.sure .ini{background:var(--teal)}
+.match b{font-size:20px}
+.match .on{font-size:14px;color:var(--ink-2)}
+.steps{margin:20px 0 0;padding:0 0 0 22px;display:grid;gap:12px;font-size:16px}
+.steps li::marker{font-weight:800;color:var(--teal)}
+.steps label{display:flex;gap:10px;align-items:flex-start}
+.steps input{width:20px;height:20px;accent-color:var(--teal);margin:2px 0 0}
+.steps small{display:block;color:var(--ink-3);font-size:14px}
+.take{display:flex;gap:12px;align-items:center;margin-top:24px;flex-wrap:wrap}
+.lookup{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:6px 0 18px}
+.lookup label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600;color:var(--ink-2)}
+.lookup input{border:1.5px solid var(--rule-2);border-radius:var(--r-ctl);padding:10px 12px;font-size:17px;background:var(--surface);width:200px}
+.big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1}
+/* manual search, one shortcut away */
+.palette{position:fixed;inset:0;background:rgba(28,37,51,.45);display:grid;place-items:start center;padding-top:12vh;z-index:5}
+.palette .box{width:min(640px,92vw);background:var(--surface);border-radius:var(--r-hero);box-shadow:var(--lift);overflow:hidden}
+.palette input{width:100%;border:0;border-bottom:1.5px solid var(--rule);padding:18px 20px;font-size:21px;outline:0}
+.palette p{margin:0;padding:10px 20px;color:var(--ink-2);font-size:14px}
+.palette ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow:auto}
+.palette li button{width:100%;text-align:left;border:0;background:transparent;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;gap:12px}
+.palette li button:hover,.palette li button:focus-visible{background:var(--teal-wash)}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}.detail{padding:24px 18px}}
+</style>
+</head>
+<body>
+<header id="study" class="study"></header>
+<div class="wrap">
+  <nav class="queue" aria-label="People waiting">
+    <h1>Waiting for you</h1>
+    <p class="sub" id="sub"></p>
+    <ol id="queue"></ol>
+    <p class="hint">Not in the queue? Press <kbd>Ctrl</kbd> <kbd>K</kbd> to search.</p>
+  </nav>
+  <main class="detail" id="detail"></main>
+</div>
+<div class="palette hide" id="palette" role="dialog" aria-modal="true" aria-label="Find a customer"></div>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { inbound, classify, sampleMatches, totalFor, count } from './data.js';
+frame();
+
+const $ = (s) => document.querySelector(s), started = Date.now();
+let current = inbound[0].id;
+const CH = { Phone: 'Call', Chat: 'Chat', Email: 'Mail' };
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const waited = (it) => it.waited + (Date.now() - started) / 1000;
+const stateOf = (it) => (it.matches.length === 1 && it.matches[0].sure ? ['sure', `Matched: ${it.matches[0].person.name}`]
+  : it.matches.length ? ['check', it.matches.length > 1 ? `${it.matches.length} possible customers` : 'Check before you open'] : ['none', 'Not identified yet']);
+
+function queue() {
+  mount($('#sub'), `${inbound.length} people, longest waiting ${clock(Math.max(...inbound.map(waited)))}`);
+  mount($('#queue'), inbound.map((it) => { const [k, label] = stateOf(it);
+    return h('li', h('button', { class: 'item', 'aria-current': String(it.id === current), onclick: () => { current = it.id; queue(); detail(); } },
+      h('span', { class: 'ch', 'aria-label': it.channel }, CH[it.channel]), h('b', it.from), h('span', { class: ['wait', waited(it) > 120 && 'long'], data: { wait: it.id } }, clock(waited(it))),
+      h('span', { class: 'said' }, it.said), h('span', { class: ['state', k] }, label))); }));
+}
+// Only the waiting times move: they're the one thing on the page that changes by itself.
+setInterval(() => { for (const el of document.querySelectorAll('[data-wait]')) { const it = inbound.find((x) => x.id === el.dataset.wait); el.textContent = clock(waited(it)); el.classList.toggle('long', waited(it) > 120); } }, 1000);
+
+function detail() {
+  const it = inbound.find((x) => x.id === current), [k] = stateOf(it);
+  const verb = { Phone: 'Answer', Chat: 'Accept the chat', Email: 'Reply' }[it.channel];
+  mount($('#detail'),
+    h('h2', `${{ Phone: 'Call', Chat: 'Chat', Email: 'Email' }[it.channel]} from ${it.from}`),
+    h('p', { class: 'heard' }, it.said),
+    h('section', { class: 'who' }, h('h3', k === 'sure' ? 'Who it is' : k === 'check' ? 'Who it might be' : 'Find out who it is'),
+      it.matches[0]?.why ? h('p', { class: 'why' }, it.matches[0].why) : null,
+      k === 'none' ? lookup(it) : [it.matches.map((m) => match(m, k === 'sure')), verify(it, verb)]));
+}
+const match = (m, sure) => h('div', { class: ['match', sure && 'sure'] },
+  h('div', { class: 'ini' }, m.person.name.split(' ').map((w) => w[0]).join('')), h('b', m.person.name), h('span', { class: 'chip ' + (sure ? 'teal' : 'amber') }, sure ? 'Exact match' : 'Needs checking'),
+  h('span', { class: 'on' }, `${m.person.city}, ${m.person.state}. Matched on ${m.on.toLowerCase()}.`));
+function verify(it, verb) {
+  // A sequence the agent follows, so the steps are numbered.
+  const steps = [['Ask for their billing ZIP code', 'Don’t read it out; let them say it.'], ['Ask what they last ordered', 'Or the order number they’re calling about.']];
+  const done = new Set(), go = h('a', { class: 'btn go', href: 'customer-brief.html' }, `${verb} and open their page`);
+  const sync = () => { const ok = done.size === steps.length; go.style.opacity = ok ? 1 : 0.45; go.style.pointerEvents = ok ? 'auto' : 'none'; };
+  const list = h('ol', { class: 'steps' }, steps.map(([t, s], i) => h('li', h('label', h('input', { type: 'checkbox', onchange: (e) => { e.target.checked ? done.add(i) : done.delete(i); sync(); } }), h('span', t, h('small', s))))));
+  sync();
+  return [list, h('div', { class: 'take' }, go, h('button', { class: 'btn', onclick: openPalette }, 'It’s someone else'))];
+}
+function lookup(it) {
+  const name = it.name, clues = { zip: '' };
+  const box = h('div');
+  const draw = () => {
+    const total = totalFor(name, clues), list = sampleMatches(name, clues);
+    mount(box, h('p', h('span', { class: 'big' }, count(total)), clues.zip ? ` ${total === 1 ? 'customer' : 'customers'} called ${name} in ${clues.zip}. Pick the one you’re talking to.` : ` customers are called ${name}. Ask for their ZIP code.`),
+      h('div', { class: 'lookup' }, h('label', 'ZIP code', h('input', { inputmode: 'numeric', maxlength: '5', placeholder: '78704', value: clues.zip, oninput: (e) => { clues.zip = e.target.value.trim(); draw(); box.querySelector('input').focus(); } }))),
+      total <= 25 ? list.map((p) => h('button', { class: 'match', onclick: () => { it.matches = [{ person: p, on: 'Name and ZIP code', sure: false }]; detail(); queue(); } },
+        h('div', { class: 'ini' }, p.name.split(' ').map((w) => w[0]).join('')), h('b', p.name), h('span', { class: 'chip' }, 'Choose'), h('span', { class: 'on' }, `${p.city}, ${p.state} ${p.zip}`))) : null);
+  };
+  draw();
+  return box;
+}
+
+function openPalette() {
+  const p = $('#palette'), list = h('ul'), note = h('p', 'Email, phone, order number or name.');
+  const input = h('input', { type: 'search', placeholder: 'Find a customer', 'aria-label': 'Find a customer', oninput: () => {
+    const c = classify(input.value), rows = sampleMatches(input.value).slice(0, 8);
+    note.textContent = c.kind === 'empty' ? 'Email, phone, order number or name.' : `${count(totalFor(input.value))} matches. ${c.how}`;
+    mount(list, rows.map((r) => h('li', h('button', { onclick: () => { location.href = 'customer-brief.html'; } }, h('b', r.name), h('span', { class: 'quiet' }, `${r.city}, ${r.state}`)))));
+  } });
+  mount(p, h('div', { class: 'box' }, input, note, list));
+  p.classList.remove('hide'); input.focus();
+}
+const closePalette = () => $('#palette').classList.add('hide');
+$('#palette').addEventListener('click', (e) => { if (e.target.id === 'palette') closePalette(); });
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+  if (e.key === 'Escape') closePalette();
+});
+queue(); detail();
+</script>
+</body>
+</html>

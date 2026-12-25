@@ -1,0 +1,177 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registry · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<style>
+/* Registry: for broad searches. A dense table that filters like a catalogue, with a preview so the agent can check a
+   match without leaving the list. The count by each filter is the information, so it's drawn as a bar. */
+.bar{display:flex;align-items:center;gap:16px;padding:18px 28px;background:var(--surface);border-bottom:1.5px solid var(--rule)}
+.bar input{flex:1;max-width:620px;border:2px solid var(--rule-2);border-radius:var(--r-ctl);padding:10px 14px;font-size:19px;font-weight:500;background:var(--porcelain)}
+.bar input:focus{outline:0;border-color:var(--ink);background:var(--surface)}
+.total{font-size:15px;color:var(--ink-2)}
+.total b{font-size:22px;color:var(--ink);margin-right:4px}
+.cols{display:grid;grid-template-columns:250px minmax(0,1fr) 340px;align-items:start;min-height:calc(100vh - 120px)}
+/* filters */
+.facets{padding:20px 22px;border-right:1.5px solid var(--rule)}
+.facets fieldset{border:0;margin:0 0 22px;padding:0}
+.facets legend{font-weight:700;font-size:15px;margin-bottom:8px;padding:0}
+.opt{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;padding:4px 0;font-size:15px;cursor:pointer}
+.opt input{accent-color:var(--teal);width:17px;height:17px;margin:0}
+.opt .c{font-size:13px;color:var(--ink-3)}
+.opt i{grid-column:2/4;height:4px;border-radius:2px;background:var(--sunk);position:relative;margin-top:-2px}
+.opt i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--ink-3);border-radius:2px}
+.opt:has(input:checked) i::after{background:var(--teal)}
+.opt:has(input:checked){color:var(--teal-ink);font-weight:600}
+.clear{border:0;background:none;color:var(--teal-ink);font-weight:600;padding:0}
+/* table */
+.list{min-width:0}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;border-bottom:1.5px solid var(--rule)}
+.tools select{border:1.5px solid var(--rule-2);border-radius:8px;padding:5px 8px;background:var(--surface)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--ink-3);padding:10px 14px;border-bottom:1.5px solid var(--rule)}
+td{padding:11px 14px;border-bottom:1px solid var(--rule);font-size:15px;vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--surface)}
+tbody tr[aria-selected="true"]{background:var(--teal-wash);box-shadow:inset 3px 0 0 var(--teal)}
+td b{font-size:16px}
+td .quiet{font-size:13.5px}
+td.r,th.r{text-align:right}
+.flag{color:var(--amber);font-weight:700;font-size:13.5px}
+.pager{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:14px 22px;color:var(--ink-2);font-size:14px}
+.pager button{border:1.5px solid var(--rule-2);background:var(--surface);border-radius:8px;padding:5px 12px}
+.pager button:disabled{opacity:.4;cursor:default}
+/* preview */
+.preview{position:sticky;top:0;padding:22px 24px;border-left:1.5px solid var(--rule);background:var(--surface);min-height:calc(100vh - 120px)}
+.preview h2{margin:10px 0 2px;font-size:24px;line-height:1.2}
+.preview .ini{width:52px;height:52px;font-size:18px}
+.preview dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:18px 0}
+.preview dt{font-size:13px;color:var(--ink-3)}
+.preview dd{margin:0;font-weight:700;font-size:17px}
+.preview .note{font-size:14px;color:var(--ink-2);border-left:3px solid var(--rule-2);padding:2px 0 2px 10px;margin:14px 0}
+.preview .note.warn{border-color:var(--amber);color:#6B4400}
+.keys{font-size:13px;color:var(--ink-3);margin-top:16px}
+kbd{font:600 12px var(--ui);border:1.5px solid var(--rule);border-radius:5px;padding:1px 6px;color:var(--ink-2)}
+@media (max-width:1100px){.cols{grid-template-columns:220px 1fr}.preview{display:none}}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}th:nth-child(2),td:nth-child(2),th:nth-child(4),td:nth-child(4){display:none}.bar{flex-wrap:wrap;padding:14px 18px}.facets{border-right:0;border-bottom:1.5px solid var(--rule)}}
+</style>
+</head>
+<body>
+<header id="study" class="study"></header>
+<div class="bar">
+  <input id="q" type="search" value="Jennifer Smith" autocomplete="off" spellcheck="false" aria-label="Search customers by name, email, phone or order number">
+  <span class="total" id="total" aria-live="polite"></span>
+</div>
+<div class="cols">
+  <aside class="facets" id="facets" aria-label="Filters"></aside>
+  <section class="list" aria-label="Matching customers">
+    <div class="tools"><span class="quiet" id="shown"></span>
+      <label class="quiet">Sort by <select id="sort"><option value="recent">Most recent order</option><option value="spend">Lifetime spend</option><option value="name">Name</option></select></label></div>
+    <table><thead><tr><th>Customer</th><th>Contact</th><th>Last order</th><th class="r">Orders</th><th class="r">Lifetime</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="pager" id="pager"></div>
+  </section>
+  <aside class="preview" id="preview" aria-label="Selected customer" aria-live="polite"></aside>
+</div>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { classify, sampleMatches, totalFor, count, money } from './data.js';
+frame();
+
+const PAGE = 25, $ = (s) => document.querySelector(s);
+const state = { page: 0, sel: 0, f: { state: new Set(), recency: new Set(), tier: new Set(), open: false, type: new Set() } };
+const RECENCY = [['30', 'Last 30 days', (d) => d <= 30], ['90', 'Last 90 days', (d) => d > 30 && d <= 90], ['365', 'Last year', (d) => d > 90 && d <= 365], ['old', 'Over a year ago', (d) => d > 365]];
+const mask = (email) => email.replace(/^(.)[^@]*(@.).*(\.\w+)$/, (m, a, b, c) => `${a}•••${b}•••${c}`);
+const tail = (phone) => `••• ${phone.slice(-4)}`;
+const when = (d) => (d <= 1 ? 'Yesterday' : d < 60 ? `${d} days ago` : d < 730 ? `${Math.round(d / 30)} months ago` : `${Math.round(d / 365)} years ago`);
+
+function filtered(base, skip) {
+  const f = state.f;
+  return base.filter((p) => (skip === 'state' || !f.state.size || f.state.has(p.state))
+    && (skip === 'recency' || !f.recency.size || RECENCY.some(([k, , t]) => f.recency.has(k) && t(p.lastOrder)))
+    && (skip === 'tier' || !f.tier.size || f.tier.has(p.tier || 'None'))
+    && (skip === 'type' || !f.type.size || f.type.has(p.business ? 'Business' : 'Person'))
+    && (skip === 'open' || !f.open || p.openCases || p.openExceptions));
+}
+function render() {
+  const q = $('#q').value, c = classify(q), base = sampleMatches(q), all = totalFor(q), scale = base.length ? all / base.length : 0;
+  const rows = filtered(base), est = rows.length && base.length ? Math.round(rows.length * scale) : 0, total = est <= 25 ? rows.length : est;
+  const sort = $('#sort').value;
+  rows.sort((a, b) => (sort === 'spend' ? b.spend - a.spend : sort === 'name' ? a.name.localeCompare(b.name) : a.lastOrder - b.lastOrder));
+  mount($('#total'), h('b', count(total)), total === 1 ? ' customer' : ' customers', c.kind === 'empty' ? '' : ` for “${q.trim()}”`, h('span', { class: 'quiet' }, '  found in the search index'));
+  // Filters: each option's count is what the results would be with it, given the other filters.
+  const facet = (key, label, opts) => {
+    const pool = filtered(base, key), max = Math.max(1, ...opts.map(([, , n]) => n(pool)));
+    return h('fieldset', h('legend', label), opts.map(([v, text, n]) => { const k = Math.round(n(pool) * scale);
+      return h('label', { class: 'opt' }, h('input', { type: 'checkbox', checked: state.f[key].has(v), onchange: (e) => { e.target.checked ? state.f[key].add(v) : state.f[key].delete(v); state.page = 0; state.sel = 0; render(); } }),
+        h('span', text), h('span', { class: 'c' }, count(k <= 25 ? n(pool) : k)), h('i', { style: { '--w': `${(n(pool) / max) * 100}%` } })); }));
+  };
+  const states = [...new Set(base.map((p) => p.state))].map((s) => [s, s, (pool) => pool.filter((p) => p.state === s).length]).sort((a, b) => b[2](base) - a[2](base)).slice(0, 6);
+  const tiers = ['Platinum', 'Gold', 'Silver', 'None'].map((t) => [t, t === 'None' ? 'Not a member' : t, (pool) => pool.filter((p) => (p.tier || 'None') === t).length]);
+  const anyFilter = Object.values(state.f).some((v) => (v instanceof Set ? v.size : v));
+  mount($('#facets'),
+    h('fieldset', h('legend', 'Open issues'), h('label', { class: 'opt' }, h('input', { type: 'checkbox', checked: state.f.open, onchange: (e) => { state.f.open = e.target.checked; state.page = 0; render(); } }), h('span', 'Has an open case or exception'), h('span', { class: 'c' }))),
+    facet('recency', 'Last ordered', RECENCY.map(([k, t, test]) => [k, t, (pool) => pool.filter((p) => test(p.lastOrder)).length])),
+    facet('state', 'State', states), facet('tier', 'Loyalty', tiers),
+    facet('type', 'Customer type', [['Person', 'Person', (pool) => pool.filter((p) => !p.business).length], ['Business', 'Business', (pool) => pool.filter((p) => p.business).length]]),
+    anyFilter ? h('button', { class: 'clear', onclick: () => { Object.assign(state.f, { state: new Set(), recency: new Set(), tier: new Set(), open: false, type: new Set() }); render(); } }, 'Clear filters') : null);
+  // Rows: the first page of matches. Past a few pages, filtering beats paging.
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)), page = Math.min(state.page, pages - 1), slice = rows.slice(page * PAGE, page * PAGE + PAGE);
+  state.sel = Math.min(state.sel, Math.max(0, slice.length - 1));
+  mount($('#rows'), slice.length ? slice.map((p, i) => h('tr', { 'aria-selected': String(i === state.sel), onclick: () => { state.sel = i; render(); }, ondblclick: () => open(p) },
+    h('td', h('b', p.name), h('div', { class: 'quiet' }, `${p.city}, ${p.state} ${p.zip}`)),
+    h('td', h('div', mask(p.email)), h('div', { class: 'quiet' }, tail(p.phone))),
+    h('td', when(p.lastOrder)), h('td', { class: 'r' }, count(p.orders)), h('td', { class: 'r' }, money(p.spend, 0)),
+    h('td', p.openCases || p.openExceptions ? h('span', { class: 'flag' }, 'Open issue') : ''))) : h('tr', h('td', { colspan: '6' }, h('p', 'Nobody matches these filters. Clear one, or check the spelling.'))));
+  mount($('#shown'), rows.length ? `Showing ${page * PAGE + 1}–${page * PAGE + slice.length}${total > rows.length ? ` of the first ${count(rows.length)} by relevance` : ` of ${count(rows.length)}`}` : '');
+  mount($('#pager'), h('button', { disabled: page === 0, onclick: () => { state.page = page - 1; state.sel = 0; render(); } }, 'Previous'),
+    h('span', total > 200 ? `With ${count(total)} matches, a filter gets you there faster than paging.` : `Page ${page + 1} of ${pages}`),
+    h('button', { disabled: page >= pages - 1, onclick: () => { state.page = page + 1; state.sel = 0; render(); } }, 'Next'));
+  preview(slice[state.sel]);
+}
+function preview(p) {
+  if (!p) return mount($('#preview'), h('p', { class: 'quiet' }, 'Select a customer to check them before you open their page.'));
+  mount($('#preview'), h('div', { class: 'ini' }, p.name.split(' ').map((w) => w[0]).join('')),
+    h('h2', p.name), h('div', { class: 'quiet' }, `${p.city}, ${p.state}, customer since ${p.since}`),
+    h('dl', h('div', h('dt', 'Lifetime'), h('dd', money(p.spend, 0))), h('div', h('dt', 'Orders'), h('dd', count(p.orders))),
+      h('div', h('dt', 'Last order'), h('dd', when(p.lastOrder))), h('div', h('dt', 'Loyalty'), h('dd', p.tier || 'Not a member'))),
+    p.openCases || p.openExceptions ? h('p', { class: 'note warn' }, `${p.openCases ? `${p.openCases} open case${p.openCases > 1 ? 's' : ''}` : ''}${p.openCases && p.openExceptions ? ' and ' : ''}${p.openExceptions ? 'an order exception' : ''}. They may be calling about it.`) : null,
+    h('p', { class: 'note' }, `Last contacted by ${p.lastChannel.toLowerCase()}. Confirm their ZIP code before you open their details.`),
+    h('a', { class: 'btn go', href: 'customer-horizons.html' }, `Open ${p.first}’s page`),
+    h('p', { class: 'keys' }, h('kbd', '↑'), ' ', h('kbd', '↓'), ' to move, ', h('kbd', 'Enter'), ' to open'));
+}
+const open = () => { location.href = 'customer-horizons.html'; };
+let t = null;
+$('#q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { state.page = 0; state.sel = 0; render(); }, 200); });
+$('#sort').addEventListener('change', render);
+document.addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT/.test(document.activeElement.tagName) && document.activeElement.id !== 'q') return;
+  const n = document.querySelectorAll('#rows tr[aria-selected]').length;
+  if (e.key === 'ArrowDown' && n) { e.preventDefault(); state.sel = Math.min(n - 1, state.sel + 1); render(); }
+  if (e.key === 'ArrowUp' && n) { e.preventDefault(); state.sel = Math.max(0, state.sel - 1); render(); }
+  if (e.key === 'Enter' && n) open();
+});
+render();
+</script>
+</body>
+</html>

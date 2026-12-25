@@ -41,7 +41,7 @@ test('no theme overrides a weight, so Light and Dark draw Semibold at a real 600
 
 test('--fw-display is gone: big numbers use --fw-light', () => {
   for (const p of ['../../../public/shared/ui/tokens.css', '../../../public/operations-console/index.html',
-    '../../../public/shared/design/index.html']) {
+    '../../../public/shared/design/index.html', '../../../public/service-center/index.html']) {
     assert.ok(!read(p).includes('--fw-display'), `${p} still uses --fw-display`);
   }
 });

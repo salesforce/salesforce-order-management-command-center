@@ -14,11 +14,26 @@ It is built for the people who run an Order Management org day to day. An operat
 
 Full feature reference: [`app/README.md`](app/README.md).
 
+### OM Service Console: the customer service app
+
+A separate single-page app at **`/service/`** for customer service agents. Sample data: **`/service/?demo=1`**.
+
+1. **Find the customer** with one field that recognises an email, phone, order or case number, or a name. It's built for orgs with millions of customers: emails and numbers are exact matches on indexed fields, and names and phones go to Salesforce's search index. A common name shows a count that the agent narrows with the ZIP code, city or email provider. Contact details stay masked until the agent checks two things the caller should know (billing ZIP and their last order), or skips the checks for back-office work.
+2. **Understand them** on one page, at three distances: **Right now** (open cases, exceptions and every order still in progress, with where it is and the actions that deal with it), **the last 90 days** (orders, conversations, closed cases) and **all time** (lifetime value, spend by year, loyalty, rank, returns). Every order opens on its own page with Details, Activity and Timeline, and every case, exception and conversation leads to the order it's about.
+3. **Act, with an in-screen preview first.** Order Management works out the money before anything changes, and Submit stays off until the agent confirms that preview with the customer.
+   - **Edit order:** inline (quantity, unit price, add products, ship-to, delivery method), or **reprice through the cart**, where the store prices the edited order with today's prices and promotions.
+   - **Cancel items** (the *Cancel Item* flow) and **Adjust price** (the *Discount Item* flow), with the refund and credit memo steps those flows run.
+   - **New order on behalf** of the customer (the *Order on Behalf Of* flow): store → products → priced cart → ship-to and delivery → payment (card through the store's gateway, or paid outside the app) → place.
+
+**Unlike the console, OM Service Console writes to the org.** Its writes all go through one file, `app/public/service-center/actions/om-actions.js`, which has an allowlist of calls. The console never loads it. It runs in all three modes:
+- **Local and hosted:** it signs in through the console's OAuth callback, so the External Client App needs no new URL.
+- **Inside Salesforce:** it runs as the `SOM_Service` app. The `SomServiceActions` Apex class relays the order actions, and access comes from its own permission set, `SOM_Service_Access`. See [org/service-app/README.md](org/service-app/README.md).
+
 ## Three ways to run it
 
 | Mode | How | Auth | Use it for |
 |---|---|---|---|
-| **Hosted** (GitHub Pages) | Open the live URL | OAuth 2.0 + PKCE in the browser | Sharing with anyone who can log into the org |
+| **Hosted** (GitHub Pages for Operations Console) | Open the live URL | OAuth 2.0 + PKCE in the browser | Sharing with anyone who can log into the org |
 | **Local** | `node app/server.mjs`, then open the local session URL printed in the terminal | `sf` CLI (its own `om-console` alias) | Any org you can reach with the CLI, including sandboxes |
 | **Demo share** | `node app/share.mjs`, then open http://127.0.0.1:5179 | None | Showing sample data locally. Set `SHARE_HOST` to a network interface address to share it. |
 
@@ -35,24 +50,25 @@ Open the new local session URL after restarting the server. It authorizes your b
 ## How it works
 
 ```
-app/public/operations-console/index.html ── the UI (vanilla ES modules, SVG map, no framework)
+app/public/operations-console/index.html, service/index.html ── the two UIs (vanilla ES modules, SVG map, no framework)
         │  j('/api/…')
-        ├─ local:     fetch → app/server.mjs ── sf CLI token ─────────────────────────────┐
-        ├─ hosted:    app/public/operations-console/transport/browser.js ── OAuth PKCE ───┤
-        └─ in-org:    app/public/operations-console/transport/platform.js ── session ─────┤
-                         (reads through SomConsoleRead)                                    ▼
-                 app/public/operations-console/data/core.js + app/public/shared/data/*  (every SOQL query, one copy)
-                                                                                          │
-                                                                                          ▼
+        ├─ local:     fetch → app/server.mjs ── sf CLI token ─────────────────────┐
+        ├─ hosted:    app/public/composition/browser.js ── OAuth PKCE token ───────────────┤
+        └─ in-org:    app/public/composition/platform.js ── the user's session ────────────┤
+                         (reads through SomConsoleRead, writes through SomServiceActions)
+                                                                                  ▼
+                 app/public/composition/om-core.js + om-core-<area>.js + om-reads.js  (every SOQL query, one copy)
+                                                                                  │
+                                                                                  ▼
                                                Salesforce REST API  /services/data/vXX.X
 ```
 
 [ARCHITECTURE.md](ARCHITECTURE.md) maps every module and how a request flows through them. [docs/adr/](docs/adr/README.md)
 records why it's split the way it is.
 
-- **One read model.** `operations-console/data/core.js` and the read providers it selects build every query and response, and the server, the browser and the in-org app all load them. The same URL returns the same JSON in every mode.
+- **One read model.** `om-core.js` and its area modules build every query and response, and the server, the browser and the in-org app all load them. The same URL returns the same JSON in every mode.
 - **Schema-tolerant.** Each query only selects fields the org's `describe` reports, so optional objects (Shipment, Case, OCI, custom lookups) degrade one panel instead of breaking the page.
-- **Read-only.** The only POSTs it sends are Omnichannel Inventory's `get-availability` lookup and Composite calls that bundle GET queries (so a refresh costs a handful of API calls, not dozens). A check in the shared read runtime (`readOnlyPost()` in `om-http.js`) enforces both.
+- **Read-only.** The only POSTs it sends are Omnichannel Inventory's `get-availability` lookup and Composite calls that bundle GET queries (so a refresh costs a handful of API calls, not dozens). A check in `om-core.js` enforces both. (OM Service Console, the separate customer service app, is the exception: its order actions go through `om-actions.js` only.)
 - **Blocked orgs are refused.** Every sign-in path refuses the orgs `CONFIG.blocked` lists (`app/public/shared/transport/om-config.js`, empty by default).
 - **Agentforce is the one exception.** Agentforce, bottom right (or <kbd>A</kbd>), opens a chat with Agentforce (the OM Console Assistant agent in Setup). Its questions go to the Agent API through `om-agent.js`, the only file allowed to make those calls, and the agent has read actions only. Each question carries the view's record Ids or filters, never customer names or contact details. See [org/agent/README.md](org/agent/README.md).
 
@@ -60,7 +76,7 @@ records why it's split the way it is.
 
 Run it locally first: `node app/server.mjs`, then open http://localhost:5178 (or http://localhost:5178/?demo=1 for sample data). Local mode signs in through the `sf` CLI and needs nothing set up in the org.
 
-To host the console on any static host (GitHub Pages included), or sign in from the browser, an admin sets up the org once:
+To enable browser sign-in on a hosted copy or on localhost, an admin configures the org once:
 
 1. **External Client App** (Setup → External Client App Manager):
    - OAuth on, scopes `api` and `refresh_token` (add `chatbot_api` and `sfap_api` for Agentforce)
@@ -92,15 +108,18 @@ node app/tools/shared/static-site.mjs app/artifact/site
 ```
 
 Use an empty output directory, and upload **its contents** to your host. This preserves the existing
-`/`, `/design/` and asset URLs, including when hosted under a subpath. `app/public/`
+`/`, `/service/`, `/design/` and asset URLs, including when hosted under a subpath. `app/public/`
 contains the organized sources and is not the upload directory. The command keeps your configuration,
 leaves the sources untouched and needs no internal publishing setup. Generated files stay out of Git.
+
+A hosted deployment that includes OM Service Console requires a dedicated HTTPS origin and a host
+that can set response headers. See [Hosted Service Console and payments](org/service-app/README.md#hosted-service-console-and-payments).
 
 The local server (sf CLI) also refuses the orgs in `OM_BLOCKED`: comma-separated regular expressions, matched like
 `blocked`, for example `OM_BLOCKED='@example\.com$,//example[.-]' node app/server.mjs`. A pattern that isn't valid stops the server
 from starting.
 
-The in-org app, its read-only Apex endpoint and the agent are in `org/`; each folder's README says how to deploy it. Replace `yourdomain` in their metadata with your org's My Domain first.
+The in-org apps and the Apex relays are in `org/`; each folder's README says how to deploy it. Replace `yourdomain` in their metadata with your org's My Domain first.
 
 The token is kept in `sessionStorage`, so it lasts for that browser tab only, and it's refreshed automatically. **Disconnect** revokes it. The consumer key is a public client ID, not a secret.
 
@@ -110,22 +129,17 @@ The Agentforce panel is optional. The console works fully without it. When the p
 
 **Agentforce is billed.** Each conversation uses the org's Flex Credits (or Einstein Requests in older orgs). Check what your org has, and what it has used, in Setup → Digital Wallet before you turn the panel on. When an org runs out, the panel says so and links here.
 
-An admin turns it on once per org:
+In Setup → Agentforce Agents, look for **OM Console Assistant** (`OM_Console_Assistant_Classic`). If it's absent, follow the [first-install instructions](org/agent/README.md#first-install) to deploy its Apex actions, planner bundle, and bot. If it's already installed, use [Update an existing agent](org/agent/README.md#update-an-existing-agent).
 
-1. **Turn on Agentforce** in Setup (Einstein and Agentforce Agents), if it isn't on.
-2. **Deploy the agent** from [`org/agent`](org/agent/README.md): its Apex actions and `SOM_Agent_Access`, then its topics. Its README has the commands. Deploying changes the org, so ask first if it's shared.
-3. **Activate it:** Setup → Agentforce Agents → OM Console Assistant → Activate.
-4. **Connect the app:** on the agent's Connections tab, add **Salesforce Order Management Operations Console** under API.
-5. **Grant access:** assign `SOM_Agent_Access` to each person who uses the panel.
-6. **Hosted or browser sign-in only:** add the `chatbot_api` and `sfap_api` scopes to the External Client App (see Configure), then sign in again. Local mode (sf CLI) needs no extra scope.
+After activation, [connect the API app and grant user access](org/agent/README.md#connect-the-app-and-grant-user-access). Then [verify a chat from the console](org/agent/README.md#verify-from-the-console) using an authorized user's sign-in.
 
-Reload the console; the Agentforce button shows bottom right (or press <kbd>A</kbd>). If a question fails, the panel names what's missing:
+If a question fails, the panel names what's missing:
 
 | The panel says | Fix |
 |---|---|
-| Agentforce isn't available right now | Steps 1 and 3: Agentforce is on, and the agent is active. |
-| This app isn't connected to the agent | Step 4. |
-| Sign in again to turn on Agentforce | Step 6, then sign in again. |
+| Agentforce isn't available right now | Check that Agentforce is enabled and the agent is active. |
+| This app isn't connected to the agent | Check the agent's API connection. |
+| Sign in again to turn on Agentforce | For hosted sign-in, check the app's OAuth scopes and sign in again. |
 | Agentforce has no credits left in this org | Setup → Digital Wallet: add Flex Credits, or wait for the next period. |
 
 To turn the panel off again, deactivate the agent (or don't deploy it). The button then stays hidden.
@@ -135,31 +149,32 @@ To turn the panel off again, deactivate the agent (or don't deploy it). The butt
 ```
 ARCHITECTURE.md     how the pieces fit together
 app/
-  server.mjs        local server: sf CLI auth, static files, /api/* → the read model
+  server.mjs        local server: sf CLI auth (sf-conn.mjs), static files, /api/* → om-core
   share.mjs         demo-only server (sample data, no org access)
-  node/             the Node hosts behind server.mjs and share.mjs
   public/
-    operations-console/
-      index.html    the console: its markup, styles, and the page script (loading, modes, address bar, agent)
-      console-*.js  the console's views (map, dashboard, drawers, service, limits), its shared state and its pure helpers
-      data/         the console's read providers; core.js selects them
-      transport/    hosted (browser.js) and in-org (platform.js) transports
-      geo.js        pre-projected US outline (generated)
-      cities.js     US city coordinates for the Customers map layer (hand-maintained)
-    shared/
-      data/         the read runtime, shared reads (orders, customers, org, om-reads.js) and leaf rules (om-rules.js, om-bundles.js)
-      transport/    what every transport shares: om-http.js, om-mode.js, om-config.js, om-graphql.js, om-meter.js
-      agent/        the Agentforce panel and the Agent API calls behind it (om-agent.js)
-      ui/tokens.css design tokens
-      design/       the design tokens page
-    *.js            compatibility entry points that re-export the modules above
+    index.html      the console: its markup, styles, and the page script (loading, modes, address bar, agent)
+    console-*.js    the console's views (map, dashboard, drawers, service, limits), its shared state and its pure helpers
+    om-core.js      the read model's base: read-only guard, /composite batching, describe, pick, the route table
+    om-core-*.js    the read model's areas (console, dashboard, service, cs, find, records, facts, commerce, org)
+    om-reads.js     reads: fixed query sets at /api/read/<name>, shared with skills built on them
+    om-rules.js     rules the page, the write gate and the Apex relay share (policies, customer fields, status rules)
+    om-config.js    this deployment's settings: the hosted sign-in's consumer key and org, and the orgs it refuses
+    om-http.js      what every transport shares: the blocked-org check, timeouts, the read-only POST check
+    om-mode.js      which mode a page runs in: demo, local, hosted or in-org
+    om-browser.js   hosted mode: PKCE login, token refresh, runs om-core in the page
+    om-platform.js  in-org mode: runs om-core over the read-only Apex endpoint and GraphQL
+    om-actions*.js  OM Service Console's write layer: the allowlisted order actions (never loaded by the console)
+    om-agent.js     the Agent API calls behind the Agentforce panel
+    service/        OM Service Console, the customer service app (routes.js, ui.js, the screens, the panels, demo.js)
+    tokens.css      design tokens for both apps
+    geo.js          pre-projected US outline (generated)
+    cities.js       US city coordinates for the Customers map layer (hand-maintained)
   test/             node --test suites, the fake org, the fake DOM, the Apex source reader
-  tools/            builds (edit view, live artifact, in-org bundles, static site), the map outline, the a11y audit
-org/                Salesforce metadata: the in-org console app, its read-only Apex, the Order Management app, the agent
+  tools/            builds (edit view, live artifact, in-org bundles), the map outline, the a11y audit
+org/                Salesforce metadata: the in-org apps, the Apex relays, the policies, the agent
 docs/
-  operations-console/  changing and customizing the console, its interfaces, the live artifact
-  shared/           design tokens, the agent's model, Apex limits, what the org does in-org
   adr/              architecture decision records
+  gotchas/          what the org does, by area, found the hard way
 ```
 
 ## Testing

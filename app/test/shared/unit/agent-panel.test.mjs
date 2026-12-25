@@ -83,7 +83,7 @@ test('the row shows who the context is, then what is on screen, then its details
   const som = { view: 'som', fields: { Account: A, screen: 'order-details' }, label: 'Order 00035908 · Approved · Cancel items open', who: ' Avery  Chen ' };
   assert.deepEqual(contextParts(som), { who: 'Avery Chen', parts: ['Order 00035908', 'Approved', 'Cancel items open'] });
   assert.equal(contextLabel(som), 'Avery Chen · Order 00035908 · Approved · Cancel items open');
-  // The som view names no one before anyone is open; the console's views name themselves.
+  // Before anyone is open, OM Service Console names no one; the console's views name themselves.
   assert.deepEqual(contextParts({ view: 'som', fields: { screen: 'find' }, label: 'Find a customer' }), { who: '', parts: ['Find a customer'] });
   assert.deepEqual(contextParts({ view: 'console', fields: { range: '90d' } }), { who: 'Operations Console', parts: ['range 90d'] });
   assert.equal(contextParts({ view: 'nope', fields: {} }), null);
@@ -470,4 +470,8 @@ test('setup errors link to the README section that exists, and each has its own 
   const headings = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8').match(/^#+ .+$/gm).map((h) => h.replace(/^#+ /, '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-'));
   assert.ok(headings.includes(anchor), `README has no heading for #${anchor}`);
   for (const k of SETUP_KINDS) assert.match(src, new RegExp(`^  ${k}: `, 'm'), `ERRORS.${k}`);
+  // OM Service Console passes its own words for every one of them.
+  const svc = readFileSync(new URL('../../../public/service-center/agent.js', import.meta.url), 'utf8');
+  for (const k of SETUP_KINDS) assert.match(svc, new RegExp(`${k}: t\\('agent\\.panel\\.err\\.${k}'\\)`), `service errors.${k}`);
+  assert.match(svc, /setup: t\('agent\.panel\.setup'\)/);
 });

@@ -26,10 +26,12 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { sourcePath, deploymentName, canonicalDocument, PUBLIC_SOURCES, APP_URL, legacyModule } from '../../public/source-layout.js';
 import { connectionChanged, createConn } from './sf-conn.mjs';
 import { createLocalSession } from './local-session.mjs';
+import { SERVICE_DOCUMENT_HEADERS } from './service-security.mjs';
 import { createAgent, agentMessage } from '../../public/shared/agent/om-agent.js';
 import { errorBody } from '../../public/shared/transport/om-http.js';
 import { createMeter } from '../../public/shared/transport/om-meter.js';
 
+const FONT_TYPE = 'font/woff2';
 const LOGIN_URLS = { production: 'https://login.salesforce.com', sandbox: 'https://test.salesforce.com' };
 export function loginArguments(env, customUrl, alias) {
   let url = Object.hasOwn(LOGIN_URLS, env) ? LOGIN_URLS[env] : null;
@@ -261,7 +263,7 @@ function serveProfile(res, u, asset) {
 async function serveCanonical(res, u, asset) {
   if (Object.values(PUBLIC_SOURCES).includes(asset)) {
     if (asset.endsWith('.html')) { res.writeHead(307, { Location: '/' + deploymentName(asset) + u.search }); return res.end(); }
-    const type = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8' }[asset.split('.').at(-1)];
+    const type = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', txt: 'text/plain; charset=utf-8', woff2: FONT_TYPE }[asset.split('.').at(-1)];
     if (type) {
       const body = await readPublic(asset);
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': ['geo.js', 'world.js', 'cities.js'].includes(asset.split('/').at(-1)) ? 'max-age=86400' : 'no-store' });
@@ -273,14 +275,16 @@ async function serveServiceAssets(res, u) {
   // Service Console, the customer service app, is its own page under /service/ and shares the modules above it.
   if (u.pathname === '/service') { res.writeHead(301, { Location: '/service/' + u.search }); return res.end(); }
   if (u.pathname === '/service/' || u.pathname === '/service/index.html') {
+    for (const [name, value] of Object.entries(SERVICE_DOCUMENT_HEADERS)) res.setHeader(name, value);
     return send(res, 200, await readPublic('service/index.html', 'utf8'), 'text/html; charset=utf-8');
   }
   // The design study (service/designs/) is a set of static prototypes with sample data only.
   if (u.pathname === '/service/designs') { res.writeHead(301, { Location: '/service/designs/' }); return res.end(); }
-  const sv = u.pathname.match(/^\/service\/((?:designs\/)?(?:[\w-]+\.(js|css|html))?)$/);
+  const sv = u.pathname.match(/^\/service\/((?:designs\/)?(?:[\w-]+\.(js|css|html|woff2|txt))?)$/);
   if (sv && sv[1] && (sv[1].startsWith('designs/') || sv[2] !== 'html')) {
-    const name = sv[1].endsWith('/') ? `${sv[1]}index.html` : sv[1], type = { js: 'text/javascript', css: 'text/css', html: 'text/html' }[sv[2] || 'html'];
-    try { const body = await readPublic('service/' + name); res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }); return res.end(body); }
+    const name = sv[1].endsWith('/') ? `${sv[1]}index.html` : sv[1];
+    const type = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', txt: 'text/plain; charset=utf-8', woff2: FONT_TYPE }[sv[2] || 'html'];
+    try { const body = await readPublic('service/' + name); res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }); return res.end(body); }
     catch { return send(res, 404, { error: 'Not found' }); }
   }
 }

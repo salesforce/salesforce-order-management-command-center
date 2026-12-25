@@ -3673,12 +3673,694 @@
       }
     },
     {
+      "url": "/api/cs/record/OrderSummary/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Order not found",
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/query?q=SELECT Id, OrderNumber, Status, AccountId, OrderedDate, GrandTotalAmount FROM OrderSummary WHERE Id = '0Or000000000001'"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/bundle/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "parts": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ProductRelatedComponent/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/find?q=avery",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "kind": "name",
+          "via": "prefix",
+          "total": 0,
+          "more": false,
+          "rows": [],
+          "unused": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Contact/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/search?q=FIND%20%7Bavery*%7D%20IN%20NAME%20FIELDS%20RETURNING%20Account(Id%20WHERE%20Id%20!%3D%20null%20LIMIT%20201)%2C%20Contact(AccountId%2C%20Name%2C%20Email%20WHERE%20AccountId%20!%3D%20null%20LIMIT%20201)"
+          },
+          {
+            "path": "/query?q=SELECT Id FROM Account WHERE (Name LIKE 'avery%') LIMIT 201"
+          },
+          {
+            "path": "/query?q=SELECT AccountId, Name, Email FROM Contact WHERE AccountId != null AND (Name LIKE 'avery%') LIMIT 201"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/find?recent=1",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "kind": "empty",
+          "via": null,
+          "total": 0,
+          "more": false,
+          "rows": [],
+          "unused": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Contact/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/customer-form",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "canCreate": true,
+          "person": null,
+          "business": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/RecordType/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/me?username=test@example.com",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "language": null,
+          "locale": null,
+          "timeZone": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/User/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/me?username=bad%20user",
+      "mode": "normal",
+      "expected": {
+        "code": 400,
+        "error": "Bad username",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/duplicates?name=Avery",
+      "mode": "normal",
+      "expected": {
+        "code": 400,
+        "error": "Bad input",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/stores?account=001000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "available": false,
+          "stores": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/WebStore/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/products?q=shirt&store=0ZE000000000001&account=001000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "source": "search",
+          "list": [],
+          "total": 0
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products?searchTerm=shirt&effectiveAccountId=001000000000001&page=0&pageSize=12"
+          },
+          {
+            "path": "/query?q=SELECT Id, Type FROM WebStore WHERE Id = '0ZE000000000001'"
+          },
+          {
+            "path": "/sobjects/Product2/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/placed?ref=ref-123",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "order": null,
+          "summary": null
+        },
+        "calls": [
+          {
+            "path": "/query?q=SELECT Id, OrderNumber, Status, OrderReferenceNumber FROM Order WHERE OrderReferenceNumber = 'ref-123' LIMIT 1"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/availability?store=0ZE000000000001&skus=sku-1",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "available": false,
+          "note": "Omnichannel Inventory isn’t set up in this org."
+        },
+        "calls": [
+          {
+            "path": "/sobjects/LocationGroup/describe"
+          },
+          {
+            "path": "/sobjects/WebStoreInventorySource/describe"
+          },
+          {
+            "path": "/sobjects/DeliveryEstimationSetup/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/product/01t000000000001?store=0ZE000000000001&account=001000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "id": "01t000000000001",
+          "name": null,
+          "sku": null,
+          "kind": null,
+          "parentName": null,
+          "description": null,
+          "image": null,
+          "imageAlt": null,
+          "rule": null,
+          "price": {
+            "unit": null,
+            "list": null,
+            "currency": null
+          },
+          "options": [],
+          "variants": []
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products/01t000000000001?effectiveAccountId=001000000000001"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/ordered-products?limit=2",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "products": []
+        },
+        "calls": [
+          {
+            "path": "/query?q=SELECT Product2Id, Product2.Name, OrderSummary.SalesStoreId, OrderSummary.SalesStore.Name, OrderSummary.AccountId FROM OrderItemSummary WHERE TypeCode = 'Product' AND Product2Id != null AND OrderSummary.SalesStoreId != null ORDER BY CreatedDate DESC LIMIT 2"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/ordered-products?limit=2001",
+      "mode": "normal",
+      "expected": {
+        "code": 400,
+        "error": "Bad limit",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/picture/01t000000000001?store=0ZE000000000001&account=001000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "image": null,
+          "alt": null,
+          "from": null,
+          "direct": false,
+          "saved": null
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products/01t000000000001?effectiveAccountId=001000000000001&excludePrices=true"
+          },
+          {
+            "path": "/sobjects/Product2/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/estimates?methods=bad",
+      "mode": "normal",
+      "expected": {
+        "code": 400,
+        "error": "Bad Id",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/delivery/0Or000000000001?methods=bad",
+      "mode": "normal",
+      "expected": {
+        "code": 400,
+        "error": "Bad input",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/similar/0Or000000000001?store=0ZE000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "store": {
+            "id": "0ZE000000000001",
+            "name": null
+          },
+          "bought": [],
+          "suggestions": [],
+          "note": "This customer hasn’t bought anything yet."
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/ProductCategoryProduct/describe"
+          },
+          {
+            "path": "/query?q=SELECT Product2Id, Product2.Name, Product2.StockKeepingUnit, Product2.Family, QuantityOrdered FROM OrderItemSummary WHERE OrderSummary.AccountId = '0Or000000000001' AND TypeCode = 'Product' ORDER BY CreatedDate DESC LIMIT 200"
+          },
+          {
+            "path": "/query?q=SELECT Id, Name FROM WebStore WHERE Id = '0ZE000000000001'"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/pickup?account=001000000000001&skus=sku-1:1",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "stores": [],
+          "from": null,
+          "radius": 25,
+          "unit": "km",
+          "country": null,
+          "setup": null,
+          "note": null,
+          "needPostal": true,
+          "needCountry": false
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/sobjects/ContactPointAddress/describe"
+          },
+          {
+            "path": "/sobjects/Account/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/addresses/001000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Account not found",
+        "calls": [
+          {
+            "path": "/sobjects/ContactPointAddress/describe"
+          },
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/query?q=SELECT Id, Name, BillingCity, BillingState, PersonEmail, Phone FROM Account WHERE Id = '001000000000001'"
+          },
+          {
+            "path": "/query?q=SELECT Id, DeliverToName, DeliverToCity, DeliverToState, OrderSummary.AccountId FROM OrderDeliveryGroupSummary WHERE OrderSummary.AccountId = '001000000000001' ORDER BY CreatedDate DESC LIMIT 10"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/cart/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Carts are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/WebCart/describe"
+          },
+          {
+            "path": "/sobjects/CartItem/describe"
+          },
+          {
+            "path": "/sobjects/CartDeliveryGroup/describe"
+          }
+        ]
+      }
+    },
+    {
       "url": "/api/no-such-route",
       "mode": "normal",
       "expected": {
         "code": 404,
         "error": "Not found",
         "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/conversations/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Account not found",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Case/describe"
+          },
+          {
+            "path": "/sobjects/LiveChatTranscript/describe"
+          },
+          {
+            "path": "/sobjects/MessagingSession/describe"
+          },
+          {
+            "path": "/sobjects/EmailMessage/describe"
+          },
+          {
+            "path": "/sobjects/VoiceCall/describe"
+          },
+          {
+            "path": "/query?q=SELECT Id, PersonContactId FROM Account WHERE Id = '0Or000000000001'"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/order/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Order Summary not found",
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderPaymentSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemSummaryChange/describe"
+          },
+          {
+            "path": "/sobjects/FulfillmentOrder/describe"
+          },
+          {
+            "path": "/sobjects/FulfillmentOrderLineItem/describe"
+          },
+          {
+            "path": "/sobjects/ReturnOrder/describe"
+          },
+          {
+            "path": "/sobjects/ReturnOrderLineItem/describe"
+          },
+          {
+            "path": "/sobjects/Location/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemTaxLineItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemAdjustmentLineSummary/describe"
+          },
+          {
+            "path": "/sobjects/CreditMemo/describe"
+          },
+          {
+            "path": "/sobjects/PaymentCredit/describe"
+          },
+          {
+            "path": "/sobjects/Shipment/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryMethod/describe"
+          },
+          {
+            "path": "/query?q=SELECT Id, OrderNumber, Status, OrderedDate, CreatedDate, AccountId, Account.Name, GrandTotalAmount, BillingEmailAddress, BillingCity, BillingState FROM OrderSummary WHERE Id = '0Or000000000001'"
+          },
+          {
+            "path": "/query?q=SELECT Id, Name, ProductCode, Product2Id, Product2.Name, Product2.StockKeepingUnit, TypeCode, Status, QuantityOrdered, QuantityCanceled, QuantityFulfilled, QuantityReturned, TotalPrice FROM OrderItemSummary WHERE OrderSummaryId = '0Or000000000001' ORDER BY Id LIMIT 2000"
+          },
+          {
+            "path": "/query?q=SELECT Id, DeliverToName, DeliverToCity, DeliverToState, OrderDeliveryMethodId, OrderDeliveryMethod.Name FROM OrderDeliveryGroupSummary WHERE OrderSummaryId = '0Or000000000001' LIMIT 20"
+          },
+          {
+            "path": "/query?q=SELECT Id, Name FROM OrderDeliveryMethod WHERE IsActive = true ORDER BY Name LIMIT 50"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/cases/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Account not found",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/query?q=SELECT Id, PersonContactId FROM Account WHERE Id = '0Or000000000001'"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/exceptions/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "groups": [
+            {
+              "order": {
+                "number": null
+              },
+              "category": null,
+              "status": "Open",
+              "open": false,
+              "count": 3,
+              "severity": null,
+              "priority": null,
+              "message": null,
+              "description": null,
+              "rows": []
+            }
+          ],
+          "open": 0,
+          "total": 3,
+          "truncated": false,
+          "at": "2026-11-05T12:00:00.000Z"
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ProcessException/describe"
+          },
+          {
+            "path": "/query?q=SELECT OrderSummaryId o, OrderSummary.OrderNumber n, Category k, Status s, COUNT(Id) c, MAX(CreatedDate) l FROM ProcessException WHERE OrderSummary.AccountId = '0Or000000000001' AND CreatedDate = LAST_N_DAYS:365 GROUP BY OrderSummaryId, OrderSummary.OrderNumber, Category, Status ORDER BY MAX(CreatedDate) DESC LIMIT 200"
+          },
+          {
+            "path": "/query?q=SELECT Id, ProcessExceptionNumber, Category, Status, Severity, Priority, Message, CreatedDate, OrderSummaryId, OrderSummary.OrderNumber, CaseId, Case.CaseNumber, Owner.Name FROM ProcessException WHERE OrderSummary.AccountId = '0Or000000000001' AND CreatedDate = LAST_N_DAYS:365 ORDER BY CreatedDate DESC LIMIT 200"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/years/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "years": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/query?q=SELECT CALENDAR_YEAR(OrderedDate) y, COUNT(Id) n, SUM(GrandTotalAmount) a FROM OrderSummary WHERE AccountId = '0Or000000000001' AND Status NOT IN ('Canceled', 'Cancelled') GROUP BY CALENDAR_YEAR(OrderedDate) ORDER BY CALENDAR_YEAR(OrderedDate)"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/routing/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "routing": null,
+          "note": "It was assigned by hand, or routed before the org explained routing."
+        },
+        "calls": [
+          {
+            "path": "/commerce/fulfillment/fulfillment-orders/0Or000000000001/routing-explanation"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/chat/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Chat not found",
+        "calls": [
+          {
+            "path": "/sobjects/LiveChatTranscript/describe"
+          },
+          {
+            "path": "/query?q=SELECT Id, Name, Status, StartTime, EndTime, ChatDuration, CreatedDate, Owner.Name, CaseId, Case.CaseNumber, Body FROM LiveChatTranscript WHERE Id = '0Or000000000001'"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/messaging/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 200,
+        "body": {
+          "entries": null,
+          "note": "Messaging transcripts are not available in this org"
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ConversationEntry/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/email/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Email is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/EmailMessage/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/case/0Or000000000001",
+      "mode": "normal",
+      "expected": {
+        "code": 404,
+        "error": "Case not found",
+        "calls": [
+          {
+            "path": "/sobjects/Case/describe"
+          },
+          {
+            "path": "/sobjects/CaseComment/describe"
+          },
+          {
+            "path": "/query?q=SELECT Id, CaseNumber, Subject, Status, CreatedDate FROM Case WHERE Id = '0Or000000000001'"
+          }
+        ]
       }
     },
     {
@@ -6152,12 +6834,604 @@
       }
     },
     {
+      "url": "/api/cs/record/OrderSummary/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Order records are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/bundle/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "parts": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ProductRelatedComponent/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/find?q=avery",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Contact/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/find?recent=1",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Contact/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/customer-form",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "canCreate": false,
+          "person": null,
+          "business": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/me?username=test@example.com",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "language": null,
+          "locale": null,
+          "timeZone": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/User/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/me?username=bad%20user",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 400,
+        "error": "Bad username",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/duplicates?name=Avery",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 400,
+        "error": "Bad input",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/stores?account=001000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "available": false,
+          "stores": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/WebStore/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/products?q=shirt&store=0ZE000000000001&account=001000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "source": "search",
+          "list": [],
+          "total": 0
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products?searchTerm=shirt&effectiveAccountId=001000000000001&page=0&pageSize=12"
+          },
+          {
+            "path": "/query?q=SELECT Id, Type FROM WebStore WHERE Id = '0ZE000000000001'"
+          },
+          {
+            "path": "/sobjects/Product2/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/placed?ref=ref-123",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "order": null,
+          "summary": null
+        },
+        "calls": [
+          {
+            "path": "/query?q=SELECT Id, OrderNumber, Status, OrderReferenceNumber FROM Order WHERE OrderReferenceNumber = 'ref-123' LIMIT 1"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/availability?store=0ZE000000000001&skus=sku-1",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "available": false,
+          "note": "Omnichannel Inventory isn’t set up in this org."
+        },
+        "calls": [
+          {
+            "path": "/sobjects/LocationGroup/describe"
+          },
+          {
+            "path": "/sobjects/WebStoreInventorySource/describe"
+          },
+          {
+            "path": "/sobjects/DeliveryEstimationSetup/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/product/01t000000000001?store=0ZE000000000001&account=001000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "id": "01t000000000001",
+          "name": null,
+          "sku": null,
+          "kind": null,
+          "parentName": null,
+          "description": null,
+          "image": null,
+          "imageAlt": null,
+          "rule": null,
+          "price": {
+            "unit": null,
+            "list": null,
+            "currency": null
+          },
+          "options": [],
+          "variants": []
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products/01t000000000001?effectiveAccountId=001000000000001"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/ordered-products?limit=2",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "products": []
+        },
+        "calls": [
+          {
+            "path": "/query?q=SELECT Product2Id, Product2.Name, OrderSummary.SalesStoreId, OrderSummary.SalesStore.Name, OrderSummary.AccountId FROM OrderItemSummary WHERE TypeCode = 'Product' AND Product2Id != null AND OrderSummary.SalesStoreId != null ORDER BY CreatedDate DESC LIMIT 2"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/ordered-products?limit=2001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 400,
+        "error": "Bad limit",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/picture/01t000000000001?store=0ZE000000000001&account=001000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "image": null,
+          "alt": null,
+          "from": null,
+          "direct": false,
+          "saved": null
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products/01t000000000001?effectiveAccountId=001000000000001&excludePrices=true"
+          },
+          {
+            "path": "/sobjects/Product2/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/estimates?methods=bad",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 400,
+        "error": "Bad Id",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/delivery/0Or000000000001?methods=bad",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 400,
+        "error": "Bad input",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/similar/0Or000000000001?store=0ZE000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "store": null,
+          "bought": [],
+          "suggestions": [],
+          "note": "This org’s order lines can’t be read."
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/ProductCategoryProduct/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/pickup?account=001000000000001&skus=sku-1:1",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "stores": [],
+          "from": null,
+          "radius": 25,
+          "unit": "km",
+          "country": null,
+          "setup": null,
+          "note": null,
+          "needPostal": true,
+          "needCountry": false
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/sobjects/ContactPointAddress/describe"
+          },
+          {
+            "path": "/sobjects/Account/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/addresses/001000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Account not found",
+        "calls": [
+          {
+            "path": "/sobjects/ContactPointAddress/describe"
+          },
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/query?q=SELECT  FROM Account WHERE Id = '001000000000001'"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/cart/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Carts are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/WebCart/describe"
+          },
+          {
+            "path": "/sobjects/CartItem/describe"
+          },
+          {
+            "path": "/sobjects/CartDeliveryGroup/describe"
+          }
+        ]
+      }
+    },
+    {
       "url": "/api/no-such-route",
       "mode": "missing-objects",
       "expected": {
         "code": 404,
         "error": "Not found",
         "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/conversations/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Case/describe"
+          },
+          {
+            "path": "/sobjects/LiveChatTranscript/describe"
+          },
+          {
+            "path": "/sobjects/MessagingSession/describe"
+          },
+          {
+            "path": "/sobjects/EmailMessage/describe"
+          },
+          {
+            "path": "/sobjects/VoiceCall/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/order/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Order Summaries are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderPaymentSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemSummaryChange/describe"
+          },
+          {
+            "path": "/sobjects/FulfillmentOrder/describe"
+          },
+          {
+            "path": "/sobjects/FulfillmentOrderLineItem/describe"
+          },
+          {
+            "path": "/sobjects/ReturnOrder/describe"
+          },
+          {
+            "path": "/sobjects/ReturnOrderLineItem/describe"
+          },
+          {
+            "path": "/sobjects/Location/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemTaxLineItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemAdjustmentLineSummary/describe"
+          },
+          {
+            "path": "/sobjects/CreditMemo/describe"
+          },
+          {
+            "path": "/sobjects/PaymentCredit/describe"
+          },
+          {
+            "path": "/sobjects/Shipment/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryMethod/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/cases/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/exceptions/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "groups": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ProcessException/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/years/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "years": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/routing/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "routing": null,
+          "note": "It was assigned by hand, or routed before the org explained routing."
+        },
+        "calls": [
+          {
+            "path": "/commerce/fulfillment/fulfillment-orders/0Or000000000001/routing-explanation"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/chat/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Chat transcripts are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/LiveChatTranscript/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/messaging/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 200,
+        "body": {
+          "entries": null,
+          "note": "Messaging transcripts are not available in this org"
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ConversationEntry/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/email/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Email is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/EmailMessage/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/case/0Or000000000001",
+      "mode": "missing-objects",
+      "expected": {
+        "code": 404,
+        "error": "Case not found",
+        "calls": [
+          {
+            "path": "/sobjects/Case/describe"
+          },
+          {
+            "path": "/sobjects/CaseComment/describe"
+          },
+          {
+            "path": "/query?q=SELECT  FROM Case WHERE Id = '0Or000000000001'"
+          }
+        ]
       }
     },
     {
@@ -8131,12 +9405,584 @@
       }
     },
     {
+      "url": "/api/cs/record/OrderSummary/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 500,
+        "error": "Couldn't read OrderSummary's fields; try again",
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/bundle/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "parts": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ProductRelatedComponent/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/find?q=avery",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Contact/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/find?recent=1",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Contact/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/customer-form",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "canCreate": false,
+          "person": null,
+          "business": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/me?username=test@example.com",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "language": null,
+          "locale": null,
+          "timeZone": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/User/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/me?username=bad%20user",
+      "mode": "expired",
+      "expected": {
+        "code": 400,
+        "error": "Bad username",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/duplicates?name=Avery",
+      "mode": "expired",
+      "expected": {
+        "code": 400,
+        "error": "Bad input",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/stores?account=001000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "available": false,
+          "stores": []
+        },
+        "calls": [
+          {
+            "path": "/sobjects/WebStore/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/products?q=shirt&store=0ZE000000000001&account=001000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "list": [],
+          "source": "standard"
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products?searchTerm=shirt&effectiveAccountId=001000000000001&page=0&pageSize=12"
+          },
+          {
+            "path": "/query?q=SELECT Pricebook2Id FROM WebStorePricebook WHERE WebStoreId = '0ZE000000000001' AND IsActive = true"
+          },
+          {
+            "path": "/query?q=SELECT Id FROM Pricebook2 WHERE IsStandard = true LIMIT 1"
+          },
+          {
+            "path": "/sobjects/PricebookEntry/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/placed?ref=ref-123",
+      "mode": "expired",
+      "expected": {
+        "code": 401,
+        "error": "Session expired",
+        "calls": [
+          {
+            "path": "/query?q=SELECT Id, OrderNumber, Status, OrderReferenceNumber FROM Order WHERE OrderReferenceNumber = 'ref-123' LIMIT 1"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/availability?store=0ZE000000000001&skus=sku-1",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "available": false,
+          "note": "Omnichannel Inventory isn’t set up in this org."
+        },
+        "calls": [
+          {
+            "path": "/sobjects/LocationGroup/describe"
+          },
+          {
+            "path": "/sobjects/WebStoreInventorySource/describe"
+          },
+          {
+            "path": "/sobjects/DeliveryEstimationSetup/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/product/01t000000000001?store=0ZE000000000001&account=001000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 401,
+        "error": "Session expired",
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products/01t000000000001?effectiveAccountId=001000000000001"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/ordered-products?limit=2",
+      "mode": "expired",
+      "expected": {
+        "code": 401,
+        "error": "Session expired",
+        "calls": [
+          {
+            "path": "/query?q=SELECT Product2Id, Product2.Name, OrderSummary.SalesStoreId, OrderSummary.SalesStore.Name, OrderSummary.AccountId FROM OrderItemSummary WHERE TypeCode = 'Product' AND Product2Id != null AND OrderSummary.SalesStoreId != null ORDER BY CreatedDate DESC LIMIT 2"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/ordered-products?limit=2001",
+      "mode": "expired",
+      "expected": {
+        "code": 400,
+        "error": "Bad limit",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/picture/01t000000000001?store=0ZE000000000001&account=001000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "image": null,
+          "alt": null,
+          "from": null,
+          "direct": false,
+          "saved": null
+        },
+        "calls": [
+          {
+            "path": "/commerce/order-management/webstores/0ZE000000000001/products/01t000000000001?effectiveAccountId=001000000000001&excludePrices=true"
+          },
+          {
+            "path": "/sobjects/Product2/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/estimates?methods=bad",
+      "mode": "expired",
+      "expected": {
+        "code": 400,
+        "error": "Bad Id",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/delivery/0Or000000000001?methods=bad",
+      "mode": "expired",
+      "expected": {
+        "code": 400,
+        "error": "Bad input",
+        "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/similar/0Or000000000001?store=0ZE000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "store": null,
+          "bought": [],
+          "suggestions": [],
+          "note": "This org’s order lines can’t be read."
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/ProductCategoryProduct/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/pickup?account=001000000000001&skus=sku-1:1",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "stores": [],
+          "from": null,
+          "radius": 25,
+          "unit": "km",
+          "country": null,
+          "setup": null,
+          "note": null,
+          "needPostal": true,
+          "needCountry": false
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/sobjects/ContactPointAddress/describe"
+          },
+          {
+            "path": "/sobjects/Account/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/addresses/001000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 401,
+        "error": "Session expired",
+        "calls": [
+          {
+            "path": "/sobjects/ContactPointAddress/describe"
+          },
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/query?q=SELECT  FROM Account WHERE Id = '001000000000001'"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/cart/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Carts are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/WebCart/describe"
+          },
+          {
+            "path": "/sobjects/CartItem/describe"
+          },
+          {
+            "path": "/sobjects/CartDeliveryGroup/describe"
+          }
+        ]
+      }
+    },
+    {
       "url": "/api/no-such-route",
       "mode": "expired",
       "expected": {
         "code": 404,
         "error": "Not found",
         "calls": []
+      }
+    },
+    {
+      "url": "/api/cs/conversations/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/Case/describe"
+          },
+          {
+            "path": "/sobjects/LiveChatTranscript/describe"
+          },
+          {
+            "path": "/sobjects/MessagingSession/describe"
+          },
+          {
+            "path": "/sobjects/EmailMessage/describe"
+          },
+          {
+            "path": "/sobjects/VoiceCall/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/order/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Order Summaries are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryGroupSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderPaymentSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemSummaryChange/describe"
+          },
+          {
+            "path": "/sobjects/FulfillmentOrder/describe"
+          },
+          {
+            "path": "/sobjects/FulfillmentOrderLineItem/describe"
+          },
+          {
+            "path": "/sobjects/ReturnOrder/describe"
+          },
+          {
+            "path": "/sobjects/ReturnOrderLineItem/describe"
+          },
+          {
+            "path": "/sobjects/Location/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemTaxLineItemSummary/describe"
+          },
+          {
+            "path": "/sobjects/OrderItemAdjustmentLineSummary/describe"
+          },
+          {
+            "path": "/sobjects/CreditMemo/describe"
+          },
+          {
+            "path": "/sobjects/PaymentCredit/describe"
+          },
+          {
+            "path": "/sobjects/Shipment/describe"
+          },
+          {
+            "path": "/sobjects/OrderDeliveryMethod/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/cases/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Account is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/Account/describe"
+          },
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/exceptions/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "groups": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ProcessException/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/years/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "years": null
+        },
+        "calls": [
+          {
+            "path": "/sobjects/OrderSummary/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/routing/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "routing": null,
+          "note": "Session expired"
+        },
+        "calls": [
+          {
+            "path": "/commerce/fulfillment/fulfillment-orders/0Or000000000001/routing-explanation"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/chat/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Chat transcripts are not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/LiveChatTranscript/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/messaging/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 200,
+        "body": {
+          "entries": null,
+          "note": "Messaging transcripts are not available in this org"
+        },
+        "calls": [
+          {
+            "path": "/sobjects/ConversationEntry/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/email/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 404,
+        "error": "Email is not available in this org",
+        "calls": [
+          {
+            "path": "/sobjects/EmailMessage/describe"
+          }
+        ]
+      }
+    },
+    {
+      "url": "/api/cs/conversation/case/0Or000000000001",
+      "mode": "expired",
+      "expected": {
+        "code": 401,
+        "error": "Session expired",
+        "calls": [
+          {
+            "path": "/sobjects/Case/describe"
+          },
+          {
+            "path": "/sobjects/CaseComment/describe"
+          },
+          {
+            "path": "/query?q=SELECT  FROM Case WHERE Id = '0Or000000000001'"
+          }
+        ]
       }
     },
     {

@@ -1,0 +1,30 @@
+{
+  "records": [
+    {
+      "attributes": {
+        "type": "SOM_Return_Policy__c",
+        "referenceId": "ret30"
+      },
+      "Name": "Standard returns: 30 days",
+      "Return_Window_Days__c": 30,
+      "Active__c": true,
+      "Default__c": true,
+      "Enforcement__c": "Block",
+      "Description__c": "Items can be returned within 30 days of delivery.",
+      "Return_Window_Starts__c": "Delivery"
+    },
+    {
+      "attributes": {
+        "type": "SOM_Return_Policy__c",
+        "referenceId": "ret60"
+      },
+      "Name": "Extended returns: 60 days",
+      "Return_Window_Days__c": 60,
+      "Active__c": true,
+      "Default__c": false,
+      "Enforcement__c": "Warn",
+      "Description__c": "Items can be returned within 60 days of delivery. Past that, a supervisor can still approve a return.",
+      "Return_Window_Starts__c": "Delivery"
+    }
+  ]
+}

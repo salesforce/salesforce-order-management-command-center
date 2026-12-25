@@ -18,16 +18,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeOrg } from '../../support/fake-org.mjs';
 import { createCore as command } from '../../../public/operations-console/data/core.js';
+import { createCore as service } from '../../../public/service-center/data/core.js';
 const fields = ['Id','Username','LanguageLocaleKey','LocaleSidKey','TimeZoneSidKey'].map((name) => ({ name }));
 const row = { LanguageLocaleKey: 'fr', LocaleSidKey: 'fr_CA', TimeZoneSidKey: 'America/Toronto' };
-test('shared settings read returns only preferences', async () => {
+test('shared settings read retains the Service alias and returns only preferences', async () => {
   const org = fakeOrg({ objects: ['User'], schema: { User: fields }, queries: [[/FROM User/, [row]]] });
-  for (const path of ['/api/me']) assert.deepEqual(await org.core.route(path + '?username=agent%40example.com'), { language: 'fr', locale: 'fr_CA', timeZone: 'America/Toronto' });
+  for (const path of ['/api/me', '/api/cs/me']) assert.deepEqual(await org.core.route(path + '?username=agent%40example.com'), { language: 'fr', locale: 'fr_CA', timeZone: 'America/Toronto' });
   assert.ok(org.soql().every((q) => q === "SELECT LanguageLocaleKey, LocaleSidKey, TimeZoneSidKey FROM User WHERE Username = 'agent@example.com' LIMIT 1"));
   for (const value of ["a'b", 'a\\b', 'a b', '', 'x'.repeat(81)]) await assert.rejects(org.core.route('/api/me?username=' + encodeURIComponent(value)), /Bad username/);
 });
-test('the standalone Command profile exposes shared settings and handles inaccessible fields', async () => {
-  for (const make of [command]) {
+test('both standalone app profiles expose shared settings and handle inaccessible fields', async () => {
+  for (const make of [command, service]) {
     const request = async (path, post) => {
       assert.equal(post, undefined);
       if (path === '/sobjects') return { sobjects: [{ name: 'User', queryable: true }] };

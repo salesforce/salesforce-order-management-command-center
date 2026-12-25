@@ -14,63 +14,145 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Only an expired sign-in and a blocked org's refusal show the sign-in screen: isAuthFailure() in console-banner.js. A 409 on
-// its own is not one. An org the deployment blocks (CONFIG.blocked in om-config.js) is refused on every sign-in path with
-// blockedRefusal() (om-http.js), and that still shows the sign-in screen. These tests block their own made-up org, whatever
-// the deployment's copy of om-config.js says.
+// Only an expired sign-in and a blocked org's refusal show the sign-in screen: authFail() in service/ui.js, isAuthFailure() in
+// console-banner.js. The gate refuses two writes with 409, a conflict with what's already there: another hold while one from
+// the last minutes is on no order (om-actions-payments.js), and a second refund of what was charged too much while the first
+// is on its way (om-actions-money.js). Those reach the panel in their own words, in every mode. An org the deployment blocks
+// (CONFIG.blocked in om-config.js) is refused on every sign-in path with blockedRefusal() (om-http.js), and that still shows
+// the sign-in screen. These tests block their own made-up org, whatever the deployment's copy of om-config.js says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from "../../support/source-view.mjs";
 import { installDom } from "../../support/fake-dom.mjs";
+import { relayChecked } from "../../support/apex-source.mjs";
+import { createActions } from "../../../public/service-center/actions/om-actions.js";
 import { errorBody, errorFrom, blockedRefusal, BLOCKED_MESSAGE } from "../../../public/shared/transport/om-http.js";
 import { createConn } from "../../../sf-conn.mjs";
 import { connectorRequest, PROBE } from "../../../tools/artifact-connector.js";
 import { CONFIG } from "../../../public/shared/transport/om-config.js";
-import { createPlatform } from "../../../public/operations-console/transport/platform.js";
+import { createPlatform } from "../../../public/composition/platform.js";
 
 installDom();
 CONFIG.blocked = [/@blocked\.example$/i, /\/\/blocked[.-]/i];
 const store = new Map();
 globalThis.sessionStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+const { S, hooks, authFail, problem } = await import("../../../public/service-center/ui.js");
 const { isAuthFailure } = await import("../../../public/operations-console/console-banner.js");
-const browser = await import("../../../public/operations-console/transport/browser.js");
+const { openPanel, approval } = await import("../../../public/service-center/order.js");
+const { createDemo } = await import("../../../public/service-center/demo.js");
+const browser = await import("../../../public/composition/browser.js");
 
+const id18 = (p, n) => p + String(n).padStart(18 - p.length, '0');
+const OS = id18('1Os', 1), ACC = id18('001', 1), OPS1 = id18('0bM', 1), PM1 = id18('03O', 1), GW1 = id18('0b0', 1);
 const src = (f) => readFileSync(new URL(f, new URL("../../", import.meta.url)), 'utf8');
 
 // What the page gets for an error, mode by mode. Locally, server.mjs answers the error's code (else 500) with errorBody(e),
-// and the console's fetch reads it back. In the page (the console's browser and platform transports, the Cowork connector),
-// the console's jFetch sets the status from the code.
+// and the service page's fetch reads it back with errorFrom(). In the page (om-browser.js, om-platform.js, the Cowork
+// connector), service/app.js's hooks.j and the console's jFetch set the status from the code.
 const serverStatus = (e) => (e.code && e.code >= 400 && e.code < 600 ? e.code : 500);
 const modes = (e) => ({
   local: errorFrom(errorBody(e), serverStatus(e)),
   'in the page': Object.assign(Object.assign(new Error(e.message), e), { status: e.status ?? e.code }),
 });
+// problem() as a panel calls it, counting the sign-in screens it opens.
+function shown(e) {
+  const gates = [];
+  hooks.gate = (s) => gates.push(s);
+  return { text: problem(e), gates };
+}
+
+// The gate with nothing to send: both refusals come before any call.
+const gate = (facts) => createActions({ send: relayChecked(async (method, path) => assert.fail(`nothing is sent: ${method} ${path}`)), payments: async () => facts });
+const FACTS = { orderSummaryId: OS, accountId: ACC, currency: 'USD', storeId: null, gatewayId: GW1,
+  cards: [{ paymentSummaryId: OPS1, paymentMethodId: PM1, gatewayId: GW1, label: 'Visa - 4242' }], money: { missing: 26.4, flags: [{ kind: 'missing', amount: 26.4 }] } };
+async function looseHold() {
+  const looseHolds = [{ id: id18('0Xc', 9), number: 'PA-0009', amount: 26.4, at: new Date(Date.now() - 3 * 60e3).toISOString() }];
+  return gate({ ...FACTS, looseHolds }).run({ op: 'pay.preview', orderSummaryId: OS, amount: 26.4, use: { paymentSummaryId: OPS1 } }).then(() => assert.fail('refused'), (e) => e);
+}
+async function refundOnItsWay() {
+  const facts = { ...FACTS, cards: [], gatewayId: null, money: { missing: 0, excess: 15, flags: [{ kind: 'excess', amount: 15 }] } };
+  const actions = createActions({ send: relayChecked(async () => ({ status: 200, body: { backgroundOperationId: id18('0Ba', 1) } })), payments: async () => facts });
+  const EXCESS = { op: 'settle.submit', orderSummaryId: OS, excess: 15, amount: 15, existingCredit: true, confirm: true };
+  await actions.run(EXCESS);
+  return actions.run(EXCESS).then(() => assert.fail('refused'), (e) => e);
+}
 
 test('a 409 alone is not a sign-in failure; an expired sign-in and a blocked org’s refusal are', () => {
+  for (const e of [{ status: 401 }, { code: 401 }, { status: 409, orgBlocked: true }, blockedRefusal('blocked')]) assert.equal(authFail(e), true, JSON.stringify(e));
+  for (const e of [{ status: 409 }, { code: 409 }, { status: 422 }, { status: 403 }, { status: 409, orgBlocked: 'yes' }, null, undefined]) assert.equal(authFail(e), false, JSON.stringify(e));
   for (const e of [{ status: 401 }, { status: 409, orgBlocked: true }]) assert.equal(isAuthFailure(e), true, JSON.stringify(e));
-  for (const e of [{ status: 409 }, { status: 422 }, { status: 403 }, { status: 409, orgBlocked: 'yes' }, null, undefined]) assert.equal(isAuthFailure(e), false, JSON.stringify(e));
-  for (const [mode, got] of Object.entries(modes(blockedRefusal('blocked')))) assert.equal(isAuthFailure(got), true, mode);
-  const conflict = Object.assign(new Error('already there'), { code: 409 });
-  for (const [mode, got] of Object.entries(modes(conflict))) {
-    assert.equal(got.message, 'already there', mode);
-    assert.equal(isAuthFailure(got), false, `${mode}: no sign-in screen`);
-  }
+  for (const e of [{ status: 409 }, { status: 422 }, null]) assert.equal(isAuthFailure(e), false, JSON.stringify(e));
   assert.deepEqual([blockedRefusal('x').code, blockedRefusal('x').orgBlocked, blockedRefusal('x').message], [409, true, 'x'], 'still 409: the plugin’s CLI reads that code from sf-conn.mjs');
 });
 
-test('locally, an alias that points at a blocked org is refused with the mark, and the console shows the sign-in screen', async () => {
+for (const [what, refuse, words] of [
+  ['another hold while one from the last minutes is on no order', looseHold, /^A hold of 26\.40 \(PA-0009\) was placed on this customer’s card in the last few minutes and isn’t on any order\./],
+  ['a second refund of what was charged too much while the first is on its way', refundOnItsWay, /^The refund of what was charged too much is already on its way/],
+]) {
+  test(`${what} is refused in its own words in every mode, and the sign-in screen stays shut`, async () => {
+    const e = await refuse();
+    assert.match(e.message, words);
+    assert.notEqual(e.orgBlocked, true);
+    for (const [mode, got] of Object.entries(modes(e))) {
+      assert.equal(got.message, e.message, mode);
+      assert.equal(authFail(got), false, mode);
+      assert.equal(isAuthFailure(got), false, mode);
+      const { text, gates } = shown(got);
+      assert.equal(text, e.message, mode);
+      assert.deepEqual(gates, [], `${mode}: no sign-in screen`);
+    }
+  });
+}
+
+test('on the pay panel: the refused hold shows in its own words; a blocked org shows the sign-in screen', async () => {
+  const demo = createDemo({ latency: false });
+  let answer = null;
+  hooks.j = (url, opts) => (url === '/api/cs/action' && answer ? Promise.reject(answer) : demo.route(url, opts));
+  hooks.render = () => {}; hooks.go = () => {};
+  let short = null;
+  for (const acc of ['DACC00000000001', 'DACC00000000002', 'DACC00000000003', 'DACC00000000004', 'DACC00000000005', 'DACC00000000006']) {
+    const svc = await demo.route(`/api/service/customer/${acc}`).catch(() => null);
+    for (const o of svc?.orders || []) { const d = await demo.route(`/api/cs/order/${o.Id}`); if (!short && d.money?.missing > 0.005) short = { acc, svc, d }; }
+  }
+  assert.ok(short, 'a sample order is short');
+  const preview = async (e) => {
+    answer = e;
+    const gates = [];
+    hooks.gate = (s) => gates.push(s);
+    Object.assign(S, { cust: { id: short.acc, svc: short.svc, err: {} }, order: { id: short.d.order.Id, data: short.d, error: null }, panel: null });
+    openPanel('pay');
+    S.panel.fillId = 'f1';
+    approval('f1').preview();
+    for (let i = 0; i < 200 && !(S.panel && !S.panel.busy && (S.panel.preview || S.panel.error)); i++) await new Promise((r) => setTimeout(r, 5));
+    return { error: S.panel.error, gates };
+  };
+  const refusal = await looseHold();
+  for (const [mode, got] of Object.entries(modes(refusal))) {
+    assert.deepEqual(await preview(got), { error: refusal.message, gates: [] }, mode);
+  }
+  const blocked = 'Alias "om-console" points at someone@blocked.example, an org this deployment refuses to run against. Log in to your OM org instead.';
+  for (const [mode, got] of Object.entries(modes(blockedRefusal(blocked)))) {
+    assert.deepEqual(await preview(got), { error: blocked, gates: [{ error: blocked }] }, mode);
+  }
+  Object.assign(S, { cust: null, order: null, panel: null });
+});
+
+test('locally, an alias that points at a blocked org is refused with the mark, and both pages show the sign-in screen', async () => {
   const display = { status: 0, result: { instanceUrl: 'https://blocked.my.salesforce.com', username: 'someone@blocked.example', apiVersion: '62.0' } };
   const c = createConn({ alias: 'om-console', run: async (args) => (args[1] === 'display' ? display : { status: 1, message: `unexpected ${args.join(' ')}` }) });
   const e = await c.requireConn().then(() => assert.fail('refused'), (x) => x);
   assert.deepEqual([e.code, e.orgBlocked], [409, true]);
   assert.match(e.message, /an org this deployment refuses to run against/);
-  // What server.mjs answers, read back by the console.
+  // What server.mjs answers, read back by each page.
   const status = serverStatus(e), body = JSON.parse(JSON.stringify(errorBody(e)));
   assert.deepEqual(body, { error: e.message, orgBlocked: true });
-  assert.equal(isAuthFailure(errorFrom(body, status)), true);
+  const service = errorFrom(body, status);
+  assert.deepEqual(shown(service).gates, [{ error: e.message }]);
   assert.equal(isAuthFailure(Object.assign(new Error(body.error), { status, kind: body.kind, orgBlocked: body.orgBlocked === true })), true);
-  // The console reads it the way this test does.
+  // The pages read it the way this test does.
   assert.match(src('../server.mjs'), /send\(res, e\.code && e\.code >= 400 && e\.code < 600 \? e\.code : 500, errorBody\(e\)\)/);
+  assert.match(src('../public/service/app.js'), /throw Object\.assign\(e, \{ status: e\.status \?\? e\.code \}\)/);
+  assert.match(src('../public/service/app.js'), /if \(!r\.ok\) throw errorFrom\(/);
   assert.match(src('../public/index.html'), /if \(!r\.ok\) throw Object\.assign\(new Error\(b\.error \|\| r\.statusText\), \{ status: r\.status, kind: b\.kind, orgBlocked: b\.orgBlocked === true \}\)/);
   for (const re of [/if \(PLATFORM\) \{ try \{ return await \(await platformMode\(\)\)\.route\(url, opts\); \} catch \(e\) \{ throw Object\.assign\(e, \{ status: e\.code \}\); \} \}/,
     /if \(BROWSER\) \{ try \{ return await \(await browserAuth\(\)\)\.route\(url, opts\); \} catch \(e\) \{ throw Object\.assign\(e, \{ status: e\.code \}\); \} \}/]) assert.match(src('../public/index.html'), re);
@@ -102,8 +184,8 @@ test('hosted, a blocked domain and a blocked login are refused with the mark', a
     assert.equal(store.get('omc.auth'), undefined, 'nothing is kept');
     assert.equal(browser.status().connected, false);
   } finally { Object.assign(globalThis, was); store.clear(); }
-  // The console shows these on the sign-in screen at once (showGate), not through j().
-  for (const f of ['../public/index.html']) assert.match(src(f), /try \{ await b\.completeLogin\(\); \} catch \(e\) \{ return showGate\(\{ error: e\.message \}\); \}/, f);
+  // Both pages show these on the sign-in screen at once (showGate), not through j().
+  for (const f of ['../public/index.html', '../public/service/app.js']) assert.match(src(f), /try \{ await b\.completeLogin\(\); \} catch \(e\) \{ return showGate\(\{ error: e\.message \}\); \}/, f);
 });
 
 test('in Cowork, a blocked org is refused with the mark, and the console shows the sign-in screen', async () => {
@@ -133,10 +215,10 @@ test('hosted, a kept session is held to the block list as it is now, at load and
   try {
     // Signed in before the org was blocked, then the page is reloaded: the session sessionStorage kept is refused.
     kept('someone@blocked.example');
-    await refusedNow(await import("../../../public/operations-console/transport/browser.js?kept-blocked"));
+    await refusedNow(await import("../../../public/composition/browser.js?kept-blocked"));
     // Signed in to an org the list allows, which the deployment blocks while the page is open.
     seen.length = 0; kept('someone@acme.example');
-    const b = await import("../../../public/operations-console/transport/browser.js?kept-allowed");
+    const b = await import("../../../public/composition/browser.js?kept-allowed");
     assert.equal(b.status().connected, true);
     await withConfig({ blocked: [/@acme\.example$/i] }, () => refusedNow(b));
   } finally { globalThis.fetch = was; store.clear(); }

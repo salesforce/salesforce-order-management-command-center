@@ -1,0 +1,149 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid with promotion rows · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<link rel="stylesheet" href="order.css">
+<style>
+/* Grid with promotion rows: one row per line, and under it one row per promotion that touched it, edged in its level's
+   color. A line lists only what applies to it, so the table grows down, never across, however many promotions there are.
+   The whole order's promotions sit once in the footer, each spread over its lines; pick one there, or any share above,
+   and every share of it lights up while the rest step back. */
+.bar2{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.seg{display:inline-flex;border:1.5px solid var(--rule-2);border-radius:var(--r-chip);overflow:hidden;background:var(--surface)}
+.seg button{all:unset;cursor:pointer;padding:6px 14px;font-weight:600;font-size:14.5px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button:focus-visible,.link:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.link{all:unset;cursor:pointer;color:var(--teal-ink);font-weight:600;font-size:14.5px;text-decoration:underline;text-underline-offset:3px}
+.bar2 .quiet{font-size:14.5px}
+.tablewrap{background:var(--surface);border:1.5px solid var(--rule);border-radius:var(--r-ctl);overflow:auto;max-height:calc(100vh - 230px)}
+table{width:100%;border-collapse:separate;border-spacing:0;min-width:700px}
+th,td{padding:10px 14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:nth-child(2),td:nth-child(2){text-align:left;white-space:normal}
+thead th{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1.5px solid var(--rule);font-size:13.5px;font-weight:600;color:var(--ink-2)}
+th.tg,td.tg{width:34px;padding-right:0}
+/* a line */
+tr.line td{border-top:1.5px solid var(--rule)}
+tbody tr.line:first-child td{border-top:0}
+tr.line b{font-size:15.5px}
+tr.line .sku{display:block;color:var(--ink-3);font-size:13.5px}
+.fold{all:unset;cursor:pointer;width:22px;height:22px;display:grid;place-items:center;border-radius:6px}
+.fold:hover{background:var(--sunk)}
+.fold:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+.fold i{width:8px;height:8px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:rotate(45deg) translate(-2px,-2px)}
+.fold[aria-expanded="false"] i{transform:rotate(-45deg)}
+.count{display:inline-block;margin-left:8px;font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--sunk);border-radius:var(--r-chip);padding:0 8px;vertical-align:2px}
+.pays{font-weight:800;font-size:16px}
+/* a promotion under its line */
+tr.sub td{padding-top:5px;padding-bottom:5px;font-size:14px;cursor:pointer}
+tr.sub td:nth-child(2){padding-left:30px;box-shadow:inset 4px 0 0 var(--c)}
+tr.sub:hover td{background:var(--porcelain)}
+tr.sub:last-of-type td{padding-bottom:10px}
+tr.sub.item{--c:var(--item);--w:var(--item-wash)} tr.sub.order{--c:var(--order);--w:var(--order-wash)} tr.sub.shipping{--c:var(--ship);--w:var(--ship-wash)}
+tr.sub .nm{font-weight:600}
+tr.sub .why{display:block;color:var(--ink-3);font-size:13px}
+.part{display:inline-block;width:46px;height:4px;border-radius:2px;background:var(--order-line);margin-right:8px;vertical-align:middle;overflow:hidden}
+.part i{display:block;height:100%;background:var(--order)}
+.focused tr.sub td{opacity:.42}
+.focused tr.sub.lit td{opacity:1;background:var(--w)}
+/* the order, under the lines */
+tfoot td{border-top:1.5px solid var(--rule);background:var(--porcelain)}
+tfoot tr.first td{border-top:1.5px solid var(--ink)}
+tfoot tr.head td{font-weight:700;color:var(--ink-2);font-size:14px;padding-bottom:2px;border-top:0}
+tfoot tr.op td{border-top:0;cursor:pointer}
+tfoot tr.op td:nth-child(2){padding-left:30px;box-shadow:inset 4px 0 0 var(--order)}
+tfoot tr.op:hover td{background:var(--order-wash)}
+tfoot tr.op.lit td{background:var(--order-wash)}
+tfoot tr.op .why{display:block;color:var(--ink-3);font-size:13px}
+tfoot tr.total td{font-weight:800;font-size:19px;border-top:1.5px solid var(--ink);background:var(--surface)}
+.say{margin:14px 0 0;color:var(--ink-2);max-width:72ch}
+@media (max-width:720px){th:nth-child(4),td:nth-child(4),th:nth-child(6),td:nth-child(6){display:none}table{min-width:0}.tablewrap{max-height:none}}
+</style>
+</head>
+<body>
+<header class="study" id="study"></header>
+<main class="page" id="app"></main>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { SIMPLE, BUSY, money, pct } from './order-orders.js';
+
+frame();
+let which = 'simple', closed = new Set(), focus = null;
+const legend = () => h('div', { class: 'legend', 'aria-label': 'Colors' }, [['k-item', 'An item’s own promotion'], ['k-order', 'On the whole order'], ['k-ship', 'Shipping'], ['k-tax', 'Tax']].map(([k, t]) => h('span', h('i', { class: k }), t)));
+const pick = (key) => () => { focus = focus === key ? null : key; render(); };
+const keyed = (f) => (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } };
+
+// One promotion under its line: what it is, why this line got it, what it took.
+function sub(r, lineName) {
+  const p = r.p, lvl = p.level, lit = focus === p.key;
+  const why = lvl === 'item' ? 'On this item' : lvl === 'shipping' ? 'On shipping' : `Its share of the order’s ${money(-r.amount / r.share)}, ${Math.round(r.share * 100)}%`;
+  return h('tr', { class: ['sub', lvl, lit && 'lit'], tabindex: '0', title: p.rule, onclick: pick(p.key), onkeydown: keyed(pick(p.key)), 'aria-label': `${p.name} on ${lineName}: ${money(r.amount)}` },
+    h('td', { class: 'tg' }), h('td', h('span', { class: 'nm' }, p.code ? [h('span', { class: 'code' }, p.code), ' '] : null, p.name), h('span', { class: 'why' }, why)),
+    h('td'), h('td'),
+    h('td', lvl === 'order' ? h('span', { class: 'part', 'aria-hidden': 'true' }, h('i', { style: { width: `${r.share * 100}%` } })) : null, h('span', { class: `off-${lvl === 'shipping' ? 'ship' : lvl}` }, money(r.amount))),
+    h('td'), h('td'));
+}
+function line(l, ship) {
+  const id = ship ? 'ship' : l.id, open = !closed.has(id), rows = l.rows, name = ship ? 'shipping' : l.name;
+  const toggle = () => { open ? closed.add(id) : closed.delete(id); render(); };
+  return [h('tr', { class: 'line' },
+    h('td', { class: 'tg' }, rows.length ? h('button', { class: 'fold', 'aria-expanded': String(open), 'aria-label': `${open ? 'Hide' : 'Show'} the promotions on ${name}`, onclick: toggle }, h('i')) : null),
+    h('td', h('b', ship ? 'Shipping' : l.name), !open && rows.length ? h('span', { class: 'count' }, rows.length === 1 ? '1 promotion' : `${rows.length} promotions`) : null, h('span', { class: 'sku' }, ship ? l.method : l.sku)),
+    h('td', ship ? '' : String(l.quantity)),
+    h('td', ship ? money(l.fee) : [l.list ? [h('span', { class: 'was' }, money(l.list)), ' '] : null, money(l.unit)]),
+    h('td', ship ? (rows.length ? money(rows.reduce((a, r) => a + r.amount, 0)) : h('span', { class: 'quiet' }, '—')) : l.discount ? money(l.discount) : h('span', { class: 'quiet' }, '—')),
+    h('td', ship ? money(0) : money(l.tax1)), h('td', { class: 'pays' }, money(l.pays))),
+  ...(open ? rows.map((r) => sub(r, name)) : [])];
+}
+function render() {
+  const O = which === 'simple' ? SIMPLE : BUSY, { BD, LINES, SHIPPING, ORDER } = O, t = BD.totals;
+  const nPromos = new Set([...LINES.flatMap((l) => l.rows.map((r) => r.p.key)), ...SHIPPING.rows.map((r) => r.p.key)]).size;
+  const fp = focus && ORDER.promos.find((p) => p.key === focus);
+  mount(document.querySelector('#app'),
+    h('div', { class: 'ohead' }, h('div', h('h1', `New order for ${ORDER.customer}`), h('p', `${ORDER.store}, shipping to ${ORDER.ship}`)), legend()),
+    h('div', { class: 'bar2' },
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Sample order' }, [['simple', 'Simple order'], ['busy', 'Busy order']].map(([k, label]) => h('button', { 'aria-pressed': String(which === k), onclick: () => { which = k; closed = new Set(); focus = null; render(); } }, label))),
+      h('span', { class: 'quiet' }, `${LINES.length} items, ${nPromos} promotions`),
+      h('button', { class: 'link', onclick: () => { closed = new Set(); render(); } }, 'Show every promotion'),
+      h('button', { class: 'link', onclick: () => { closed = new Set([...LINES.map((l) => l.id), 'ship']); render(); } }, 'Only the lines')),
+    h('div', { class: ['tablewrap', focus && 'focused'] },
+      h('table', h('thead', h('tr', h('th', { class: 'tg' }), h('th', 'Line'), h('th', 'Qty'), h('th', 'Price'), h('th', 'Discounts'), h('th', 'Tax'), h('th', 'They pay'))),
+        h('tbody', ...LINES.flatMap((l) => line(l)), ...line(SHIPPING, true)),
+        h('tfoot',
+          h('tr', { class: 'first' }, h('td', { class: 'tg' }), h('td', 'Products at their prices'), h('td'), h('td', t.savings ? h('span', { class: 'quiet' }, `${money(t.savings)} below list`) : ''), h('td'), h('td'), h('td', money(t.products))),
+          h('tr', h('td', { class: 'tg' }), h('td', 'Promotions on items'), h('td'), h('td'), h('td'), h('td'), h('td', h('span', { class: 'off-item' }, money(t.promotions)))),
+          h('tr', { class: 'head' }, h('td', { class: 'tg' }), h('td', { colspan: '6' }, 'On the whole order, each spread over its lines')),
+          ...ORDER.promos.map((p) => h('tr', { class: ['op', focus === p.key && 'lit'], tabindex: '0', title: p.rule, onclick: pick(p.key), onkeydown: keyed(pick(p.key)) },
+            h('td', { class: 'tg' }), h('td', h('span', { class: 'nm' }, p.code ? [h('span', { class: 'code' }, p.code), ' '] : null, h('b', p.name)), h('span', { class: 'why' }, p.lines.length === LINES.length ? `Spread over all ${p.lines.length} lines` : `Spread over ${p.lines.map((id) => LINES.find((l) => l.id === id).short.toLowerCase()).join(' and ')}`)),
+            h('td'), h('td'), h('td'), h('td'), h('td', h('span', { class: 'off-order' }, money(-p.total))))),
+          h('tr', h('td', { class: 'tg' }), h('td', 'Shipping'), h('td'), h('td'), h('td'), h('td'), h('td', SHIPPING.rows.length ? [h('span', { class: 'was' }, money(SHIPPING.fee)), ' ', money(SHIPPING.total)] : money(SHIPPING.total))),
+          h('tr', h('td', { class: 'tg' }), h('td', `Tax ${pct(ORDER.rate)}`), h('td'), h('td'), h('td'), h('td'), h('td', money(t.tax))),
+          h('tr', { class: 'total' }, h('td', { class: 'tg' }), h('td', 'Total'), h('td'), h('td'), h('td'), h('td'), h('td', money(t.total)))))),
+    h('p', { class: 'say', 'aria-live': 'polite' }, fp ? `${fp.code ? `${fp.code}, ` : ''}${fp.name}: ${money(fp.total)} off the order, shared out by what each line comes to after its own promotions. Its shares are lit above.`
+      : `${ORDER.customer} saves ${money(ORDER.saved)} on this order. Pick a promotion on the whole order, or any share of it, to light up every line it reached.`));
+}
+render();
+</script>
+</body>
+</html>

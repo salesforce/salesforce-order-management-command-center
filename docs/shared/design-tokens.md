@@ -1,12 +1,12 @@
 # Design tokens
 
-`app/public/shared/ui/tokens.css` holds every colour and component value used by Operations Console. The console and design page link it. `app/public/shared/design/` shows the tokens live in each palette; locally, open `http://localhost:5178/design/`.
+`app/public/shared/ui/tokens.css` holds every colour and every component value the Salesforce Order Management Operations Console and OM Service Console use. Both pages link it (`tokens.css` and `../tokens.css`), so the two apps look like one product across their supported palettes. `app/public/design/` shows each token live in each theme. Locally that's `http://localhost:5178/design/`; it's also on the hosted page.
 
 ## Rules
 
-- **Style with tokens, never with raw values.** Spacing (`gap`, `margin`, `padding`), font sizes and weights, radii, transitions and tints come from the scale below; a value between two steps snaps to the nearer one. A page's `<style>` keeps raw only what's layout: grids, widths, heights and positions, `0` and 1px hairlines, negative offsets, `calc()`, spacing above 24px other than 32px (a page's padding, an indent to a column), animation loops, and blends of two colours past `--tint-line`. No hex or `rgb()` colour lives outside the theme blocks in `tokens.css`. `themes.test.mjs` checks the console page: colours and undeclared `var()`s in its stylesheets, and the scale (`offScale()`) in its stylesheets and `style="…"` attributes.
+- **Style with tokens, never with raw values.** Spacing (`gap`, `margin`, `padding`), font sizes and weights, radii, transitions and tints come from the scale below; a value between two steps snaps to the nearer one. A page's `<style>` keeps raw only what's layout: grids, widths, heights and positions, `0` and 1px hairlines, negative offsets, `calc()`, spacing above 24px other than 32px (a page's padding, an indent to a column), animation loops, and blends of two colours past `--tint-line`. No hex or `rgb()` colour lives outside the theme blocks in `tokens.css`. `themes.test.mjs` checks both pages: colours and undeclared `var()`s in their stylesheets, and the scale (`offScale()`) in their stylesheets and `style="…"` attributes.
 - **A new colour is a new token in every applicable theme block**, and it must pass the contrast tests: 4.5:1 for text on every surface (`--bg`, `--panel`, `--panel2`, `--raise`), 3:1 for data colours and control borders.
-- **Component tokens refer to theme colours.** They hold no colour of their own: `--btn-primary-bg:var(--signal)`. Change a component's look in one place, and every page follows.
+- **Component tokens refer to theme colours.** They hold no colour of their own: `--btn-primary-bg:var(--signal)`. Change a component's look in one place, and both apps follow.
 - **Tones are mixed, not added.** A tinted fill, outline or alert takes its tone with `color-mix(in srgb, var(--tone) var(--tint-fill), transparent)`, using `--tint-fill` (16%), `--tint-line` (45%), `--tint-on` (13%, a selected state), `--tint-alert` (10%) or `--tint-row` (8%).
 - **Text on a tint mixes in ink.** A tinted fill lowers the contrast of whatever sits on it. Tone text on one is `color-mix(in srgb, var(--tone) var(--tint-ink), var(--ink))` (`--tint-ink` is 70%), and `--muted` steps up to `--ink2`. Each page has one `:is(…)` rule for the tinted surfaces that hold text.
 - **Fade colour, never text.** Something out of focus turns grey (`filter:grayscale(1)`) and `--muted`; `opacity` would fade its text below 4.5:1.
@@ -14,9 +14,9 @@
 
 ## Themes
 
-Operations Console offers Light (`sf-light`, default) and Dark (`sf-dark`). The token reference uses `omc.designTheme` independently. Its preference uses `omc.theme.v2`; older Standard/SLDS preferences map to Light or Dark.
+Operations Console offers Light (`sf-light`, default) and Dark (`sf-dark`). The token reference uses `omc.designTheme` independently. The Operations preference uses `omc.theme.v2`; older Standard/SLDS preferences map to Light or Dark. The standalone Service app retains its existing five choices and `omc.theme` preference.
 
-The stylesheet retains Standard and SLDS palettes for the token reference. Operations Console uses the two V4 palettes listed above, Light and Dark; invalid theme values fall back to Light.
+The shared stylesheet retains Standard and SLDS palettes for the standalone Service app. Operations Console uses the two V4 palettes listed above, Light and Dark; invalid theme values fall back to Light.
 
 | Group | Tokens | Use |
 |---|---|---|
@@ -52,7 +52,7 @@ The stylesheet retains Standard and SLDS palettes for the token reference. Opera
 | Motion | `--dur-fast` .15s · `--dur-med` .25s · `--dur-slow` .7s; `--ease-out` `--ease-pop` `--ease-settle`. Turn animation off under `prefers-reduced-motion`. |
 | Layers | `--z-raised` 1 · `--z-float` 5 · `--z-header` 9 · `--z-scrim` 10 · `--z-drawer` 11 · `--z-agent` 12 · `--z-menu` 20 · `--z-toast` 30 · `--z-full` 50 |
 | Focus | `--focus-ring` `--focus-offset`: the same ring on everything that takes focus. Under `forced-colors` (Windows high contrast) the ring turns `Highlight`, and selected chips, tabs and options turn `Highlight` / `HighlightText` (the block at the end of `tokens.css`) |
-| Next step | `--next-ring` `--next-offset` `--next-glow` `--next-pulse`: a ring around what to press next, in `--agent`, with a halo that pulses out from it (shown on the design page) |
+| Next step | `--next-ring` `--next-offset` `--next-glow` `--next-pulse`: OM Service Console rings what to press next in a change Agentforce filled in (`.agent-next`), in `--agent`, with a halo that pulses out from it |
 
 ## Components
 
@@ -72,7 +72,7 @@ The stylesheet retains Standard and SLDS palettes for the token reference. Opera
 ## Builds
 
 - **Edit view and live console:** `build-artifact.mjs` inlines `tokens.css` as a `<style>` where the page links it (an artifact is one file).
-- **In-org UI bundles:** `build-ui-bundle.mjs` versions the link (`tokens.css?v=…`) as it does scripts. `design/` isn't in the bundle.
+- **In-org UI bundles:** `build-ui-bundle.mjs` versions the link (`tokens.css?v=…`) as it does scripts. For OM Service Console it ships `tokens.css` in the flat bundle (`SHARED_CSS`) and turns `../tokens.css` into `tokens.css`. `design/` isn't in either bundle.
 - **Local server:** serves `/tokens.css` and `/design/`.
 
 ## As an artifact

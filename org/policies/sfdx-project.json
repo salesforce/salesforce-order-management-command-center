@@ -1,0 +1,5 @@
+{
+  "packageDirectories": [{ "path": "force-app", "default": true }],
+  "name": "om-policies",
+  "sourceApiVersion": "68.0"
+}

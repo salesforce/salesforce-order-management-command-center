@@ -1,0 +1,143 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Promotion lens · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<link rel="stylesheet" href="order.css">
+<style>
+/* Promotion lens: the promotions first, grouped by where they apply (items, the order, shipping). Picking one is a lens on
+   the items: the lines it touches light up in its color with what it took from each, the rest step back, and one
+   sentence says it the way the agent would say it on the phone. "Everything" shows every promotion's part at once. */
+.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.rail{display:grid;gap:18px;position:sticky;top:16px}
+.rail h2{margin:0;font-size:18px}
+.grp h3{margin:0 0 8px;font-size:14.5px;color:var(--ink-2);font-weight:600}
+.grp{display:grid;gap:8px}
+.pc{all:unset;box-sizing:border-box;display:grid;gap:3px;background:var(--surface);border:1.5px solid var(--rule);border-left:6px solid var(--c,var(--rule-2));border-radius:var(--r-ctl);padding:11px 13px;cursor:pointer}
+.pc:hover{border-color:var(--rule-2)}
+.pc:focus-visible{outline:3px solid var(--c,var(--teal));outline-offset:2px}
+.pc[aria-pressed="true"]{background:var(--w,var(--sunk));border-color:var(--c,var(--ink-2))}
+.pc .t{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.pc .t .amt{color:var(--c,var(--ink))}
+.pc small{color:var(--ink-2);font-size:13.5px}
+.pc.item{--c:var(--item);--w:var(--item-wash)} .pc.order{--c:var(--order);--w:var(--order-wash)} .pc.ship{--c:var(--ship);--w:var(--ship-wash)} .pc.list{--c:var(--ink-3);--w:var(--sunk)}
+.all{all:unset;box-sizing:border-box;border:1.5px solid var(--rule-2);border-radius:var(--r-chip);padding:5px 14px;font-weight:600;cursor:pointer;justify-self:start;background:var(--surface)}
+.all[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.all:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.board{background:var(--surface);border:1.5px solid var(--rule);border-radius:var(--r-ctl);overflow-x:auto}
+.say{margin:0;padding:16px 20px;border-bottom:1.5px solid var(--rule);font-size:17px;line-height:1.5;min-height:82px;background:var(--porcelain)}
+.say b{color:var(--c,var(--ink))}
+table{width:100%;border-collapse:collapse}
+th{font-size:13.5px;font-weight:600;color:var(--ink-2);text-align:left;padding:10px 16px;border-bottom:1.5px solid var(--rule)}
+th.amt{text-align:right}
+td{padding:13px 14px;border-bottom:1.5px solid var(--rule);vertical-align:top}
+td:first-child{min-width:170px}
+tbody tr{transition:opacity .2s,background .2s}
+td b{display:block} td .q{color:var(--ink-3);font-size:14px}
+tr.dim{opacity:.38}
+tr.on{background:var(--w)} tr.on td:first-child{box-shadow:inset 6px 0 0 var(--c)}
+.parts{display:grid;gap:3px;justify-items:end}
+.part{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.part small{font-weight:400;color:var(--ink-3);margin-right:6px}
+.big{font-size:18px;font-weight:800}
+tfoot td{border-bottom:0;font-weight:800;font-size:18px;border-top:1.5px solid var(--ink)}
+.under{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;margin-top:20px}
+.under .note{margin:0;color:var(--ink-2);max-width:62ch}
+@media (max-width:1100px){.wrap{grid-template-columns:minmax(0,1fr)}.rail{position:static;display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 18px}.rail h2{flex-basis:100%}.grp{flex:1 1 230px}.under{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){th:nth-child(2),td:nth-child(2),th:nth-child(5),td:nth-child(5){display:none}}
+@media (prefers-reduced-motion:reduce){tbody tr{transition:none}}
+</style>
+</head>
+<body>
+<header class="study" id="study"></header>
+<main class="page" id="app"></main>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { BD, LINES, SHIPPING, ORDER, PROMOS, takes, shareWhy, money, pct } from './order-data.js';
+
+frame();
+let pick = 'trail';
+const LIST = { key: 'list', name: `Priced below list`, level: 'list', rule: `${ORDER.store}’s own price on the daypack is under its list price. It isn’t a promotion, and it stays if the order changes.` };
+const all = [LIST, PROMOS.fall, PROMOS.trail, PROMOS.ship];
+const cls = { list: 'list', item: 'item', order: 'order', shipping: 'ship' };
+// What a pick took from each row (negative), or null where it doesn't apply.
+const from = (p, row) => {
+  if (row === 'ship') return p.level === 'shipping' ? SHIPPING.promotions[0].amount : null;
+  if (p.key === 'list') return row.list ? Math.round((row.subtotal - row.list * row.quantity) * 100) / 100 : null;
+  return takes(p, row);
+};
+const total = (p) => [...LINES, 'ship'].reduce((a, r) => a + (from(p, r) || 0), 0);
+const where = (p) => [...LINES.filter((l) => from(p, l) != null).map((l) => l.short.toLowerCase()), ...(from(p, 'ship') != null ? ['shipping'] : [])];
+const legend = () => h('div', { class: 'legend', 'aria-label': 'Colors' }, [['k-item', 'An item’s own promotion'], ['k-order', 'On the whole order'], ['k-ship', 'Shipping'], ['k-tax', 'Tax']].map(([k, t]) => h('span', h('i', { class: k }), t)));
+
+function card(p) {
+  const n = where(p), on = p.level === 'order' ? `On the order, spread over ${n.length} lines` : p.level === 'shipping' ? 'On shipping' : n.length === 1 ? `On the ${n[0]}` : `On ${n.length} items`;
+  return h('button', { class: ['pc', cls[p.level]], 'aria-pressed': String(pick === p.key), onclick: () => { pick = p.key; render(); } },
+    h('span', { class: 't' }, h('span', p.code ? [h('span', { class: 'code' }, p.code), ' '] : null, p.name), h('span', { class: 'amt' }, money(total(p)))), h('small', on));
+}
+// The sentence for the pick, as the agent would say it.
+function say(p) {
+  if (!p) return h('p', { class: 'say' }, `${ORDER.customer} saves `, h('b', money(ORDER.saved)), ` on this order: ${money(BD.totals.savings)} because the daypack is priced below list, ${money(-BD.totals.promotions)} from the Fall sale on the socks, ${money(-BD.totals.orderPromotions)} from coupon ${PROMOS.trail.code} across the order, and ${money(SHIPPING.fee)} of free shipping.`);
+  const style = { '--c': `var(--${{ list: 'ink-3', item: 'item', order: 'order', shipping: 'ship' }[p.level]})` };
+  if (p.level === 'order') { const parts = LINES.map((l) => `${money(-from(p, l))} from the ${l.short.toLowerCase()}`);
+    return h('p', { class: 'say', style }, h('b', `${p.code} takes ${money(-total(p))}`), ` off the order: ${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}, by what each line comes to after its own promotions. It applies once the products come to $300.`); }
+  if (p.level === 'shipping') return h('p', { class: 'say', style }, h('b', `Shipping is free`), `: ${p.rule} ${SHIPPING.method} would have been ${money(SHIPPING.fee)}.`);
+  if (p.key === 'list') return h('p', { class: 'say', style }, h('b', `${money(-total(p))} below list`), ` on the daypack. ${p.rule}`);
+  return h('p', { class: 'say', style }, h('b', `${p.name} takes ${money(-total(p))}`), ` off the ${where(p).join(' and ')}. ${p.rule}`);
+}
+function cell(p, row) {
+  if (p) { const v = from(p, row); return v == null ? h('span', { class: 'quiet' }, '—') : h('span', { class: ['part', 'big', `off-${cls[p.level] === 'list' ? 'x' : cls[p.level]}`] }, money(v)); }
+  const parts = [...(row === 'ship' ? SHIPPING.promotions.map((x) => ['ship', x.name, x.amount]) : [...(row.list ? [['list', 'Below list', from(LIST, row)]] : []), ...row.promotions.map((x) => ['item', x.name, x.amount]), ...row.orderShare.map((x) => ['order', PROMOS.trail.code, x.amount])])];
+  return parts.length ? h('span', { class: 'parts' }, parts.map(([k, n, v]) => h('span', { class: ['part', k !== 'list' && `off-${k}`] }, h('small', n), money(v)))) : h('span', { class: 'quiet' }, '—');
+}
+function render() {
+  const p = all.find((x) => x.key === pick) || null, c = p && cls[p.level];
+  const touched = (row) => !p || from(p, row) != null, rowCls = (row) => (!p ? null : touched(row) ? 'on' : 'dim');
+  const style = p ? { '--c': `var(--${{ list: 'ink-3', item: 'item', order: 'order', ship: 'ship' }[c]})`, '--w': `var(--${{ list: 'sunk', item: 'item-wash', order: 'order-wash', ship: 'ship-wash' }[c]})` } : {};
+  mount(document.querySelector('#app'),
+    h('div', { class: 'ohead' }, h('div', h('h1', `New order for ${ORDER.customer}`), h('p', `${ORDER.store}, shipping to ${ORDER.ship}`)), legend()),
+    h('div', { class: 'wrap' },
+      h('nav', { class: 'rail', 'aria-label': 'Promotions on this order' }, h('h2', 'What brings the price down'),
+        h('button', { class: 'all', 'aria-pressed': String(!p), onclick: () => { pick = null; render(); } }, 'Everything at once'),
+        h('div', { class: 'grp' }, h('h3', 'On items'), card(LIST), card(PROMOS.fall)),
+        h('div', { class: 'grp' }, h('h3', 'On the whole order'), card(PROMOS.trail)),
+        h('div', { class: 'grp' }, h('h3', 'On shipping'), card(PROMOS.ship))),
+      h('section', { class: 'board', 'aria-label': 'Items', style },
+        say(p),
+        h('table', h('thead', h('tr', h('th', 'Item'), h('th', { class: 'amt' }, 'Price'), h('th', { class: 'amt' }, 'Qty'), h('th', { class: 'amt' }, p ? 'It takes' : 'Discounts'), h('th', { class: 'amt' }, 'Tax'), h('th', { class: 'amt' }, 'They pay'))),
+          h('tbody', LINES.map((l) => h('tr', { class: rowCls(l), title: p?.level === 'order' ? shareWhy(l) : null },
+            h('td', h('b', l.name), h('span', { class: 'q' }, l.sku)), h('td', { class: 'amt' }, l.list ? [h('span', { class: 'was' }, money(l.list)), ' '] : null, money(l.unit)), h('td', { class: 'amt' }, String(l.quantity)),
+            h('td', { class: 'amt' }, cell(p, l)), h('td', { class: 'amt' }, money(l.tax1), h('div', { class: 'q' }, pct(ORDER.rate))), h('td', { class: 'amt' }, h('b', money(l.pays))))),
+            h('tr', { class: rowCls('ship') }, h('td', h('b', 'Shipping'), h('span', { class: 'q' }, SHIPPING.method)), h('td', { class: 'amt' }, money(SHIPPING.fee)), h('td'), h('td', { class: 'amt' }, cell(p, 'ship')), h('td', { class: 'amt' }, money(0)), h('td', { class: 'amt' }, h('b', money(SHIPPING.pays))))),
+          h('tfoot', h('tr', h('td', { colspan: '5' }, 'Total'), h('td', { class: 'amt' }, money(BD.totals.total))))))),
+    h('div', { class: 'under' }, h('p', { class: 'note' }, 'Each line’s total includes its tax, so the column adds up to the order’s total. A promotion on the whole order is one discount spread over the lines; hover a line while it’s picked to see how its part was worked out.'),
+      h('section', { class: 'receipt', 'aria-label': 'Order total' }, h('h2', 'The order'),
+        h('dl', [['Products', money(BD.totals.products)], ['Item promotions', h('span', { class: 'off-item' }, money(BD.totals.promotions))], [h('span', h('span', { class: 'code' }, PROMOS.trail.code), ' on the order'), h('span', { class: 'off-order' }, money(BD.totals.orderPromotions))],
+          ['Shipping', h('span', h('span', { class: 'was' }, money(SHIPPING.fee)), ' ', money(SHIPPING.total))], [`Tax ${pct(ORDER.rate)}`, money(BD.totals.tax)]].flatMap(([k, v]) => [h('dt', k), h('dd', v)]),
+          h('dt', { class: 'sum' }, 'Total'), h('dd', { class: 'sum' }, money(BD.totals.total))))));
+}
+render();
+</script>
+</body>
+</html>

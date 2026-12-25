@@ -26,7 +26,7 @@ const baseline = JSON.parse(readFileSync(new URL("./refactor-baseline.json", imp
 
 test('the baseline records a source revision, unique test paths and declared export exclusions', () => {
   assert.match(baseline.sourceCommit, /^[a-f0-9]{40}$/);
-  assert.ok(Object.keys(baseline.testOwners).length > 90);
+  assert.ok(Object.keys(baseline.testOwners).length > 100);
   assert.deepEqual(Object.keys(baseline.testOwners), Object.keys(baseline.testOwners).sort());
   for (const file of baseline.sourceOnlyTests) assert.ok(file in baseline.testOwners, file);
   assert.equal(new Set(baseline.readNames).size, baseline.readNames.length);
