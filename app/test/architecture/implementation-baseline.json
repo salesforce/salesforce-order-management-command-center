@@ -86,6 +86,34 @@
       "source": "operations-console/index.html",
       "sha256": "755b0a8c7a376fe276f9427489331466e739c884827446359a2131c33b0818f5"
     },
+    "om-actions-fulfillment.js": {
+      "source": "service-center/actions/om-actions-fulfillment.js",
+      "sha256": "f9aa41c53849910bd9f7bb06d8bd6b8074eb404fbd336bb4a20673a5f3071c35"
+    },
+    "om-actions-money.js": {
+      "source": "service-center/actions/om-actions-money.js",
+      "sha256": "db71f4cdc3246286175f188f9c6faf14a7ed858b8c6db4d63ad8f8c4a02b0062"
+    },
+    "om-actions-paylinks.js": {
+      "source": "service-center/actions/om-actions-paylinks.js",
+      "sha256": "cd5417f1dc539739393809c87f3c2e656b8ad4fb98da0b3440f06f867cfd98b4"
+    },
+    "om-actions-payments.js": {
+      "source": "service-center/actions/om-actions-payments.js",
+      "sha256": "5073759bdd1884dea2b93975db6ecffeba0367b5a3889152d6068804effde7c9"
+    },
+    "om-actions-records.js": {
+      "source": "service-center/actions/om-actions-records.js",
+      "sha256": "1acd9be6fa7fc99004c26822d1f85d5469be6c46cd521af253b5d652a436dab0"
+    },
+    "om-actions-returns.js": {
+      "source": "service-center/actions/om-actions-returns.js",
+      "sha256": "9a9f943ecf350c8f853abe077b0b8e26885e0ddbd69393011e162504b4e99d36"
+    },
+    "om-actions.js": {
+      "source": "service-center/actions/om-actions.js",
+      "sha256": "3fa6a011f7ab2a79b672dcb7a65bcc21a870601abe6b50073f4dfe7eeb87c0f0"
+    },
     "om-agent.js": {
       "source": "shared/agent/om-agent.js",
       "sha256": "1d9f7382ea5e25e91f6bf8fc90d5de58c87fc9f009638b4cdd8677796cdc3c75"
@@ -98,13 +126,29 @@
       "source": "shared/transport/om-config.js",
       "sha256": "ecfa1ddc6605200c5304d6ce1824b6fd7c765f6bb3429230d58df319b6eb9ca1"
     },
+    "om-core-commerce.js": {
+      "source": "service-center/data/om-core-commerce.js",
+      "sha256": "c5ba510421c6d8b2daadecaae804110835013f260a9cda17d9691c57f6fe8a10"
+    },
+    "om-core-cs.js": {
+      "source": "service-center/data/om-core-cs.js",
+      "sha256": "403e5abebc5994bfe0071bcfd343310d70b588aa3b9b64bee8569cad56f1976f"
+    },
     "om-core-dashboard.js": {
       "source": "operations-console/data/om-core-dashboard.js",
       "sha256": "6ea7113546253e8d3a827370ed34abd8c4ff7181194e458da13d8ae5d623b445"
     },
+    "om-core-find.js": {
+      "source": "service-center/data/om-core-find.js",
+      "sha256": "9acd76af00ea9aedf699205f582f9e77f51d32c38de11f70213477ffaaced089"
+    },
     "om-core-org.js": {
       "source": "shared/data/om-core-org.js",
       "sha256": "8c2b0119f8711f2375a25e8d6c63c0f58a80a14c2b870686f4cb9ebdaaeff53f"
+    },
+    "om-core-records.js": {
+      "source": "service-center/data/om-core-records.js",
+      "sha256": "f4d3074d35704c408d818f33db548d4435f174a6d937ace747c11b0bef125d4b"
     },
     "om-core-util.js": {
       "source": "shared/data/om-core-util.js",
@@ -133,6 +177,270 @@
     "om-rules.js": {
       "source": "shared/data/om-rules.js",
       "sha256": "786b7d3336eaebc0c52aa540d4e05d4ecf767539cf6b6fe14d893ca9082ef1ed"
+    },
+    "service/action-catalog.js": {
+      "source": "service-center/action-catalog.js",
+      "sha256": "038a4e92570a7a806285beafdbeda250e7e8f9db23935e88fe475a410daff212"
+    },
+    "service/agent-demo.js": {
+      "source": "service-center/agent-demo.js",
+      "sha256": "9a78efd75344902b6258d16776a30e7963a667607423c1804a631dd02793ee02"
+    },
+    "service/agent-fill.js": {
+      "source": "service-center/agent-fill.js",
+      "sha256": "25d53065db23714b4ea9e93f0de01b451a8e63d557036975fcf3f7b314ad6392"
+    },
+    "service/agent-look.js": {
+      "source": "service-center/agent-look.js",
+      "sha256": "d9f325c211b67d94da32eec46b226837b6b8afe95994941ed4ded42e6555f640"
+    },
+    "service/agent.js": {
+      "source": "service-center/agent.js",
+      "sha256": "f1e24d82276aeeff116b28628fc76a2c86fbc58ff61d845d3e6a0c0a28abd131"
+    },
+    "service/app.js": {
+      "source": "service-center/app.js",
+      "sha256": "b26b4d025daa99cad3365d9e8dab2f1145b40efdcf0df9e6ab884f7ec8df3b56"
+    },
+    "service/bundle-kit.js": {
+      "source": "service-center/bundle-kit.js",
+      "sha256": "d9348d01d7fa38795dcbbb886afaf25cc6934fe94392ab5c480c4a5ef25fda62"
+    },
+    "service/change.js": {
+      "source": "service-center/change.js",
+      "sha256": "f1da8fab91db6c1cd0d641c63a8d9c0ea49b7af87133576a014665b89f27aa12"
+    },
+    "service/customer.js": {
+      "source": "service-center/customer.js",
+      "sha256": "d29923759ff10cefbede29f3df5e7cb6ea4a9f61664e76a5fa17dc65e19feb7e"
+    },
+    "service/demo.js": {
+      "source": "service-center/demo.js",
+      "sha256": "80ee2df5c38a105b6833ebc23d358ca162a34bf552474758554537003ab5e768"
+    },
+    "service/designs/customer-brief.html": {
+      "source": "service-center/designs/customer-brief.html",
+      "sha256": "bbcdce199c87a15e98705d6432c68c253a641defd62aaed920bb00afaefd0173"
+    },
+    "service/designs/customer-horizons.html": {
+      "source": "service-center/designs/customer-horizons.html",
+      "sha256": "90e81144f017681de4cc7fe4e502249d28339391c080f52f6b93fafef2ca9a50"
+    },
+    "service/designs/customer-river.html": {
+      "source": "service-center/designs/customer-river.html",
+      "sha256": "be37ab190ef8a9fbc771dfa90395c8d2c10f237ddc3895027dc81f76b6653167"
+    },
+    "service/designs/data.js": {
+      "source": "service-center/designs/data.js",
+      "sha256": "a949c12ba8912bbe3e7282b8b9416e4577e5843b6904f5a4adc77eab0e174d35"
+    },
+    "service/designs/designs.css": {
+      "source": "service-center/designs/designs.css",
+      "sha256": "882ac61d64c6e42ec5d52acbe9a68781fab198025cf2e88e9f454ca9eeb23423"
+    },
+    "service/designs/index.html": {
+      "source": "service-center/designs/index.html",
+      "sha256": "3ca87fdf25a6a6250fa110875d21b543503d3c50bef2e83cddea984a17a2ddea"
+    },
+    "service/designs/order-data.js": {
+      "source": "service-center/designs/order-data.js",
+      "sha256": "08654c058fb91998d9f2642aa04a1bc53fc54d82ccd36aa1620747654a73efb0"
+    },
+    "service/designs/order-grid.html": {
+      "source": "service-center/designs/order-grid.html",
+      "sha256": "f03e7858439a0dae27c53e681b2f56c2e697544f93ef3dccf5511f3fc4c097f8"
+    },
+    "service/designs/order-lens.html": {
+      "source": "service-center/designs/order-lens.html",
+      "sha256": "4902ac2e08b3182f3bacf48508bc736e4f046711ac9a3976bb5db7a68c5db9f4"
+    },
+    "service/designs/order-orders.js": {
+      "source": "service-center/designs/order-orders.js",
+      "sha256": "21b162d450e76484898a6f5871bac26b286261097ac74e4423f0d297adfdec85"
+    },
+    "service/designs/order-subrows.html": {
+      "source": "service-center/designs/order-subrows.html",
+      "sha256": "5099274ca909cedf7eabca2a8e34b71a4c94a95228a1be0052115f123b3b2a78"
+    },
+    "service/designs/order-waterfall.html": {
+      "source": "service-center/designs/order-waterfall.html",
+      "sha256": "e79688c52257eaf917c118885a5700649d191f6ce95766536227f40bb00366a5"
+    },
+    "service/designs/order.css": {
+      "source": "service-center/designs/order.css",
+      "sha256": "e88c335c762f966d2987872070d59aef963f643c607173ded33ca82cd97a9757"
+    },
+    "service/designs/search-identify.html": {
+      "source": "service-center/designs/search-identify.html",
+      "sha256": "eab9aac2a9367537278b71b4fadb46900bab8edaba37b25b685d7aaebebf17b4"
+    },
+    "service/designs/search-inbound.html": {
+      "source": "service-center/designs/search-inbound.html",
+      "sha256": "9cdaaf30f94cf8d50e3e069d5bd90f5a01c75786e89ce674122c5aae8c380da4"
+    },
+    "service/designs/search-registry.html": {
+      "source": "service-center/designs/search-registry.html",
+      "sha256": "d89ab9d0b38cd5b9b16bdefb19ea4b863c2900918f0cdefa26fc5bb801707629"
+    },
+    "service/designs/study.js": {
+      "source": "service-center/designs/study.js",
+      "sha256": "ca6e5f1686c3c130169ad91d5f20883b5a1d7c72b2875b23665bf349bca60235"
+    },
+    "service/edit-extras.js": {
+      "source": "service-center/edit-extras.js",
+      "sha256": "3911e3147dea019ddbbbd321b56b2a65432d87e446a6a7d3139793cd05cbe811"
+    },
+    "service/edit-tax.js": {
+      "source": "service-center/edit-tax.js",
+      "sha256": "01aa6f3fdaec61345b9f1f7700dfbfdcac29aa783ad5d11784c1dccf79cb7142"
+    },
+    "service/edit-view.js": {
+      "source": "service-center/edit-view.js",
+      "sha256": "d97f4044dd7106e127630f89423a1210c1bd391b6377c20956ca8b86772a1635"
+    },
+    "service/exchange-figures.js": {
+      "source": "service-center/exchange-figures.js",
+      "sha256": "b23b4e70b2168eac76cbebef2a9fe631fbe5560e96d6a24b069ff9d43b4a1a91"
+    },
+    "service/exchange-raise.js": {
+      "source": "service-center/exchange-raise.js",
+      "sha256": "68f3602b499f93c0814325eed8364362f232eb505719ecec3dca5e560c6cd3da"
+    },
+    "service/exchange-view.js": {
+      "source": "service-center/exchange-view.js",
+      "sha256": "5cfc1a25d9567f10bd90937917a3e5a50b05c60442031f489485f24897577a32"
+    },
+    "service/exchange.js": {
+      "source": "service-center/exchange.js",
+      "sha256": "18adeb23ea319c433ffcfa9bdc6929c76fb3fe127fb327b17b8aac26691d73d1"
+    },
+    "service/find.js": {
+      "source": "service-center/find.js",
+      "sha256": "a3a75a07f517d43154e843d9dc1a5836234c580b1555390d9036ede5a83fb81f"
+    },
+    "service/fulfillment.js": {
+      "source": "service-center/fulfillment.js",
+      "sha256": "f273a70bc23d869c606b8d43ad9b21c9e3e7f0d5c3d035786f679132c1e17222"
+    },
+    "service/history.js": {
+      "source": "service-center/history.js",
+      "sha256": "4d659aa002949d0474ada55979e2ae645eb2d8ad97ecfd86299226eb4c556232"
+    },
+    "service/horizons.js": {
+      "source": "service-center/horizons.js",
+      "sha256": "00cf536c1edd9a379c9e8eb81f9d742ac3ca2c620c70be4373d91a0dc5bf9021"
+    },
+    "service/i18n-en.js": {
+      "source": "service-center/i18n-en.js",
+      "sha256": "8195d774488b1b3fa78f987459c99caea786c54583e42dbaade3fe5b370807cd"
+    },
+    "service/i18n-es.js": {
+      "source": "service-center/i18n-es.js",
+      "sha256": "43f6c57d195d56f4b97ac89ec41c45944092bb92396b7c616644e090ae4c58be"
+    },
+    "service/i18n-fr.js": {
+      "source": "service-center/i18n-fr.js",
+      "sha256": "036800b5bd041cd95706dc86c97a1c4c07e891c0eacd1c5bc660da46efa6413e"
+    },
+    "service/i18n.js": {
+      "source": "service-center/i18n.js",
+      "sha256": "152432d83f8f86609b78ccbc77ef15c6566f6994c115bf8b43a74d22eb8ba73e"
+    },
+    "service/index.html": {
+      "source": "service-center/index.html",
+      "sha256": "221088438fc60cb875b60c25eb2a27fda6541d5887248b35ac0ccfa53583b5c8"
+    },
+    "service/lines-table.js": {
+      "source": "service-center/lines-table.js",
+      "sha256": "995cbf9da318a0f56336a06be2a1322458d39ac20a1629c75b5d601cfd643345"
+    },
+    "service/money.js": {
+      "source": "service-center/money.js",
+      "sha256": "793fc28bdae5e5b286de7585d06582ae31405c7c77d6cb1e6d04f7b7f23cc65b"
+    },
+    "service/new-customer.js": {
+      "source": "service-center/new-customer.js",
+      "sha256": "d301daab6f3cb1bb00c457dd469482ea65294713f99cba670fdcb329caea40e5"
+    },
+    "service/oobo.js": {
+      "source": "service-center/oobo.js",
+      "sha256": "035dadc31f89792a42d716d89469c1dafe26cd3be31f01eefd80267a54f23121"
+    },
+    "service/order-view.js": {
+      "source": "service-center/order-view.js",
+      "sha256": "abd3f4541960bcbeb7835865e9c6c41393094abbeb1d42e821bc0b3dd65cae10"
+    },
+    "service/order.js": {
+      "source": "service-center/order.js",
+      "sha256": "8d4722e823dc23dbfd87b176040d9fdba85b3a8129e135872efec03ff5ab9daa"
+    },
+    "service/panel-kit.js": {
+      "source": "service-center/panel-kit.js",
+      "sha256": "33d414eccb5b6998c41f0471ddd3a2a58d47ee41d5543a9ef89e70b4d72acd22"
+    },
+    "service/pay.js": {
+      "source": "service-center/pay.js",
+      "sha256": "e7ed1dfdb6569de531ee9c50c13bbf66d4539358fcec9621df530a13841e12c4"
+    },
+    "service/paynow-demo.js": {
+      "source": "service-center/paynow-demo.js",
+      "sha256": "c87e59fa591cf1422e79717fc1cca6c197f7bf9d962b4bfd10432662b71893c6"
+    },
+    "service/record-actions.js": {
+      "source": "service-center/record-actions.js",
+      "sha256": "c823c0dd0ef7c9c25408da839aff1d086db5daabb458a718390eb81621ed0f79"
+    },
+    "service/record.js": {
+      "source": "service-center/record.js",
+      "sha256": "8058c2dbf88823a3c4f49074c68e93a29f2a3a0e01fe827630671d2b63ca1df2"
+    },
+    "service/records.js": {
+      "source": "service-center/records.js",
+      "sha256": "fb7324d696f8789116578a319331ab5beadfc715fc5d0a8a2aa8dafa7b38733f"
+    },
+    "service/returns.js": {
+      "source": "service-center/returns.js",
+      "sha256": "47732eb3ffb3258ec53a669fc807a45877daaa15f4be4b358df4cfde0213a854"
+    },
+    "service/routes.js": {
+      "source": "service-center/routes.js",
+      "sha256": "89a7f8290dcfaad51dbaec53d374ddd46991a6b172ee3df4fbcb2b703e73c081"
+    },
+    "service/ship-cards.js": {
+      "source": "service-center/ship-cards.js",
+      "sha256": "4a6ac98e8c71cb51a4b59eda2e6b609223ae26d27ca888522d485d5e94532b9a"
+    },
+    "service/ship-checkout.js": {
+      "source": "service-center/ship-checkout.js",
+      "sha256": "fc9b53843c0c1edae3b25f5410a9311ef3fa5eb1b0f43077f48a4db5f155f2bd"
+    },
+    "service/ship-tos.js": {
+      "source": "service-center/ship-tos.js",
+      "sha256": "ad3d0da7298ea1157bd5db8f3cc4f8bc8dfd115d692910a6cf163ae64e395f25"
+    },
+    "service/submit-rule.js": {
+      "source": "service-center/submit-rule.js",
+      "sha256": "3b8792d43ce651a6d62a82203a0986558506a07ab949bebe36a58f5f03b48aa1"
+    },
+    "service/theme.js": {
+      "source": "service-center/theme.js",
+      "sha256": "58950bedbe9ec006d0691d1a9961c17849148fb8f766ba728e16a9967815a176"
+    },
+    "service/track.js": {
+      "source": "service-center/track.js",
+      "sha256": "915ea9a6a6a16d4dbe9f0660470aa9444c560855c7db486fb3284afa161b5e5a"
+    },
+    "service/tracker.js": {
+      "source": "service-center/tracker.js",
+      "sha256": "4852d4a0a1ffec1abbadda2e024c69746b500dc4cc4159e457b97584efb5804b"
+    },
+    "service/ui.js": {
+      "source": "service-center/ui.js",
+      "sha256": "4e7ac07dcdbb54eae1a000293eda1b0a0b01a40e3ff0d0b326e6a8bc4692e4dc"
+    },
+    "service/undo.js": {
+      "source": "service-center/undo.js",
+      "sha256": "8b697d2604787b2176a0633b5779311a6a1c4914a222bb68d79381612c305392"
     },
     "tokens.css": {
       "source": "shared/ui/tokens.css",

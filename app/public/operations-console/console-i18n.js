@@ -16,8 +16,14 @@
  */
 // Command Console's own words and formatting locale. URL overrides are session-only.
 import en from './i18n-en.js';
-import { createI18n } from '../shared/ui/i18n.js';
-const i18n = createI18n(en, { es: () => import('./i18n-es.js'), fr: () => import('./i18n-fr.js') });
+import { createCoreI18n, createI18n } from '../shared/ui/i18n.js';
+const i18n = createCoreI18n(en, {
+  da: () => import('./i18n-da.js'), de: () => import('./i18n-de.js'), es: () => import('./i18n-es.js'), 'es-MX': () => import('./i18n-es-MX.js'),
+  fi: () => import('./i18n-fi.js'), fr: () => import('./i18n-fr.js'), it: () => import('./i18n-it.js'), ja: () => import('./i18n-ja.js'),
+  ko: () => import('./i18n-ko.js'), nl: () => import('./i18n-nl.js'), no: () => import('./i18n-no.js'), pt: () => import('./i18n-pt.js'),
+  'pt-BR': () => import('./i18n-pt-BR.js'), 'pt-PT': () => import('./i18n-pt-PT.js'), ru: () => import('./i18n-ru.js'),
+  sv: () => import('./i18n-sv.js'), th: () => import('./i18n-th.js'), 'zh-CN': () => import('./i18n-zh-CN.js'), 'zh-TW': () => import('./i18n-zh-TW.js')
+});
 const englishI18n = createI18n(en, {}, () => {});
 const englishLabels = new Map();
 export const t = (key, vars) => {

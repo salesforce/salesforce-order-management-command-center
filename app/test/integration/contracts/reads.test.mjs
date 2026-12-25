@@ -241,7 +241,7 @@ test('`only` runs just the named queries and refuses a name the read lacks', asy
 });
 
 test('a describe that failed for a reason other than 404 is an error, not "this org lacks it"', async () => {
-  const { createCore } = await import("../../../public/operations-console/data/core.js");
+  const { createCore } = await import("../../../public/composition/om-core.js");
   const core = createCore({ instanceUrl: () => 'https://test', request: async (p) => {
     if (p === '/sobjects/Invoice/describe') throw Object.assign(new Error('REQUEST_LIMIT_EXCEEDED'), { httpStatus: 503 });
     if (p.startsWith('/sobjects/')) throw Object.assign(new Error('NOT_FOUND'), { httpStatus: 404 });

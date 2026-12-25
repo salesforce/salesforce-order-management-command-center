@@ -1,0 +1,185 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@1,7..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<style>
+/* River: everything that happened to this customer on one line through time, newest at the top.
+   Orders, money, deliveries, cases and conversations interleave, so cause and effect sit next to each other.
+   The quiet stretches between events are drawn too: a long gap is information. */
+.head{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1.5px solid var(--rule)}
+.who{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 40px 10px}
+.who .ini{width:40px;height:40px;font-size:15px;background:var(--teal)}
+.who h1{margin:0;font-size:21px}
+.who .facts{color:var(--ink-2);font-size:15px;display:flex;gap:16px;flex-wrap:wrap}
+.who .acts{margin-left:auto;display:flex;gap:10px}
+.kinds{display:flex;gap:8px;flex-wrap:wrap;padding:0 40px 12px}
+.kind{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--rule-2);background:var(--surface);border-radius:var(--r-chip);padding:5px 14px;font-weight:600;font-size:14.5px}
+.kind i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.kind[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.kind .n{font-weight:500;opacity:.7}
+.page{display:grid;grid-template-columns:minmax(0,780px) 300px;gap:56px;padding:32px 40px 96px;max-width:1220px}
+/* still open: pinned above the river, because it's what the agent will act on */
+.pinned{border:2px solid var(--amber-line);background:var(--surface);border-radius:var(--r-hero);padding:18px 22px;margin-bottom:34px}
+.pinned h2{font-size:17px;margin:0 0 10px}
+.pinned ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pinned li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;align-items:center}
+.pinned li i{width:12px;height:12px;border-radius:50%;background:var(--c);grid-row:span 2}
+.pinned li span{font-size:14.5px;color:var(--ink-2)}
+.pinned .btn{grid-row:span 2;padding:6px 12px;font-size:14.5px}
+/* the river itself */
+.river{position:relative}
+.ev{display:grid;grid-template-columns:96px 28px 1fr;align-items:start;position:relative}
+.ev::before{content:"";position:absolute;left:106px;top:0;bottom:0;width:2px;background:var(--rule)}
+.ev .t{font-size:13.5px;color:var(--ink-3);padding-top:12px;line-height:1.35}
+.ev .t b{display:block;font-size:15px;color:var(--ink)}
+.ev .dot{position:relative;z-index:1;width:16px;height:16px;border-radius:50%;background:var(--surface);border:3px solid var(--c);margin:15px 0 0 3px}
+.ev.open .dot{background:var(--c)}
+.ev button.body{all:unset;display:block;box-sizing:border-box;width:100%;cursor:pointer;padding:10px 14px;border-radius:var(--r-ctl);margin:2px 0}
+.ev button.body:hover{background:var(--surface)}
+.ev button.body:focus-visible{outline:3px solid var(--teal);outline-offset:0}
+.ev[aria-expanded="true"] .card{background:var(--surface);box-shadow:0 0 0 1.5px var(--rule);border-radius:var(--r-ctl);margin:2px 0}
+.ev[aria-expanded="true"] button.body:hover{background:transparent}
+.ev .line{display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+.ev .line b{font-size:16.5px}
+.ev .amt{font-weight:700;font-size:16px;white-space:nowrap}
+.ev .d{font-size:15px;color:var(--ink-2);margin-top:2px}
+.ev .d q{font:italic 400 17px/1.55 var(--prose);color:var(--ink);quotes:"“" "”"}
+.ev .more{padding:6px 14px 14px;display:grid;gap:10px}
+.ev .more .acts{display:flex;gap:8px;flex-wrap:wrap}
+.ev .more dl{display:flex;gap:28px;margin:0;font-size:14.5px}
+.ev .more dt{color:var(--ink-3)}
+.ev .more dd{margin:0;font-weight:600}
+/* a stretch with nothing in it */
+.gap{display:grid;grid-template-columns:96px 28px 1fr;align-items:center;position:relative;color:var(--ink-3);font-size:14px}
+.gap::before{content:"";position:absolute;left:106px;top:0;bottom:0;width:2px;background:repeating-linear-gradient(var(--rule-2) 0 4px,transparent 4px 9px)}
+.gap span{grid-column:3;padding:0 14px}
+.end{margin:18px 0 0 124px;color:var(--ink-3);font-size:14.5px}
+/* the side: the numbers that frame the story */
+aside{position:sticky;top:130px;align-self:start;display:grid;gap:26px}
+aside h2{font-size:16px;margin:0 0 10px}
+aside dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:0}
+aside dt{font-size:13.5px;color:var(--ink-3)}
+aside dd{margin:0;font-size:19px;font-weight:700}
+aside p{margin:0;font-size:14.5px;color:var(--ink-2)}
+.legend{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14.5px}
+.legend li{display:flex;gap:10px;align-items:center}
+.legend i{width:12px;height:12px;border-radius:50%;border:3px solid var(--c)}
+.legend li.fill i{background:var(--c)}
+@media (max-width:1060px){.page{grid-template-columns:1fr;padding:24px 20px 80px}aside{position:static}.who,.kinds{padding-left:20px;padding-right:20px}}
+@media (max-width:760px){.head{position:static}.kinds{flex-wrap:nowrap;overflow-x:auto}.kind{flex:none}}
+@media (max-width:560px){.ev,.gap{grid-template-columns:80px 24px 1fr}.ev::before,.gap::before{left:90px}.end{margin-left:104px}}
+</style>
+</head>
+<body>
+<header id="study" class="study"></header>
+<div class="head">
+  <div class="who" id="who"></div>
+  <div class="kinds" id="kinds" role="group" aria-label="Show"></div>
+</div>
+<main class="page">
+  <section>
+    <div class="pinned" id="pinned"></div>
+    <ol class="river" id="river" aria-label="Everything that happened, newest first" style="list-style:none;margin:0;padding:0"></ol>
+  </section>
+  <aside id="side" aria-label="About this customer"></aside>
+</main>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { avery as a, events, cases, exceptions, orders, money, count, day } from './data.js';
+frame();
+const $ = (s) => document.querySelector(s), DAY = 864e5;
+
+// Five kinds, each with its own colour. The colour always comes with a word, never on its own.
+const KINDS = [
+  ['order', 'Orders', 'var(--ink)', ['order']],
+  ['talk', 'Conversations', 'var(--blue)', ['chat', 'messaging', 'email', 'call']],
+  ['case', 'Cases', 'var(--violet)', ['case']],
+  ['exception', 'Exceptions', 'var(--amber)', ['exception']],
+  ['money', 'Payments and deliveries', 'var(--teal)', ['refund', 'delivery']],
+];
+const kindOf = (e) => KINDS.find((k) => k[3].includes(e.kind));
+const shown = new Set(KINDS.map((k) => k[0]));
+let open = null;
+
+mount($('#who'), h('div', { class: 'ini' }, 'AC'), h('h1', a.name),
+  h('div', { class: 'facts' }, h('span', `${a.tier} member since ${new Date(a.since).getFullYear()}`), h('span', `${a.city}, ${a.state}`), h('span', a.email), h('span', a.phone)),
+  h('div', { class: 'acts' }, h('a', { class: 'btn', href: 'customer-brief.html' }, 'Read the summary'), h('button', { class: 'btn go' }, 'New order')));
+
+function kinds() {
+  mount($('#kinds'), h('button', { class: 'kind', 'aria-pressed': String(shown.size === KINDS.length), onclick: () => { KINDS.forEach((k) => shown.add(k[0])); draw(); } }, 'Everything'),
+    KINDS.map(([k, label, c]) => h('button', { class: 'kind', style: { '--c': c }, 'aria-pressed': String(shown.size < KINDS.length && shown.has(k)),
+      onclick: () => { if (shown.size === KINDS.length) { shown.clear(); shown.add(k); } else if (shown.has(k) && shown.size > 1) shown.delete(k); else shown.add(k); if (!shown.size) KINDS.forEach((x) => shown.add(x[0])); draw(); } },
+      h('i'), label, h('span', { class: 'n' }, events.filter((e) => kindOf(e)[0] === k).length))));
+}
+
+// What the agent will act on stays above the river, whatever the filter.
+const kase = cases.find((c) => c.open), exc = exceptions.find((e) => e.open), inflight = orders.filter((o) => o.open && o.number !== kase.order && o.number !== exc.order);
+mount($('#pinned'), h('h2', 'Still open'), h('ul',
+  h('li', { style: { '--c': 'var(--violet)' } }, h('i'), h('b', `Case ${kase.number}: ${kase.subject.toLowerCase()}`), h('button', { class: 'btn' }, 'Open case'), h('span', `${kase.status}, ${kase.priority.toLowerCase()} priority. About order ${kase.order}.`)),
+  h('li', { style: { '--c': 'var(--amber)' } }, h('i'), h('b', `Order ${exc.order} is stuck in fulfillment`), h('button', { class: 'btn' }, 'See why'), h('span', `${exc.message}, ${exc.count} times.`)),
+  inflight.map((o) => h('li', { style: { '--c': 'var(--ink)' } }, h('i'), h('b', `Order ${o.number}: ${o.status.toLowerCase()}`), h('button', { class: 'btn' }, 'Open order'), h('span', `${money(o.total)}, ${o.ship}.`)))));
+
+// The actions that make sense for each kind of event, shown when it's opened.
+const ACTS = { order: ['Open order', 'Edit', 'Cancel'], case: ['Open case'], exception: ['See why', 'Retry'], chat: ['Read the chat'], messaging: ['Read the messages'], email: ['Read the email'], call: ['Listen to the call'], refund: ['See the payment'], delivery: ['Track'] };
+const isOpen = (e) => e.tone === 'open' || e.tone === 'warn';
+const label = (iso) => { const d = Math.floor((Date.now() - new Date(iso)) / DAY); return d < 1 ? 'Today' : d < 2 ? 'Yesterday' : day(iso); };
+// With a filter on, a gap only means nothing of that kind happened.
+const quiet = (days) => { const span = days >= 60 ? `${Math.round(days / 30)} months` : `${days} days`, only = shown.size === 1 && KINDS.find((k) => shown.has(k[0]));
+  return shown.size === KINDS.length ? `Quiet for ${span}` : only ? `No ${only[1].toLowerCase()} for ${span}` : `None of these for ${span}`; };
+
+function draw() {
+  kinds();
+  const list = events.filter((e) => shown.has(kindOf(e)[0])), out = [];
+  let prev = null;
+  for (const e of list) {
+    const d = label(e.at);
+    if (prev) { const gap = Math.floor((new Date(prev.at) - new Date(e.at)) / DAY); if (gap >= 7) out.push(h('li', { class: 'gap', style: { height: `${Math.min(72, 24 + gap / 2)}px` }, 'aria-hidden': 'true' }, h('span', quiet(gap)))); }
+    const firstOfDay = !prev || label(prev.at) !== d;
+    const [, kname, c] = kindOf(e), id = e.at + e.title, expanded = open === id;
+    out.push(h('li', { class: ['ev', isOpen(e) && 'open'], style: { '--c': c }, 'aria-expanded': String(expanded) },
+      h('span', { class: 't' }, firstOfDay ? h('b', d) : null, new Date(e.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })),
+      h('span', { class: 'dot', role: 'img', 'aria-label': `${kname}${isOpen(e) ? ', still open' : ''}` }),
+      h('div', { class: 'card' }, h('button', { class: 'body', 'aria-expanded': String(expanded), onclick: () => { open = expanded ? null : id; draw(); } },
+          h('div', { class: 'line' }, h('b', e.title), e.amount ? h('span', { class: 'amt' }, money(e.amount)) : null),
+          h('div', { class: 'd' }, /^“/.test(e.detail) ? h('q', e.detail.replace(/^“|”$/g, '')) : e.detail)),
+        expanded ? h('div', { class: 'more' }, h('dl', h('div', h('dt', 'When'), h('dd', new Date(e.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))), h('div', h('dt', 'Kind'), h('dd', kname))),
+          h('div', { class: 'acts' }, (ACTS[e.kind] || []).map((t, i) => h('button', { class: i ? 'btn' : 'btn go' }, t)))) : null)));
+    prev = e;
+  }
+  const first = events[events.length - 1];
+  out.push(h('li', { class: 'end' }, list.length ? `${count(a.orders - orders.length)} older orders before ${day(first.at)}. Customer since ${new Date(a.since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}.` : 'Nothing of this kind yet.'));
+  mount($('#river'), out);
+}
+
+mount($('#side'),
+  h('section', h('h2', 'Value'), h('dl', [['Lifetime', money(a.spend, 0)], ['Orders', count(a.orders)], ['Last 12 months', money(a.last12, 0)], ['Average order', money(a.aov, 0)]].map(([k, v]) => h('div', h('dt', k), h('dd', v))))),
+  h('section', h('h2', 'Reading the river'), h('ul', { class: 'legend' },
+    h('li', { class: 'fill', style: { '--c': 'var(--violet)' } }, h('i'), 'A filled dot is still open'),
+    h('li', { style: { '--c': 'var(--ink-2)' } }, h('i'), 'A ring is done'))),
+  h('section', h('h2', 'Loyalty'), h('p', `${a.tier} in ${a.program}, ${count(a.points)} points. Returns ${Math.round(a.returnRate * 1000) / 10}% of spend, mostly for the wrong size.`)));
+draw();
+</script>
+</body>
+</html>

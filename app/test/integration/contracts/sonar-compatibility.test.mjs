@@ -38,6 +38,7 @@ const charts = source('operations-console/console-charts.js');
 const originalBuckets = calendarFunction(previous('console-charts.js', charts), 'buckets', 'export const niceMax');
 const tickFunctions = [
   ['console-drawers.js', 'operations-console/console-drawers.js', 'hxTicks', 'function hxTimeline'],
+  ['service/history.js', 'service-center/history.js', 'ticks', 'function timeline'],
 ].map(([key, file, name, next]) => {
   const text = source(file);
   return [calendarFunction(text, name, next), calendarFunction(previous(key, text), name, next)];
@@ -62,7 +63,7 @@ test('LIKE input cleaning keeps its length limit, Unicode and wildcard escaping'
 });
 
 for (const zone of ['UTC', 'America/New_York', 'Australia/Lord_Howe']) {
-  test(`calendar cursors retain buckets and the console's history axis across DST and year boundaries in ${zone}`, (t) => {
+  test(`calendar cursors retain buckets and both history axes across DST and year boundaries in ${zone}`, (t) => {
     const timezone = process.env.TZ;
     process.env.TZ = zone;
     t.mock.timers.enable({ apis: ['Date'], now: 0 });

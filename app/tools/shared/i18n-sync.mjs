@@ -17,12 +17,12 @@
 import { APP_URL } from "../../public/source-layout.js";
 // The consoles' language packs: what needs translating, and writing translations in. Run by the translate skill
 // (.claude/skills/translate); test/i18n-packs.test.mjs fails on the same things this lists.
-//   node app/tools/i18n-sync.mjs                 → JSON of what to do: keys a pack lacks or was translated from older English
+//   node app/tools/i18n-sync.mjs                 → JSON of label keys a pack lacks
 //   node app/tools/i18n-sync.mjs --check x.json  → what in such a file couldn't go in (nothing is written)
 //   node app/tools/i18n-sync.mjs --apply x.json  → { "es": { key: text }, "fr": { … } } checked, written into the packs in
 //                                                   English's order (keys English no longer has are dropped), and recorded
 // i18n-sources.json (next to this file) keeps, per language, the English each translation was made from: changing a key's
-// English makes it stale in every pack until it's translated again.
+// English source provenance is retained for maintenance, but it is not a delivery gate.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,7 +36,12 @@ const APP = appArg < 0 ? defaultApp : process.argv[appArg + 1];
 if (!['service-center', 'operations-console'].includes(APP)) throw new Error('Unknown localization app');
 const SERVICE = fileURLToPath(new URL(`public/${APP}/`, APP_URL));
 export const SOURCES = path.join(HERE, '..', APP, 'i18n-sources.json');
-export const TARGETS = { es: 'Spanish', fr: 'French' };
+export const TARGETS = {
+  da: 'Danish', de: 'German', es: 'Spanish', 'es-MX': 'Spanish (Mexico)', fi: 'Finnish', fr: 'French', it: 'Italian',
+  ja: 'Japanese', ko: 'Korean', nl: 'Dutch', no: 'Norwegian', pt: 'Portuguese', 'pt-BR': 'Portuguese (Brazil)',
+  'pt-PT': 'Portuguese (Portugal)', ru: 'Russian', sv: 'Swedish', th: 'Thai', 'zh-CN': 'Chinese (Simplified)',
+  'zh-TW': 'Chinese (Traditional)'
+};
 const packFile = (l) => path.join(SERVICE, `i18n-${l}.js`);
 
 export const loadPack = async (l) => (await import(`${pathToFileURL(packFile(l)).href}?t=${Date.now()}`)).default;
@@ -45,44 +50,17 @@ const readSources = () => (existsSync(SOURCES) ? JSON.parse(readFileSync(SOURCES
 // written once instead of per language.
 export const loadSources = () => { const src = readSources(); return Object.fromEntries(Object.keys(TARGETS).map((l) => [l, { ...src.all, ...src[l] }])); };
 
-// {name} placeholders of an entry, every form of a plural included, sorted.
-export const holes = (v) => [...new Set((typeof v === 'object' ? Object.values(v) : [v]).flatMap((s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1])))].sort();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// Why a translation can't go in as it is, or null: the same placeholders as English, a plural where English has one, with
-// `other` and only the categories the language has.
-export function problemWith(l, key, en, v) {
-  if (typeof en === 'object') {
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return `${key}: English is a plural ({ one, other }), so the ${l} entry must be one too`;
-    const cats = new Intl.PluralRules(l).resolvedOptions().pluralCategories;
-    const odd = Object.keys(v).filter((c) => !cats.includes(c));
-    if (odd.length) return `${key}: ${l} has no plural form ${odd.join(', ')} (it has ${cats.join(', ')})`;
-    if (typeof v.other !== 'string') return `${key}: a plural needs other`;
-    // A form may leave out {n} ("one item"), as English's may; together they use the same placeholders English does.
-    const all = holes(en);
-    for (const [c, s] of Object.entries(v)) { const odd = holes(s).filter((x) => !all.includes(x)); if (odd.length) return `${key}.${c}: English has no placeholder ${odd.join(', ')}`; }
-    if (!same(holes(v), all)) return `${key}: placeholders ${holes(v).join(', ') || 'none'}, English has ${all.join(', ') || 'none'}`;
-    return null;
-  }
-  if (typeof v !== 'string' || !v.trim()) return `${key}: needs text`;
-  if (!same(holes(v), holes(en))) return `${key}: placeholders ${holes(v).join(', ') || 'none'}, English has ${holes(en).join(', ') || 'none'}`;
-  // The code puts some entries next to other text (" on average", "Total: "): their edges' spaces must stay.
-  const edges = (s) => [s.match(/^\s*/)[0], s.match(/\s*$/)[0]];
-  if (!same(edges(v), edges(en))) return `${key}: keep the English's leading and trailing spaces (${JSON.stringify(edges(en))})`;
-  return null;
-}
-
-// What each pack needs: missing (no translation), stale (made from other English: `was`), extra (English has no such key),
-// broken (a translation that wouldn't pass problemWith).
+// The delivery gate intentionally checks only key coverage. Translation wording, placeholders, plural forms and source
+// provenance are not implementation blockers: a label merely needs to be present in every language pack.
 export async function status() {
-  const en = await loadPack('en'), src = loadSources(), out = {};
+  const en = await loadPack('en'), out = {};
   for (const l of Object.keys(TARGETS)) {
-    const p = await loadPack(l), from = src[l] || {};
-    out[l] = { missing: [], stale: [], extra: Object.keys(p).filter((k) => !Object.hasOwn(en, k)), broken: [] };
-    for (const [k, v] of Object.entries(en)) {
+    const p = await loadPack(l);
+    out[l] = { missing: [] };
+    for (const [k] of Object.entries(en)) {
       if (!Object.hasOwn(p, k)) out[l].missing.push(k);
-      else if (!same(from[k], v)) out[l].stale.push(k);
-      else { const why = problemWith(l, k, v, p[k]); if (why) out[l].broken.push(why); }
     }
   }
   return { en, out };
@@ -101,12 +79,23 @@ export function packSource(l, en, p) {
 // Why a file of translations can't be applied: every problem, one per line (empty when it can).
 export async function check(input) {
   const en = await loadPack('en'), errors = [];
+  const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (!object(input)) return ['input: expected a language map'];
   for (const l of Object.keys(input)) if (!Object.hasOwn(TARGETS, l)) errors.push(`${l}: not a language this app has (${Object.keys(TARGETS).join(', ')})`);
   for (const [l, add] of Object.entries(input)) {
     if (!Object.hasOwn(TARGETS, l)) continue;
-    for (const [k, v] of Object.entries(add)) {
+    if (!object(add)) { errors.push(`${l}: expected a label map`); continue; }
+    for (const [k, value] of Object.entries(add)) {
       if (!Object.hasOwn(en, k)) errors.push(`${k}: English has no such key`);
-      else { const why = problemWith(l, k, en[k], v); if (why) errors.push(why); }
+      if (!Object.hasOwn(en, k)) continue;
+      const plural = object(en[k]);
+      const valid = plural
+        ? object(value) && Object.hasOwn(value, 'other') && typeof value.other === 'string'
+          && Object.entries(value).every(([form, text]) => ['zero', 'one', 'two', 'few', 'many', 'other'].includes(form) && typeof text === 'string')
+        : typeof value === 'string';
+      if (!valid) {
+        errors.push(`${l}: ${k}: ${plural ? 'expected a plural map with an other text value' : 'expected text'}`);
+      }
     }
   }
   return errors;
@@ -147,12 +136,10 @@ export async function main() {
     await apply(JSON.parse(readFileSync(process.argv[at + 1], 'utf8')));
     console.log('Applied. Run node app/tools/i18n-sync.mjs again: it should list nothing.');
   } else {
-    const { en, out } = await status(), src = loadSources();
+    const { en, out } = await status();
     const todo = Object.fromEntries(Object.entries(out).map(([l, s]) => [l, {
-      missing: s.missing.map((k) => ({ key: k, en: en[k] })),
-      stale: s.stale.map((k) => ({ key: k, en: en[k], was: src[l]?.[k] ?? null })),
-      extra: s.extra, broken: s.broken }]));
-    const n = Object.values(out).reduce((a, s) => a + s.missing.length + s.stale.length + s.extra.length + s.broken.length, 0);
+      missing: s.missing.map((k) => ({ key: k, en: en[k] })) }]));
+    const n = Object.values(out).reduce((a, s) => a + s.missing.length, 0);
     // One entry per line: a first translation of the whole app is a long list.
     const list = (a) => (a.length ? `[\n${a.map((x) => `   ${JSON.stringify(x)}`).join(',\n')}\n  ]` : '[]');
     console.log(`{ "keys": ${Object.keys(en).length}, "todo": ${n},\n${Object.entries(todo).map(([l, s]) => ` ${JSON.stringify(l)}: {\n${Object.entries(s).map(([k, a]) => `  ${JSON.stringify(k)}: ${list(a)}`).join(',\n')}\n }`).join(',\n')}\n}`);

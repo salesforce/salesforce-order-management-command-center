@@ -515,6 +515,7 @@ export default {
   "geo.inventory": "Inventory",
   "geo.stock_by_location_and_region_for_one_product": "Stock by location and region for one product",
   "kit.currency_unavailable": "Currency unavailable",
+  "kit.excluded_count": "({v0} excluded)",
   "kit.bundle": "Bundle",
   "kit.now": "now",
   "labels.today": "today",

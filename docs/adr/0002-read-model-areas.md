@@ -5,8 +5,8 @@
 
 ## Context
 
-`om-core.js` held every query the apps make: the console, the dashboard, the Service Console, records, Commerce, org
-limits. It had grown past 3,000 lines with one `route()` made of a long `if` chain. Four transports load it:
+`om-core.js` held every query the apps make: the console, the dashboard, the Service Console, OM Service Console, records, policies,
+Commerce, org limits. It had grown past 3,000 lines with one `route()` made of a long `if` chain. Four transports load it:
 
 - the local server;
 - the hosted page;

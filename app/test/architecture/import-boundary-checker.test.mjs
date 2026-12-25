@@ -42,7 +42,7 @@ const errors = (f) => f.check().failures.join('\n');
 
 test('all current browser, HTML/CSS, Node and composition sources satisfy the standalone gate', () => {
   const result = checkImportBoundaries();
-  assert.ok(result.checked > 50);
+  assert.ok(result.checked > 100);
   assert.deepEqual(result.failures, []);
 });
 

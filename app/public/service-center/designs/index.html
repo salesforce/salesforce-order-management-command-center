@@ -1,0 +1,229 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<style>
+/* The study's front page: what each direction is for and what it gives up, with a sketch of its layout. */
+.page{max-width:1120px;padding:48px 40px 96px}
+h1{font-size:40px;line-height:1.1;letter-spacing:-.02em;margin:0 0 14px}
+.lede{font:400 20px/1.65 var(--prose);max-width:62ch;margin:0 0 48px;color:var(--ink-2)}
+h2{font-size:24px;margin:0 0 6px}
+.group > p{margin:0 0 22px;color:var(--ink-2);max-width:70ch}
+.group{margin-bottom:56px}
+.dirs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.dir{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit}
+.dir h3{margin:6px 0 0;font-size:20px}
+.dir:hover h3{text-decoration:underline;text-decoration-color:var(--teal);text-decoration-thickness:2px;text-underline-offset:4px}
+.dir p{margin:0;font-size:15.5px;color:var(--ink-2)}
+.dir dl{margin:4px 0 0;display:grid;gap:2px;font-size:15px}
+.dir dt{font-weight:700}
+.dir dt + dd + dt{margin-top:6px}
+.dir dd{margin:0;color:var(--ink-2)}
+/* sketches: each one is the prototype's layout at a glance */
+.sk{height:150px;border:1.5px solid var(--rule-2);border-radius:var(--r-ctl);background:var(--surface);padding:10px;display:grid;gap:6px;overflow:hidden}
+.sk i{display:block;border-radius:3px;background:var(--sunk)}
+.sk .ink{background:var(--ink)}
+.sk .teal{background:var(--teal)}
+.sk .amber{background:var(--amber-line)}
+.sk .line{height:8px}
+.sk-identify{grid-template-columns:1fr 34%;grid-template-rows:22px 8px 1fr;column-gap:12px}
+.sk-identify .f{grid-column:1;border:2px solid var(--ink);background:transparent}
+.sk-identify .card{grid-column:1;border:2px solid var(--teal);background:var(--teal-wash)}
+.sk-identify .side{grid-column:2;grid-row:1/4}
+.sk-registry{grid-template-columns:22% 1fr 26%;grid-template-rows:16px 1fr}
+.sk-registry .top{grid-column:1/4}
+.sk-registry .rows{display:grid;gap:4px;align-content:start}
+.sk-registry .rows i{height:9px}
+.sk-registry .rows i:nth-child(2){background:var(--teal-wash);box-shadow:inset 3px 0 0 var(--teal)}
+.sk-inbound{grid-template-columns:38% 1fr;padding:0;gap:0}
+.sk-inbound .q{background:var(--ink);display:grid;gap:5px;align-content:start;padding:10px}
+.sk-inbound .q i{height:16px;background:rgba(255,255,255,.14)}
+.sk-inbound .q i:first-child{background:#E6EBF1}
+.sk-inbound .d{display:grid;gap:6px;align-content:start;padding:10px}
+.sk-brief{grid-template-columns:1fr 32%;grid-template-rows:12px 1fr;column-gap:14px}
+.sk-brief .top{grid-column:1/3}
+.sk-brief .txt{display:grid;gap:5px;align-content:start}
+.sk-brief .txt .h{height:12px;width:90%;background:var(--ink)}
+.sk-brief .txt .h2{height:12px;width:60%;background:var(--ink)}
+.sk-brief .txt .b{height:12px;width:46%;background:var(--teal);margin:4px 0}
+.sk-river{grid-template-columns:18px 1fr 28%;grid-template-rows:12px 22px 1fr;column-gap:8px}
+.sk-river .top{grid-column:1/4}
+.sk-river .pin{grid-column:1/3;border:1.5px solid var(--amber-line);background:var(--amber-wash)}
+.sk-river .spine{background:linear-gradient(var(--rule-2),var(--rule-2)) center/2px 100% no-repeat}
+.sk-river .evs{display:grid;gap:7px;align-content:start}
+.sk-river .side{grid-row:2/4;grid-column:3}
+.sk-horizons{grid-template-columns:1.45fr 1fr .78fr;grid-template-rows:12px 1fr;padding:0;gap:0}
+.sk-horizons .top{grid-column:1/4;margin:6px 10px;border-radius:3px}
+.sk-horizons .c{padding:8px;display:grid;gap:6px;align-content:start}
+.sk-horizons .c1{box-shadow:inset 0 3px 0 var(--ink)}
+.sk-horizons .c2{background:var(--porcelain)}
+.sk-horizons .c3{background:var(--sunk)}
+.sk-horizons .c3 i{background:var(--rule)}
+.sk-fall{grid-template-columns:1fr 26%;grid-template-rows:repeat(5,auto) 1fr;column-gap:10px;align-content:start}
+.sk-fall .l{grid-column:1;height:12px}
+.sk-fall .bars{grid-column:1;display:grid;gap:4px;padding-left:12px}
+.sk-fall .bars i{height:5px}
+.sk-fall .band{grid-column:1;height:22px;background:#ECE6F7;border-top:4px solid #6A4BB4}
+.sk-fall .side{grid-column:2;grid-row:1/7}
+.sk-lens{grid-template-columns:30% 1fr;column-gap:10px}
+.sk-lens .rail{display:grid;gap:5px;align-content:start}
+.sk-lens .rail i{height:16px;border-left:3px solid var(--rule-2)}
+.sk-lens .rail .on{background:#ECE6F7;border-left-color:#6A4BB4}
+.sk-lens .tbl{display:grid;gap:5px;align-content:start}
+.sk-lens .tbl i{height:12px}
+.sk-lens .tbl .lit{background:#ECE6F7;box-shadow:inset 3px 0 0 #6A4BB4}
+.sk-grid{grid-template-columns:24% repeat(5,1fr);grid-auto-rows:12px;gap:4px;align-content:start}
+.sk-grid .hd{height:4px}
+.sk-grid .vio{background:#ECE6F7}
+.sk-grid .vio.strong{background:#6A4BB4}
+.sk-grid .tl{background:#0B7A75}
+.sk-rows{grid-auto-rows:9px;gap:4px;align-content:start}
+.sk-rows .ln{background:var(--ink)}
+.sk-rows .sb{margin-left:14px;box-shadow:inset 3px 0 0 #0B7A75}
+.sk-rows .sb.o{box-shadow:inset 3px 0 0 #6A4BB4}
+.sk-rows .ft{background:#ECE6F7;box-shadow:inset 3px 0 0 #6A4BB4}
+/* scale notes */
+.scale{border-top:2px solid var(--ink);padding-top:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px}
+.scale h2{grid-column:1/3}
+.scale ol{margin:0;padding-left:22px;display:grid;gap:14px}
+.scale li::marker{font-weight:800;color:var(--teal)}
+.scale li b{display:block}
+.scale li span{color:var(--ink-2);font-size:15.5px}
+.decide{border-left:4px solid var(--amber);background:var(--amber-wash);border-radius:0 var(--r-ctl) var(--r-ctl) 0;padding:14px 18px;color:#5C3A00;align-self:start}
+.decide b{display:block;color:var(--ink);margin-bottom:4px}
+.decide p{margin:0 0 8px}
+.decide p:last-child{margin:0}
+code{font-size:.92em;background:var(--sunk);border-radius:4px;padding:1px 5px}
+@media (max-width:960px){.dirs{grid-template-columns:1fr}.scale{grid-template-columns:1fr}.scale h2{grid-column:auto}.page{padding:28px 20px 64px}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<header id="study" class="study"></header>
+<main class="page">
+  <h1>Finding and reading a customer, six ways</h1>
+  <p class="lede">With millions of customers, the first job is to find the right person fast and without exposing anyone else’s details. The second is to see what they need before they finish explaining it. Three directions for each, all on the same sample customer, Avery Chen.</p>
+
+  <section class="group" aria-labelledby="g-find">
+    <h2 id="g-find">Finding the customer</h2>
+    <p>Each one leans on a different assumption about how the agent starts: with something exact, with something broad, or with a person already waiting.</p>
+    <div class="dirs">
+      <a class="dir" href="search-identify.html">
+        <div class="sk sk-identify" aria-hidden="true"><i class="f"></i><i class="line"></i><i class="card"></i><i class="side"></i></div>
+        <h3>Identify</h3>
+        <p>One field that recognises an email, phone, order or case number, and a count that shrinks as the agent adds what the caller knows.</p>
+        <dl><dt>Best when</dt><dd>The caller has an identifier. Exact matches open in one step, after two checks.</dd><dt>Gives up</dt><dd>Browsing. A broad search narrows instead of listing.</dd></dl>
+      </a>
+      <a class="dir" href="search-registry.html">
+        <div class="sk sk-registry" aria-hidden="true"><i class="top ink"></i><i></i><span class="rows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><i></i></div>
+        <h3>Registry</h3>
+        <p>A dense, sortable table with filters that show how many each would leave, and a preview to check someone without leaving the list.</p>
+        <dl><dt>Best when</dt><dd>Back-office work: finding a group, or a name with no other clue.</dd><dt>Gives up</dt><dd>Speed on the phone. It asks the agent to scan.</dd></dl>
+      </a>
+      <a class="dir" href="search-inbound.html">
+        <div class="sk sk-inbound" aria-hidden="true"><span class="q"><i></i><i></i><i></i><i></i><i></i></span><span class="d"><i class="line ink" style="width:70%"></i><i class="line"></i><i class="card" style="height:30px;border:2px solid var(--teal);background:var(--teal-wash)"></i><i class="line"></i><i class="line"></i></span></div>
+        <h3>Inbound</h3>
+        <p>Start from the people waiting. Each call, chat and email is matched by the number or address it came from before the agent picks up.</p>
+        <dl><dt>Best when</dt><dd>A contact centre with telephony and chat routing. Most contacts arrive identified.</dd><dt>Gives up</dt><dd>Nothing for outbound work; search is one shortcut away.</dd></dl>
+      </a>
+    </div>
+  </section>
+
+  <section class="group" aria-labelledby="g-page">
+    <h2 id="g-page">The customer’s page</h2>
+    <p>The same customer and the same actions (edit, cancel, adjust, change the ship-to), arranged by a different idea of what the agent reads first.</p>
+    <div class="dirs">
+      <a class="dir" href="customer-brief.html">
+        <div class="sk sk-brief" aria-hidden="true"><i class="top"></i><span class="txt"><i class="h"></i><i class="h2"></i><i class="b"></i><i class="line"></i><i class="line"></i><i class="line" style="width:80%"></i></span><i></i></div>
+        <h3>Brief</h3>
+        <p>Leads with the likely reason they’re getting in touch and the action that fixes it, then who they are in a short paragraph.</p>
+        <dl><dt>Best when</dt><dd>There’s a clear open issue. The agent can act before asking.</dd><dt>Gives up</dt><dd>Detail. When the guess is wrong, the facts are a column away.</dd></dl>
+      </a>
+      <a class="dir" href="customer-river.html">
+        <div class="sk sk-river" aria-hidden="true"><i class="top"></i><i class="pin"></i><span class="spine"></span><span class="evs"><i class="line ink" style="width:70%"></i><i class="line"></i><i class="line amber" style="width:60%"></i><i class="line"></i><i class="line" style="width:50%"></i></span><i class="side"></i></div>
+        <h3>River</h3>
+        <p>Everything on one line through time: orders, payments, deliveries, cases and conversations, with quiet stretches drawn as gaps.</p>
+        <dl><dt>Best when</dt><dd>The question is “what happened?” Cause and effect sit next to each other.</dd><dt>Gives up</dt><dd>A long history gets long; filters by kind keep it readable.</dd></dl>
+      </a>
+      <a class="dir" href="customer-horizons.html">
+        <div class="sk sk-horizons" aria-hidden="true"><i class="top"></i><span class="c c1"><i class="line ink" style="width:60%"></i><i style="height:20px"></i><i class="line teal" style="width:40%"></i><i style="height:20px"></i></span><span class="c c2"><i class="line"></i><i class="line"></i><i class="line"></i><i class="line"></i></span><span class="c c3"><i class="line"></i><i class="line"></i><i style="height:30px"></i></span></div>
+        <h3>Horizons</h3>
+        <p>Three columns at three distances: right now, the last 90 days, and all time. What needs doing gets the most room.</p>
+        <dl><dt>Best when</dt><dd>Several things are open at once. Each order in flight shows where it is.</dd><dt>Gives up</dt><dd>Width. Below laptop size the columns stack.</dd></dl>
+      </a>
+    </div>
+  </section>
+
+  <section class="group" aria-labelledby="g-order">
+    <h2 id="g-order">What a new order costs</h2>
+    <p>The same order four ways: three items, one with a list-price saving and one in the Fall sale, coupon TRAIL20 spread over the whole order, free shipping and 8.25% tax. Teal is an item’s own promotion, violet the whole order’s, blue shipping. Every view adds up to the same $364.16.</p>
+    <div class="dirs">
+      <a class="dir" href="order-waterfall.html">
+        <div class="sk sk-fall" aria-hidden="true"><i class="l ink" style="width:70%"></i><span class="bars"><i class="ink" style="width:90%"></i><i class="teal" style="width:75%"></i><i style="width:65%;background:#6A4BB4"></i></span><i class="l" style="width:80%"></i><i class="l" style="width:75%"></i><i class="band"></i><i class="side"></i></div>
+        <h3>Waterfall</h3>
+        <p>Each line opens into the steps from its list price to what they pay. The coupon sits under the items as one bar split into each line’s share.</p>
+        <dl><dt>Best when</dt><dd>The caller asks about one item: “why is the jacket $203.33?” The answer reads top to bottom.</dd><dt>Gives up</dt><dd>Seeing every line’s discounts at once. Lines open one at a time.</dd></dl>
+      </a>
+      <a class="dir" href="order-lens.html">
+        <div class="sk sk-lens" aria-hidden="true"><span class="rail"><i></i><i></i><i class="on"></i><i></i></span><span class="tbl"><i class="lit"></i><i class="lit"></i><i class="lit"></i><i></i><i class="ink" style="width:40%;margin-left:auto"></i></span></div>
+        <h3>Promotion lens</h3>
+        <p>The promotions first, grouped by where they apply. Pick one and the lines it touches light up with what it took from each, in one sentence the agent can read out.</p>
+        <dl><dt>Best when</dt><dd>The caller asks about a promotion: “did my coupon work?” or “where did the 20% go?”</dd><dt>Gives up</dt><dd>One promotion at a time; “Everything at once” lists them per line instead.</dd></dl>
+      </a>
+      <a class="dir" href="order-grid.html">
+        <div class="sk sk-grid" aria-hidden="true"><i class="hd"></i><i class="hd"></i><i class="hd"></i><i class="hd tl"></i><i class="hd strong vio"></i><i class="hd"></i><i class="ink"></i><i></i><i></i><i></i><i class="vio strong"></i><i></i><i class="ink"></i><i></i><i></i><i class="tl"></i><i class="vio strong"></i><i></i><i class="ink"></i><i></i><i></i><i></i><i class="vio strong"></i><i></i><i></i><i></i><i></i><i></i><i class="vio"></i><i style="background:#2D5DA8"></i></div>
+        <h3>Allocation grid</h3>
+        <p>Every line against every promotion. An item’s own promotion is one cell, the coupon a column down every line. Rows add up to each line, columns to the order, and any cell explains itself.</p>
+        <dl><dt>Best when</dt><dd>Several promotions overlap, or a supervisor checks how a discount was split.</dd><dt>Gives up</dt><dd>Width. It needs a laptop screen and scrolls sideways below that.</dd></dl>
+      </a>
+      <a class="dir" href="order-subrows.html">
+        <div class="sk sk-rows" aria-hidden="true"><i class="ln" style="width:70%"></i><i class="sb o" style="width:60%"></i><i class="ln" style="width:55%"></i><i class="sb" style="width:50%"></i><i class="sb o" style="width:60%"></i><i class="ln" style="width:65%"></i><i class="sb o" style="width:60%"></i><i class="ft"></i><i class="ft"></i></div>
+        <h3>Grid with promotion rows</h3>
+        <p>The grid, with each line’s promotions as rows under it instead of columns. The whole order’s promotions sit once in the footer; pick one and every line’s share of it lights up. Switch to a busy order of 8 items and 9 promotions to see it hold.</p>
+        <dl><dt>Best when</dt><dd>Orders carry many promotions. It grows down, never across, and a line lists only what touched it.</dd><dt>Gives up</dt><dd>Height. A busy order is a long table; lines fold to their totals.</dd></dl>
+      </a>
+    </div>
+  </section>
+
+  <section class="scale" aria-labelledby="g-scale">
+    <h2 id="g-scale">Making search hold up at millions</h2>
+    <ol>
+      <li><b>Exact lookups on indexed fields</b><span>Email, order number and case number use <code>=</code>, never <code>LIKE '%…%'</code>. They answer instantly at any size.</span></li>
+      <li><b>The search index for names and phones</b><span>SOSL ranks matches and ignores phone formatting. It returns up to 2,000 rows, so a common name shows “2,000+” until a clue narrows it.</span></li>
+      <li><b>Narrow with what the caller knows</b><span>ZIP, city or email domain become filters on the search, so the result is a page of people instead of thousands.</span></li>
+      <li><b>Hide contact details until they’re confirmed</b><span>Candidates show masked email and the last four digits of the phone until the agent checks two facts.</span></li>
+    </ol>
+    <div class="decide">
+      <b>One decision for you</b>
+      <p>Today the app searches with SOQL <code>LIKE '%text%'</code>, which reads every customer row and slows down as the org grows.</p>
+      <p>Moving names and phones to SOSL means adding <code>/search</code> to the read allowlist (<code>READ_URL</code> in <code>om-core.js</code>), and a search method in the in-org Apex. It’s still read-only, but it widens what the read layer accepts.</p>
+      <p>The counts in these prototypes are sample estimates.</p>
+    </div>
+  </section>
+</main>
+<script type="module">
+import { frame } from './study.js';
+frame();
+</script>
+</body>
+</html>

@@ -16,7 +16,7 @@
  */
 // A fake Salesforce org for core tests: describes come from SCHEMA, queries are answered by the first matching regex.
 // Any POST throws, so a test run also proves the code under test stays read-only.
-import { createCore } from "../../public/operations-console/data/core.js";
+import { createCore } from "../../public/composition/om-core.js";
 
 const ref = (name, relationshipName, ...referenceTo) => ({ name, relationshipName, referenceTo });
 const f = (...names) => names.map((name) => ({ name }));

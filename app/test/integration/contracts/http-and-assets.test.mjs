@@ -20,6 +20,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import { loginArguments, readPublic, startHost } from '../../../node/shared/host.mjs';
 import { createCore as command } from '../../../public/operations-console/data/core.js';
+import { createCore as service } from '../../../public/service-center/data/core.js';
 import { shareUrls, startShare } from '../../../node/shared/share.mjs';
 
 async function launch(t, options) {
@@ -115,6 +116,38 @@ test('Command host serves canonical and legacy assets with stable document URLs 
     http.get(new URL('/api/status', page.url), { headers: { host: 'attacker.invalid' } }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
   });
   assert.equal(refused, 403);
+});
+test('Service standalone host retains its /service document and auth callback path', async (t) => {
+  const get = await host(t, service, 'service-center');
+  const root = await get('/?demo=1', { redirect: 'manual' });
+  assert.equal(root.status, 302); assert.equal(root.headers.get('location'), '/service/?demo=1');
+  const callback = await get('/?code=fixture', { redirect: 'manual' });
+  assert.equal(callback.status, 302);
+  assert.equal(callback.headers.get('location'), '/service/?code=fixture');
+  assert.equal(callback.headers.get('referrer-policy'), 'no-referrer');
+  const page = await get('/service/?demo=1');
+  assert.equal(page.status, 200); assert.match(await page.text(), /service-center\/app.js/);
+  for (const path of ['/service/', '/service/index.html']) {
+    const response = await get(path);
+    assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'none'");
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  }
+  const stylesheet = await get('/service/archivo.css');
+  assert.match(stylesheet.headers.get('content-type'), /^text\/css/);
+  const fontNames = [...(await stylesheet.text()).matchAll(/url\("(archivo[^"]*\.woff2)"\)/g)].map(([, file]) => file);
+  assert.deepEqual(fontNames, ['archivo-vietnamese.woff2', 'archivo-latin-ext.woff2', 'archivo.woff2']);
+  for (const file of fontNames) {
+    const font = await get('/service/' + file);
+    assert.equal(font.status, 200);
+    assert.equal(font.headers.get('content-type'), 'font/woff2');
+    assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString('ascii'), 'wOF2');
+  }
+  assert.match(await (await get('/service/archivo-OFL.txt')).text(), /SIL Open Font License/);
+  assert.equal((await get('/service-center/app.js')).status, 200);
+  assert.equal((await get('/operations-console/console-kit.js')).status, 404);
+  assert.equal((await get('/api/status', { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
+  const post = await get('/?demo=1', { method: 'POST', redirect: 'manual' });
+  assert.equal(post.status, 302); assert.equal(post.headers.get('location'), '/service/?demo=1');
 });
 test('split host handlers preserve API guards, reads, action validation, logout and error status', async (t) => {
   const calls = [];
@@ -212,6 +245,11 @@ test('the share host serves demo assets and never exposes an org API or source i
   assert.equal(alias.status, 200); assert.match(await alias.text(), /export \* from/);
   for (const name of ['/operations-console/console-state.js', '/tokens.css']) assert.equal((await get(name)).status, 200, name);
   for (const name of ['/source-layout.js', '/node/shared/host.mjs', '/test/support/fake-org.mjs', '/%2e%2e%2fserver.mjs']) assert.equal((await get(name)).status, 404, name);
+  const servicePage = await get('/service/index.html');
+  assert.equal(servicePage.status, 200);
+  assert.equal(servicePage.headers.get('content-security-policy'), "frame-ancestors 'none'");
+  assert.equal(servicePage.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal((await get('/service/archivo.woff2')).headers.get('content-type'), 'font/woff2');
   const api = await get('/api/status');
   assert.equal(api.status, 404); assert.match(await api.text(), /not connected to an org/);
 });

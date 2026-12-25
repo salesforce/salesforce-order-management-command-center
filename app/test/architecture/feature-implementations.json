@@ -149,9 +149,11 @@
     "reason": "Offer mutation and navigation steps only through a user click and bind steps to the chat and screen where they were requested. End Agentforce sessions and discard the panel when the Service session ends.",
     "sha256": "d128eb08d3e0f56e48312c3247baedcbcc77e456f86ac9ff09ebccdb1a998bb1",
     "tests": [
+      "service-center/ui/agent-gate.test.mjs",
       "operations-console/ui/agentforce/context.test.mjs",
       "shared/unit/agent-panel.test.mjs",
-      "integration/distribution/artifact-picker.test.mjs"
+      "integration/distribution/artifact-picker.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs"
     ]
   },
   "design/index.html": {
@@ -161,6 +163,148 @@
     "sha256": "8f46eadd119bffe4a82baee35c6e413c2c03d58fa1d868ea9c1234910bc8821c",
     "tests": ["operations-console/unit/chart-shapes.test.mjs", "shared/unit/themes.test.mjs", "shared/unit/tokens-ratchet.test.mjs", "shared/unit/tokens-weights.test.mjs",
       "operations-console/ui/map-view/v4-integration.test.mjs"
+    ]
+  },
+  "service/app.js": {
+    "workItem": "W-25199722",
+    "previousWorkItems": [
+      "W-25199724",
+      "W-25199720",
+      "W-25230235",
+      "W-25181947",
+      "W-25110471",
+      "W-25199723"
+    ],
+    "reason": "Clear the Service session and ignore stale replies on disconnect. Authenticate local requests and require a tab opt-in for the displayed live org. Pin the deployed OAuth client and require opt-in for hosted Agentforce scopes. Preserve Service-only navigation, shared themes and request metering. End Agentforce sessions and discard the panel when the Service session ends.",
+    "sha256": "bb0579d2981d0fe580a3fc5e73c1624a490a9954e28cbb5362bef32945a6c592",
+    "tests": [
+      "shared/unit/themes.test.mjs",
+      "service-center/ui/records/navigation.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs",
+      "service-center/ui/authentication/local.test.mjs",
+      "service-center/unit/navigation-loading.test.mjs",
+      "integration/ui/local-connection.test.mjs",
+      "service-center/ui/service-paynow-link.test.mjs",
+      "service-center/unit/oauth-hardening.test.mjs",
+      "integration/contracts/sign-in-screen.test.mjs"
+    ]
+  },
+  "service/i18n-en.js": {
+    "workItem": "W-25199722",
+    "previousWorkItems": [
+      "W-25199724",
+      "W-25199716",
+      "W-25199714",
+      "W-25110471"
+    ],
+    "reason": "Localize the hosted OAuth callback error and the live org opt-in. Retain the theme names, Agentforce consent, store pricing and tracking link guidance.",
+    "sha256": "b618fd62d185518c7e98cc6b46cf5dbe67c558d9a686c4d843807b520c74a294",
+    "tests": [
+      "service-center/unit/i18n-packs.test.mjs",
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs",
+      "service-center/ui/authentication/local.test.mjs"
+    ]
+  },
+  "service/i18n-es.js": {
+    "workItem": "W-25367178",
+    "previousWorkItems": [
+      "W-25199722",
+      "W-25199724",
+      "W-25199716",
+      "W-25199714",
+      "W-25110471"
+    ],
+    "reason": "Translate the hosted OAuth callback error and the live org opt-in into Spanish. Retain the theme names, Agentforce consent, store pricing and tracking link guidance. W-25367178: synchronize the new browser-disconnect label.",
+    "sha256": "22f30b8420c55cfd31188fe2a15c7225384313939e42d54e558aff896e8a57ff",
+    "tests": [
+      "service-center/unit/i18n-packs.test.mjs",
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs",
+      "service-center/ui/authentication/local.test.mjs"
+    ]
+  },
+  "service/i18n-fr.js": {
+    "workItem": "W-25367178",
+    "previousWorkItems": [
+      "W-25199722",
+      "W-25199724",
+      "W-25199716",
+      "W-25199714",
+      "W-25110471"
+    ],
+    "reason": "Translate the hosted OAuth callback error and the live org opt-in into French. Retain the theme names, Agentforce consent, store pricing and tracking link guidance. W-25367178: synchronize the new browser-disconnect label.",
+    "sha256": "ab40549d724c302df803bc71e73b0ee54a59bcdc87b17b0d05f7b41faed04bc2",
+    "tests": [
+      "service-center/unit/i18n-packs.test.mjs",
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs",
+      "service-center/ui/authentication/local.test.mjs"
+    ]
+  },
+  "service/index.html": {
+    "workItem": "W-25199722",
+    "previousWorkItems": [
+      "W-25199724",
+      "W-25110471",
+      "W-25304809"
+    ],
+    "reason": "Restrict the Service content policy, authorize the page stylesheet by digest and load Archivo from the app origin. Keep the live org indicator and opt-in visible alongside the Service Console themes. Use the Semibold token for task headings.",
+    "sha256": "24e2d54a7b5f76b75a416caea89b1caf0aa632ca7eb5b60f89429e8fb630232b",
+    "tests": [
+      "shared/unit/themes.test.mjs",
+      "service-center/unit/i18n-packs.test.mjs",
+      "integration/contracts/ui-bundle.test.mjs",
+      "integration/distribution/static-site.test.mjs",
+      "integration/distribution/browser-assets.test.mjs",
+      "service-center/ui/authentication/local.test.mjs",
+      "service-center/ui/customers/overview.test.mjs",
+      "shared/unit/tokens-weights.test.mjs"
+    ]
+  },
+  "service/history.js": {
+    "workItem": "W-25171309",
+    "previousWorkItems": ["W-25169991"],
+    "reason": "Keep failed order-history loads visible until explicit retry, then invalidate only the submitted order's Activity cache after a late completion, retiring an in-flight source read while preserving a newer destination's cache.",
+    "sha256": "206012b9d64b03d621f5297be9b3ca80850a476d72aff929686043614514c041",
+    "tests": [
+      "service-center/unit/navigation-loading.test.mjs",
+      "service-center/ui/orders/history-navigation.test.mjs",
+      "service-center/ui/orders/cancel-edge-cases.test.mjs"
+    ]
+  },
+  "service/order.js": {
+    "workItem": "W-25199716",
+    "previousWorkItems": [
+      "W-25171309",
+      "W-25181947"
+    ],
+    "reason": "Keep an open action intact and let the person preview a proposed change. Keep late order-action completion and failure cleanup inside the submitted order, preserving a newer order or customer destination while refreshing and invalidating only the source order.",
+    "sha256": "21db2cd5d2ff7abbe77040a3f2cf419a5b3d80728ba2b10bd575f96628108bf8",
+    "tests": [
+      "service-center/ui/agent-gate.test.mjs",
+      "service-center/unit/service-agent.test.mjs",
+      "service-center/ui/records/navigation.test.mjs",
+      "service-center/ui/orders/cancel-edge-cases.test.mjs"
+    ]
+  },
+  "service/theme.js": {
+    "workItem": "W-25110471",
+    "reason": "Validate saved and URL-selected themes before OM Service Console first paint while retaining older saved choices.",
+    "sha256": "c58162802fcfb6bdda229bd4e3ab9480ea1478b32565f98dad950df225edfe3d",
+    "tests": ["shared/unit/themes.test.mjs"]
+  },
+  "service/ui.js": {
+    "workItem": "W-25199722",
+    "previousWorkItems": [
+      "W-25171309"
+    ],
+    "reason": "Guard URL and event attributes and ignore stale related-record responses after the Service session or order changes. Invalidate only the submitted order's related-record cache after a late order-action completion, retiring an in-flight source read while preserving a newer destination's cache.",
+    "sha256": "10e9e3387436144e390604a079dabd40e28770937ef45f9eb4b1992fe8d2480d",
+    "tests": [
+      "service-center/ui/authentication/hosted.test.mjs",
+      "service-center/unit/navigation-loading.test.mjs",
+      "service-center/ui/orders/cancel-edge-cases.test.mjs"
     ]
   },
   "om-meter.js": {
@@ -177,6 +321,30 @@
     "tests": ["operations-console/unit/chart-shapes.test.mjs", "shared/unit/themes.test.mjs", "shared/unit/tokens-ratchet.test.mjs", "shared/unit/tokens-rem.test.mjs", "shared/unit/tokens-weights.test.mjs", "operations-console/ui/map-view/theme.test.mjs",
       "operations-console/ui/map-view/v4-integration.test.mjs",
       "operations-console/ui/limits/theme-a11y.test.mjs"
+    ]
+  },
+  "om-core-commerce.js": {
+    "workItem": "W-25199725",
+    "previousWorkItems": [
+      "W-25106690"
+    ],
+    "reason": "Check persisted active Pay Now links and confirm schema absence before permitting changes in an OMS-only org.",
+    "sha256": "7b93b12d676b400614c8e68026e11ca59adf9ef95916d5fbd4c0b356fbabdd4d",
+    "tests": [
+      "service-center/unit/cs-paylink-live.test.mjs"
+    ]
+  },
+  "om-core-cs.js": {
+    "workItem": "W-25199714",
+    "previousWorkItems": [
+      "W-25112387"
+    ],
+    "reason": "Include original principal, tax and adjustment history in Service Console policy previews.",
+    "sha256": "f32efa05475859760e787eba2197cec11eafb36f95190eccc64693884d5451ed",
+    "tests": [
+      "service-center/unit/cs-money-reads.test.mjs",
+      "service-center/unit/policies.test.mjs",
+      "service-center/unit/cs-reads.test.mjs"
     ]
   },
   "om-core-dashboard.js": {
@@ -206,6 +374,37 @@
     "sha256": "7878ae4f5b45daccf7d9296b545482daa0347b92d690288b27f5812b8b3c193d",
     "tests": ["integration/contracts/reads.test.mjs", "operations-console/integration/currency.test.mjs"]
   },
+  "om-actions-returns.js": {
+    "workItem": "W-25199725",
+    "previousWorkItems": [
+      "W-25199714"
+    ],
+    "reason": "Check the exchange cart before creating a return or mutating the cart during exchange submission.",
+    "sha256": "c292f70edd449cf8d6d3cd21d5161c48e72196be013b325295cc1aded8143385",
+    "tests": [
+      "service-center/unit/cs-returns-fulfillment.test.mjs",
+      "service-center/unit/cs-exchange-raise.test.mjs"
+    ]
+  },
+  "om-actions.js": {
+    "workItem": "W-25199712",
+    "reason": "Check cart link state, approved quotes, and shipment tracking links while retaining the persisted fulfillment-state and reship providers. Bound holds to an order, verify its currency and bind exchange carts at creation.",
+    "tests": [
+      "service-center/unit/cs-record-actions.test.mjs",
+      "service-center/unit/cs-returns-fulfillment.test.mjs",
+      "service-center/unit/cs-actions.test.mjs",
+      "service-center/ui/fulfillment/mark-fulfilled.test.mjs",
+      "service-center/unit/cs-payments.test.mjs",
+      "service-center/unit/cs-money-reads.test.mjs"
+    ],
+    "sha256": "3db3ff93cfc321da2fce39d65cea1475cf41c68893fb50080edc20de141fc465",
+    "previousWorkItems": [
+      "W-25199716",
+      "W-25199725",
+      "W-25199714",
+      "W-25199724"
+    ]
+  },
   "om-rules.js": {
     "workItem": "W-25199724",
     "previousWorkItems": [
@@ -215,15 +414,293 @@
     "sha256": "8b3c684c65c1c5b56eec55205d4067d3a220c611e3e13d4a6c36e49a8f63814e",
     "tests": [
       "shared/unit/fulfillment-status.test.mjs",
-      "shared/unit/money-state.test.mjs"
+      "service-center/unit/cs-record-actions.test.mjs",
+      "service-center/unit/policies.test.mjs",
+      "service-center/unit/cs-actions.test.mjs"
+    ]
+  },
+  "service/change.js": {
+    "workItem": "W-25199716",
+    "previousWorkItems": [
+      "W-25199714"
+    ],
+    "reason": "Wait for explicit permission to price proposed new ship-tos. Preserve exact store amounts with explicitly recorded rounding adjustments, including across ship-tos.",
+    "sha256": "51cefded0d7a476dc26d261f38d95d1f9bfcfdfaaffd1cb30c4384342277d15d",
+    "tests": [
+      "service-center/unit/service-edit-ships-carts.test.mjs",
+      "service-center/ui/agent-gate.test.mjs",
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/unit/service-reprice.test.mjs"
+    ]
+  },
+  "service/demo.js": {
+    "workItem": "W-25199724",
+    "previousWorkItems": [
+      "W-25199725",
+      "W-25169991",
+      "W-25199714"
+    ],
+    "reason": "Mirror cart locks, approved quotes and fulfillment-order state in sample data and keep the approved bundle-order item's record readable.",
+    "sha256": "4900386bec5b75b604f3c2ddb56a3282036f2df9530584610ff1a6d84d3cabe6",
+    "tests": [
+      "service-center/unit/cs-record-actions.test.mjs",
+      "service-center/unit/service-returns-demo.test.mjs",
+      "service-center/unit/policies.test.mjs",
+      "service-center/unit/service-record-demo.test.mjs",
+      "service-center/ui/records/navigation.test.mjs",
+      "service-center/unit/service-paylink-demo.test.mjs",
+      "service-center/unit/service-bundles-oobo.test.mjs"
+    ]
+  },
+  "service/exchange-raise.js": {
+    "workItem": "W-25199714",
+    "reason": "Build the agreed increase from the stored line total for a promoted exchange line.",
+    "sha256": "94c2bbb4df720e1a295b4315516ce407e6de5aecb8944e53ab097d03bcb35a98",
+    "tests": [
+      "service-center/unit/service-exchange-raise.test.mjs",
+      "service-center/unit/service-returns-demo.test.mjs"
+    ]
+  },
+  "service/panel-kit.js": {
+    "workItem": "W-25199724",
+    "previousWorkItems": [
+      "W-25199714"
+    ],
+    "reason": "Send the local approval for the matching preview and retain the store pricing allocation.",
+    "sha256": "140f50ee9af7338da3b182959bc11a9cc11b9c91fecf8e8bd1cab7ebe59db859",
+    "tests": [
+      "service-center/unit/submit-rule.test.mjs",
+      "service-center/unit/local-preview-approval.test.mjs",
+      "service-center/ui/authentication/local.test.mjs",
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/unit/service-reprice.test.mjs"
+    ]
+  },
+  "service/edit-extras.js": {
+    "workItem": "W-25199714",
+    "reason": "Reconcile store pricing adjustments with edited discounts and tax.",
+    "sha256": "fab9bef75890f5ae5f5fb67a1b3fd45c80e415f7b9e5a7afe8ab3e3d6f5180b7",
+    "tests": [
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/unit/service-reprice.test.mjs"
+    ]
+  },
+  "service/edit-view.js": {
+    "workItem": "W-25199714",
+    "reason": "Show the prices and rounding adjustments that Edit sends.",
+    "sha256": "2b7f829512892664cb6384f168f44922daeb32d89018409ea1a477603b1cc8b3",
+    "tests": [
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/unit/service-reprice.test.mjs"
+    ]
+  },
+  "service/exchange-figures.js": {
+    "workItem": "W-25199714",
+    "reason": "Carry the original adjustment note into the Swap price calculation.",
+    "sha256": "e3c64b267399e5508d0f36a5fe680a3ba3c4dd180f76167625faec30935de383",
+    "tests": [
+      "service-center/unit/service-store-tax.test.mjs"
+    ]
+  },
+  "service/exchange.js": {
+    "workItem": "W-25199712",
+    "reason": "Pass the local rounding preview approval while preserving store pricing and exchange metadata. Bound holds to an order, verify its currency and bind exchange carts at creation.",
+    "tests": [
+      "service-center/unit/local-preview-approval.test.mjs",
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/unit/service-exchange-cards.test.mjs",
+      "service-center/unit/cs-payments.test.mjs",
+      "service-center/unit/cs-money-reads.test.mjs",
+      "service-center/unit/cs-returns-fulfillment.test.mjs"
+    ],
+    "sha256": "8e880174acff898fd079965489fdf58fb25f155f78e9d4491317bf620a4ed963",
+    "previousWorkItems": [
+      "W-25199714",
+      "W-25199724"
+    ]
+  },
+  "service/ship-checkout.js": {
+    "workItem": "W-25199714",
+    "reason": "Request and verify the order currency on temporary ship-to pricing carts.",
+    "sha256": "d6633e4c7b5f05b82f9961ce505a74f396ebf76a4d37775d8a7af1618e926fbd",
+    "tests": [
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/unit/service-reprice.test.mjs"
+    ]
+  },
+  "service/ship-tos.js": {
+    "workItem": "W-25199716",
+    "previousWorkItems": [
+      "W-25199714"
+    ],
+    "reason": "Keep proposed ship-to checkout inert until the user chooses to price it. Preserve a moved line’s allocation of the store price and calculate tax on its net amount.",
+    "sha256": "a7d527a59d55c5f66c09602c19dd5ee7f0c44b4000f41f43fb43e2536752a86b",
+    "tests": [
+      "service-center/unit/service-edit-ships-carts.test.mjs",
+      "service-center/ui/agent-gate.test.mjs",
+      "service-center/unit/service-store-tax.test.mjs",
+      "service-center/unit/service-reprice.test.mjs"
+    ]
+  },
+  "om-actions-paylinks.js": {
+    "workItem": "W-25199725",
+    "reason": "Require the reviewed currency and exact cent amount to match the persisted cart before making a Pay Now link.",
+    "sha256": "61e890d8b611296e37f3eefd538a7f8f8f43873853b9631f74a327c26c51aa72",
+    "tests": [
+      "service-center/unit/cs-paylink-actions.test.mjs"
+    ]
+  },
+  "service/oobo.js": {
+    "workItem": "W-25382176",
+    "previousWorkItems": ["W-25199725"],
+    "reason": "Send the approved checkout amount and currency with Pay Now link creation, card payment and placement. W-25382176: Keep keyboard focus on the chosen delivery method, ship-to and payment radios after New order redraws, and move it to Retry when a delivery or pricing step fails.",
+    "sha256": "e0c44adc69809108f777a253f2fc9b5ffe5837eff6f8c5bde0a7be63086141ff",
+    "tests": [
+      "service-center/unit/service-oobo-link.test.mjs",
+      "service-center/unit/cs-actions.test.mjs",
+      "service-center/ui/orders/new-order-checkout.test.mjs"
+    ]
+  },
+  "om-actions-fulfillment.js": {
+    "workItem": "W-25199724",
+    "previousWorkItems": [
+      "W-25199716"
+    ],
+    "reason": "Validate persisted reship quantities and ownership and enforce the approved shipment tracking link policy.",
+    "sha256": "c8fc091da55fb176e669bc1a7028db93427eea8926bc1ac6e1364deafad06caa",
+    "tests": [
+      "service-center/unit/cs-returns-fulfillment.test.mjs",
+      "service-center/ui/fulfillment/mark-fulfilled.test.mjs"
+    ]
+  },
+  "service/agent-demo.js": {
+    "workItem": "W-25199716",
+    "reason": "Describe sample Agentforce replies as proposals awaiting a click.",
+    "sha256": "fbb093d42a16761a75734820676a7be31ba98796b343f877a0073b32c8513cce",
+    "tests": [
+      "service-center/unit/service-agent-demo.test.mjs",
+      "service-center/ui/agent-gate.test.mjs",
+      "service-center/unit/service-agent.test.mjs"
+    ]
+  },
+  "service/agent-fill.js": {
+    "workItem": "W-25199716",
+    "reason": "Derive step labels locally and sanitize model proposals before filling order forms.",
+    "sha256": "4c29eb4a38dd1c3cef962d35e9fc264a44a675681fd65c94b445a19dff9f3a5d",
+    "tests": [
+      "service-center/ui/agent-gate.test.mjs",
+      "service-center/unit/service-agent.test.mjs",
+      "shared/unit/agent-text.test.mjs"
+    ]
+  },
+  "service/agent-look.js": {
+    "workItem": "W-25199716",
+    "reason": "Constrain Agentforce lookups to orders known to belong to the current customer.",
+    "sha256": "9a7c6085f5d70db6d17fe7775932cd57b08566e63a610b72f725f8fe8e84348d",
+    "tests": [
+      "service-center/unit/service-agent-look.test.mjs"
+    ]
+  },
+  "service/agent.js": {
+    "workItem": "W-25199722",
+    "reason": "Refuse off-screen fills and gate navigation and changes on current-scope clicks. End Agentforce sessions and discard the panel when the Service session ends.",
+    "sha256": "91141b7ede74d2551eb7e0b34a3b16296bca997f903eaebd588f972a23f431e5",
+    "tests": [
+      "service-center/ui/agent-gate.test.mjs",
+      "service-center/unit/service-agent.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs"
+    ],
+    "previousWorkItems": [
+      "W-25199716"
+    ]
+  },
+  "service/fulfillment.js": {
+    "workItem": "W-25199716",
+    "reason": "Validate manually entered links against the same approved policy before previewing.",
+    "sha256": "e5452de7ce19e02ffbcea5cf82f5f7293479113f5b51e72835e8f174b7e51c68",
+    "tests": [
+      "service-center/unit/service-returns-demo.test.mjs",
+      "service-center/ui/fulfillment/mark-fulfilled.test.mjs"
+    ]
+  },
+  "service/record-actions.js": {
+    "workItem": "W-25199724",
+    "previousWorkItems": [
+      "W-25199716"
+    ],
+    "reason": "Show supported forward fulfillment statuses and let Agentforce proposals fill the form for manual preview.",
+    "sha256": "72da1f1940acd4bcafc81896efdb54eb47efad62f2acf2dfa43ebc4dd669a600",
+    "tests": [
+      "service-center/unit/cs-record-actions.test.mjs",
+      "service-center/unit/service-agent-records.test.mjs",
+      "shared/unit/agent-text.test.mjs"
+    ]
+  },
+  "service/record.js": {
+    "workItem": "W-25199722",
+    "previousWorkItems": [
+      "W-25199716"
+    ],
+    "reason": "Ignore record responses after the Service session or record has changed. Link only to approved shipment tracking destinations.",
+    "sha256": "2fccbdcee9a82d85a6a2d8c13fd603b60695b63190d60de5a6c03a8f37c306c4",
+    "tests": [
+      "service-center/unit/navigation-loading.test.mjs",
+      "service-center/ui/records/navigation.test.mjs"
+    ]
+  },
+  "service/track.js": {
+    "workItem": "W-25199716",
+    "reason": "Use approved HTTPS carrier URLs and fall back to the recognized carrier tracker.",
+    "sha256": "da420267532085899973d1f10e671bb9c406d04ccb5703cff23d3165d79ad151",
+    "tests": [
+      "service-center/unit/service-tracker.test.mjs",
+      "service-center/ui/fulfillment/mark-fulfilled.test.mjs"
+    ]
+  },
+  "service/customer.js": {
+    "workItem": "W-25199722",
+    "reason": "Remove Service session storage on disconnect and discard replies from a closed customer session.",
+    "sha256": "093f73a1ef0f85f2e96795973587c9f951addfc39f63158f3c62791bd2c5bb05",
+    "tests": [
+      "service-center/unit/customer-lifecycle.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs",
+      "service-center/ui/authentication/local.test.mjs"
+    ]
+  },
+  "service/find.js": {
+    "workItem": "W-25199722",
+    "reason": "Invalidate pending customer searches when the Service session disconnects.",
+    "sha256": "cbe384c44b0003e24983c3a9193b387f2c8df880a2557a1fd239170eeb1c82fd",
+    "tests": [
+      "service-center/unit/navigation-loading.test.mjs",
+      "service-center/ui/authentication/hosted.test.mjs"
+    ]
+  },
+  "om-actions-records.js": {
+    "workItem": "W-25199724",
+    "reason": "Validate stored fulfillment status and supported transitions before preview and submit.",
+    "sha256": "e834d9634c00fa2bd68217d00a26bb744a9889f5a009c878eb52888cb5ce97ac",
+    "tests": [
+      "service-center/unit/cs-record-actions.test.mjs"
     ]
   },
   "om-config.js": {
     "workItem": "W-25199723",
     "reason": "Pin the deployed OAuth client and require explicit opt-in for hosted Agentforce scopes.",
     "tests": [
+      "service-center/unit/oauth-hardening.test.mjs",
       "integration/contracts/sign-in-screen.test.mjs"
     ],
     "sha256": "d4c120cda5f27a913b8c223a15dd772a62873d0806a531d3fcd24012f3cb9cff"
+  },
+  "om-actions-payments.js": {
+    "workItem": "W-25199712",
+    "reason": "Bound holds to an order, verify its currency and bind exchange carts at creation.",
+    "tests": [
+      "service-center/unit/cs-payments.test.mjs",
+      "service-center/unit/cs-money-reads.test.mjs",
+      "service-center/unit/cs-returns-fulfillment.test.mjs"
+    ],
+    "sha256": "1457a7fd54c5c0f52a06490be8b79130bcd0a2430880da295172a7027b7d6869"
   }
 }

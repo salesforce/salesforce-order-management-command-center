@@ -17,11 +17,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, mkdtempSync, cpSync, rmSync, readdirSync } from 'node:fs';
+import { readFileSync, mkdtempSync, cpSync, rmSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { build, SOURCE_MODULES, flattenScoped, uniqueFiles } from "../../tools/build-ui-bundle.mjs";
+import { build, buildService, SOURCE_MODULES, flattenScoped, uniqueFiles, sharedModules } from "../../tools/build-ui-bundle.mjs";
 import { bundleModule, LOADER } from "../../tools/build-artifact.mjs";
 import { sourcePath } from '../../public/source-layout.js';
 
@@ -40,9 +40,9 @@ const temporary = (t) => {
 };
 
 test('virtual source directories resolve only when every child has the same canonical owner', () => {
-  const files = { 'tools/one.mjs': 'tools/shared/one.mjs', 'tools/two.mjs': 'tools/operations-console/two.mjs', 'console/a.js': 'operations-console/a.js', 'console/b.js': 'operations-console/b.js' };
+  const files = { 'tools/one.mjs': 'tools/shared/one.mjs', 'tools/two.mjs': 'tools/operations-console/two.mjs', 'service/a.js': 'service-center/a.js', 'service/b.js': 'service-center/b.js' };
   assert.equal(sourcePath('tools', files), 'tools');
-  assert.equal(sourcePath('console', files), 'operations-console');
+  assert.equal(sourcePath('service', files), 'service-center');
   assert.equal(sourcePath('tools/one.mjs', files), 'tools/shared/one.mjs');
   assert.equal(sourcePath('unknown', files), 'unknown');
   assert.equal(sourcePath('constructor', files), 'constructor');
@@ -70,29 +70,48 @@ test('artifact imports resolve relative to each nested module and initialize its
   vm.runInContext(LOADER, ctx);
   const shared = bundleModule('shared/transport/x.js', 'globalThis.runs = (globalThis.runs || 0) + 1;\nexport const value = 7;');
   const a = bundleModule('operations-console/a.js', "import { value } from '../shared/transport/x.js';\nexport const read = () => value;\nexport const lazy = () => import('../shared/transport/x.js');");
-  const b = bundleModule('operations-console/b.js', "import { value } from '../shared/transport/x.js';\nexport const read = () => value;");
+  const b = bundleModule('service-center/b.js', "import { value } from '../shared/transport/x.js';\nexport const read = () => value;");
   for (const mod of [shared, a, b]) vm.runInContext(mod.code, ctx);
-  const first = await ctx.__omcImport('operations-console/a.js'), second = await ctx.__omcImport('operations-console/b.js');
+  const first = await ctx.__omcImport('operations-console/a.js'), second = await ctx.__omcImport('service-center/b.js');
   assert.equal(first.read(), 7); assert.equal(second.read(), 7);
   assert.equal((await first.lazy()).value, 7);
   assert.equal(ctx.runs, 1);
   assert.throws(() => bundleModule('shared/x.js', "import { x } from '../../private.js';"), /escapes the public source tree/);
 });
 
-test('console UIBundle contains canonical implementations and resolves every flattened import', (t) => {
-  const root = temporary(t), publicDir = path.join(root, 'public'), bundle = path.join(root, 'bundle');
-  cpSync(PUBLIC, publicDir, { recursive: true });
-  const count = build({ publicDir, bundle }), src = path.join(bundle, 'src'), files = readdirSync(src);
-  assert.equal(files.length, count);
-  for (const legacy of Object.keys(HASHES)) {
-    assert.equal(readFileSync(path.join(src, legacy), 'utf8'), readFileSync(new URL(SOURCE_MODULES[legacy], PUBLIC), 'utf8'));
-  }
-  for (const file of files.filter((f) => /\.(js|html)$/.test(f))) {
-    const code = readFileSync(path.join(src, file), 'utf8');
-    const refs = [...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)['"](\.{1,2}\/[^'"]+\.js)(?:\?[^'"]*)?['"]/g)];
-    for (const [, ref] of refs) {
-      assert.ok(!ref.includes('/shared/'), `${file}: ${ref} is not flattened`);
-      assert.ok(files.includes(ref.slice(2)), `${file}: ${ref} is missing`);
+for (const [name, make] of [['command', build], ['service', buildService]]) {
+  test(`${name} UIBundle contains canonical implementations and resolves every flattened import`, (t) => {
+    const root = temporary(t), publicDir = path.join(root, 'public'), bundle = path.join(root, 'bundle');
+    cpSync(PUBLIC, publicDir, { recursive: true });
+    // Remove the actual implementation tree as well as old aliases; a facade alone proves nothing.
+    for (const folder of name === 'command' ? ['service', 'service-center', 'composition'] : ['operations-console', 'composition']) {
+      rmSync(path.join(publicDir, folder), { recursive: true, force: true });
     }
+    const count = make({ publicDir, bundle }), src = path.join(bundle, 'src'), files = readdirSync(src);
+    assert.equal(files.length, count);
+    for (const legacy of Object.keys(HASHES)) {
+      assert.equal(readFileSync(path.join(src, legacy), 'utf8'), readFileSync(new URL(SOURCE_MODULES[legacy], PUBLIC), 'utf8'));
+    }
+    for (const file of files.filter((f) => /\.(js|html)$/.test(f))) {
+      const code = readFileSync(path.join(src, file), 'utf8');
+      const refs = [...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)['"](\.{1,2}\/[^'"]+\.js)(?:\?[^'"]*)?['"]/g)];
+      for (const [, ref] of refs) {
+        assert.ok(!ref.includes('/shared/'), `${file}: ${ref} is not flattened`);
+        assert.ok(files.includes(ref.slice(2)), `${file}: ${ref} is missing`);
+      }
+    }
+  });
+}
+
+test('Service bundle dependency discovery rejects missing nested modules and flattened filename collisions', (t) => {
+  const root = temporary(t);
+  mkdirSync(path.join(root, 'service'));
+  writeFileSync(path.join(root, 'service/app.js'), "import { x } from '../missing/x.js';");
+  assert.throws(() => sharedModules(root), /module missing/);
+  for (const folder of ['one', 'two']) {
+    mkdirSync(path.join(root, folder));
+    writeFileSync(path.join(root, folder, 'same.js'), 'export const x = 1;');
   }
+  writeFileSync(path.join(root, 'service/app.js'), "import { x } from '../one/same.js';\nimport { x as y } from '../two/same.js';");
+  assert.throws(() => sharedModules(root), /filename collision: same\.js/);
 });

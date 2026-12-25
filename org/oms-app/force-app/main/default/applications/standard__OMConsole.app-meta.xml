@@ -34,6 +34,7 @@
     <navType>Console</navType>
     <tabs>standard-OmAnalytics</tabs>
     <tabs>SOM_Console_Web</tabs>
+    <tabs>SOM_Service_Web</tabs>
     <tabs>standard-OrderSummary</tabs>
     <tabs>standard-OrderPaymentSummary</tabs>
     <tabs>standard-FulfillmentOrder</tabs>
@@ -82,6 +83,9 @@
         </mappings>
         <mappings>
             <tab>SOM_Console_Web</tab>
+        </mappings>
+        <mappings>
+            <tab>SOM_Service_Web</tab>
         </mappings>
     </workspaceConfig>
 </CustomApplication>

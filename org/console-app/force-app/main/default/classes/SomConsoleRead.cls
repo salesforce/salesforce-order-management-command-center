@@ -244,18 +244,18 @@ global with sharing class SomConsoleRead {
     static String validateReadObjects(String bare) {
         // Each allowed semi-join has its own FROM object and relationship scope. Child projections remain unsupported.
         Matcher sub = SUBSELECT.matcher(bare);
-        List<String> outer = new List<String>();
+        List<String> outerQueryParts = new List<String>();
         Integer endOfJoin = 0;
         while (sub.find()) {
             if (sub.start() < endOfJoin || !SEMI_JOIN.matcher(bare.substring(0, sub.start())).find()) {
                 throw new IllegalArgumentException(UNSUPPORTED_SUBQUERY);
             }
-            outer.add(bare.substring(endOfJoin, sub.start()));
+            outerQueryParts.add(bare.substring(endOfJoin, sub.start()));
             endOfJoin = closingReadParenthesis(bare, sub.start()) + 1;
             validateReadScope(bare.substring(sub.start() + 1, endOfJoin - 1));
         }
-        outer.add(bare.substring(endOfJoin));
-        return validateReadScope(String.join(outer, ' '));
+        outerQueryParts.add(bare.substring(endOfJoin));
+        return validateReadScope(String.join(outerQueryParts, ' '));
     }
 
     static Integer closingReadParenthesis(String query, Integer start) {

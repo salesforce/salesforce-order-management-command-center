@@ -16,7 +16,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlatform, parseLimits, orgDomainUrl } from "../../../public/operations-console/transport/platform.js";
+import { createPlatform, parseLimits, orgDomainUrl } from "../../../public/composition/platform.js";
+import { cartLinkStatePath } from "../../../public/shared/data/read-runtime.js";
 
 // A fake app domain: the CSRF resource, the Apex read endpoint and chatter/users/me; anything else is a 401 like the real one.
 function appDomain({ rows = [{ Id: '1Os000000000001AAA', OrderNumber: '00000001' }], currencyFeatures = {}, expireOnce = false, expireGraphqlOnce = false, gql = { data: { ok: 1 } }, limitOn = null, translate = () => null, limitsHeader = null, onRequest, graphqlReads = false, translateRows, describeDoc } = {}) {
@@ -267,7 +268,7 @@ test("Agentforce's chat goes through the Apex agent bridge and keeps the agent's
 });
 
 test("the agent's reply is shown as text even when it arrives wrapped as {type, value} JSON", async () => {
-  const { unwrapReply } = await import("../../../public/operations-console/transport/platform.js");
+  const { unwrapReply } = await import("../../../public/composition/platform.js");
   assert.equal(unwrapReply('{"type":"Text","value":"There are 322 orders."}'), 'There are 322 orders.');
   assert.equal(unwrapReply('[{"type":"Text","value":"A"},{"type":"Text","value":"B"}]'), 'A\n\nB');
   assert.equal(unwrapReply('Plain answer'), 'Plain answer');
@@ -413,26 +414,68 @@ test('when the time zone cannot be read the series is translated without one (so
   assert.deepEqual(seen, [{ timeZone: null }]);
 });
 
-// The console has no actions: it is built without om-actions, so nothing turns the relay on and its routes and relay reads are
-// refused before any request leaves the page.
-test('the console has no actions: enableActions, /api/cs/action, API access and relay reads are refused before any request', async () => {
+// OM Service Console's actions inside Salesforce: om-actions.js runs in the page and every call goes to SomServiceActions, change
+// orders included. Off unless the service page turns them on.
+function serviceDomain() {
   const calls = [];
   const json = (status, body) => ({ status, ok: status < 300, json: async () => body });
   const fetchImpl = async (url, opts = {}) => {
-    calls.push({ url, body: opts.body ? JSON.parse(opts.body) : undefined });
+    calls.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : undefined });
     if (url.endsWith('/ui-api/session/csrf')) return json(200, { csrfToken: 't1' });
-    if (url.endsWith('/apexrest/somservice/call')) return json(200, { status: 200, body: { success: true } });
+    if (url.endsWith('/apexrest/somservice/call')) return json(200, { status: 200, body: { success: true, changeBalances: { grandTotalAmount: 40.43, totalTaxAmount: 1.93 } } });
+    if (url.includes('/actions/preview-change')) return json(200, { success: true, changeBalances: { grandTotalAmount: -38.5, totalRequiredFundsAmount: 38.5 } });
     return json(404, [{ errorCode: 'NOT_FOUND', message: 'nope' }]);
   };
+  return { calls, platform: createPlatform({ fetchImpl, host: () => 'acme--c.my.salesforce.app' }) };
+}
+const OS18 = '1Os000000000013CAA', LINE18 = '10u000000000014AAA';
+
+test('service actions are off until the service page turns them on', async () => {
+  const { platform, calls } = serviceDomain();
+  await assert.rejects(platform.route('/api/cs/action', { method: 'POST', body: JSON.stringify({ op: 'cancel.preview' }) }), { code: 404 });
+  assert.equal(calls.length, 0);
+});
+
+test('an order action goes to SomServiceActions as {method, path, body}, and a change order does too', async () => {
+  const { platform, calls } = serviceDomain();
+  platform.enableActions();
+  const c = await platform.route('/api/cs/action', { method: 'POST', body: JSON.stringify({ op: 'cancel.preview', orderSummaryId: OS18, reason: 'Other', lines: [{ id: LINE18, quantity: 1 }] }) });
+  assert.equal(c.preview.grandTotal, 40.43);
+  const relay = calls.find((x) => x.url.endsWith('/somservice/call'));
+  assert.deepEqual(relay.body, { method: 'POST', path: `/commerce/order-management/order-summaries/${OS18}/actions/preview-cancel`,
+    body: { changeItems: [{ orderItemSummaryId: LINE18, quantity: 1, reason: 'Other', shippingReductionFlag: false }] } });
+  await platform.route('/api/cs/action', { method: 'POST', body: JSON.stringify({ op: 'change.preview', orderSummaryId: OS18, reason: 'Other', lines: [{ id: LINE18, quantity: 3, unitPrice: 38.5 }] }) });
+  const change = calls.filter((x) => x.url.endsWith('/somservice/call')).at(-1);
+  assert.equal(change.body.path, `/commerce/order-management/order-summaries/${OS18}/actions/preview-change`);
+  assert.equal(change.body.body.orderItemSummaries[0].orderItemSummary.Quantity, 3);
+  assert.ok(!calls.some((x) => x.url.includes('/services/data/v68.0/commerce/')), 'nothing goes to the Connect REST API');
+  // Bad input never leaves the page.
+  const before = calls.length;
+  await assert.rejects(platform.route('/api/cs/action', { method: 'POST', body: JSON.stringify({ op: 'cancel.submit', orderSummaryId: OS18, reason: 'Other', lines: [{ id: LINE18, quantity: 1 }] }) }), /confirm/);
+  assert.equal(calls.length, before);
+});
+
+// Checkout and full cart pricing go through the relay's named credential, which each agent allows once (SomServiceActions).
+test('API access: the self-check goes to the relay, and a missing authorization comes back as the step to take', async () => {
+  const calls = [], json = (status, body) => ({ status, ok: status < 300, json: async () => body });
+  const NEED = { errorCode: 'NEEDS_AUTHORIZATION', message: 'Allow OM Service Console to work as you first.' };
+  const fetchImpl = async (url, opts = {}) => {
+    const b = opts.body ? JSON.parse(opts.body) : undefined; calls.push({ url, body: b });
+    if (url.endsWith('/ui-api/session/csrf')) return json(200, { csrfToken: 't1' });
+    if (url === cartLinkStatePath(CART)) return json(200, { active: false });
+    if (b?.path === '/self-check') return json(200, { status: 200, body: { authorized: false } });
+    if (b?.path === '/actions/standard/priceCart') return json(200, { status: 200, body: [{ isSuccess: false, outputValues: null, errors: [NEED] }] });
+    return json(200, { status: 403, body: [NEED] });
+  };
   const platform = createPlatform({ fetchImpl, host: () => 'acme--c.my.salesforce.app' });
-  assert.throws(() => platform.enableActions(), (e) => e.code === 404 || e.httpStatus === 404);
-  await assert.rejects(platform.route('/api/cs/action', { method: 'POST', body: JSON.stringify({ op: 'cancel.preview' }) }), (e) => (e.code ?? e.httpStatus) === 404);
-  await assert.rejects(platform.route('/api/cs/api-access'), (e) => (e.code ?? e.httpStatus) === 404);
-  const FO = '0a3000000000001AAA';
-  await assert.rejects(platform.request(`/commerce/fulfillment/fulfillment-orders/${FO}/routing-explanation`), (e) => e.httpStatus === 404);
-  await assert.rejects(platform.request('/commerce/delivery/estimation-setup/alpine/estimate/bopis', { products: [] }), (e) => e.httpStatus === 404);
-  assert.equal(calls.filter((c) => c.url.endsWith('/somservice/call')).length, 0, 'the console never calls the relay');
-  assert.ok(!calls.some((c) => c.url.includes('/commerce/')), 'nothing goes to the Connect REST API from the app domain');
+  const WS = '0ZEB0000000LYyWOAW', ACC = '001000000000015AAA', CART = '0a6000000000016AAA';
+  await assert.rejects(platform.route('/api/cs/api-access'), { code: 404 }, 'off until the service page turns actions on');
+  platform.enableActions();
+  assert.deepEqual(await platform.route('/api/cs/api-access'), { authorized: false });
+  assert.deepEqual(calls.at(-1).body, { method: 'GET', path: '/self-check' });
+  const run = (b) => platform.route('/api/cs/action', { method: 'POST', body: JSON.stringify(b) });
+  await assert.rejects(run({ op: 'checkout.start', storeId: WS, accountId: ACC, cartId: CART }), (e) => e.authorize === true && e.code === 403 && /Allow OM Service Console/.test(e.message));
+  assert.deepEqual(await run({ op: 'cart.price', storeId: WS, accountId: ACC, cartId: CART }), { op: 'cart.price', pricingOp: null, authorize: NEED.message });
 });
 
 test('orgDomainUrl maps the app domain to the org\'s own domain, keeping a scratch or sandbox label', () => {
@@ -441,6 +484,66 @@ test('orgDomainUrl maps the app domain to the org\'s own domain, keeping a scrat
   // A sandbox's My Domain contains `--` itself: only the last one before the first dot is the namespace.
   assert.equal(orgDomainUrl('acme--sbx1--c.sandbox.my.salesforce.app'), 'https://acme--sbx1.sandbox.my.salesforce.com');
   assert.equal(createPlatform({ host: () => 'platform-ability-5146--c.scratch.my.salesforce.app' }).instanceUrl(), 'https://platform-ability-5146.scratch.my.salesforce.com');
+});
+
+// The pickup estimate has no Apex method, so it goes through SomServiceActions' named credential (its read-only list).
+test('a pickup estimate goes to the relay, and a missing authorization says so', async () => {
+  const PATH = '/commerce/delivery/estimation-setup/alpine/estimate/bopis', calls = [];
+  let answer = { status: 200, body: { success: true, results: [] } };
+  const json = (status, body) => ({ status, ok: status < 300, json: async () => body });
+  const fetchImpl = async (url, opts = {}) => {
+    calls.push({ url, body: opts.body ? JSON.parse(opts.body) : undefined });
+    if (url.endsWith('/ui-api/session/csrf')) return json(200, { csrfToken: 't1' });
+    if (url.endsWith('/apexrest/somservice/call')) return json(200, answer);
+    return json(404, [{ errorCode: 'NOT_FOUND', message: 'nope' }]);
+  };
+  const platform = createPlatform({ fetchImpl, host: () => 'acme--c.my.salesforce.app' });
+  platform.enableActions();
+  const r = await platform.request(PATH, { products: [] });
+  assert.deepEqual(r, { success: true, results: [] });
+  const sent = calls.find((c) => c.url.endsWith('/somservice/call'));
+  assert.deepEqual(sent.body, { method: 'POST', path: PATH, body: { products: [] } });
+  assert.ok(!calls.some((c) => c.url.includes('/commerce/')), 'nothing goes to the Connect REST API from the app domain');
+  answer = { status: 403, body: [{ errorCode: 'NEEDS_AUTHORIZATION', message: 'Allow OM Service Console to work as you first' }] };
+  await assert.rejects(platform.request(PATH, { products: [] }), (e) => e.authorize === true && e.httpStatus === 403 && /Allow OM Service Console/.test(e.message));
+  answer = { status: 400, body: [{ errorCode: 'ACTION_FAILED', message: 'No BOPIS-eligible locations found' }] };
+  await assert.rejects(platform.request(PATH, { products: [] }), (e) => !e.authorize && e.httpStatus === 400 && /No BOPIS-eligible/.test(e.message));
+});
+
+// A fulfillment order's routing explanation has no Apex method either: OM Service Console's routing lookup reads it through the
+// relay as a GET with no body. The console never turns on actions, so its drawer never reaches the relay.
+test('a routing explanation goes to the relay as a GET, only from OM Service Console, and a missing authorization says so', async () => {
+  const FO = '0a3000000000001AAA', PATH = `/commerce/fulfillment/fulfillment-orders/${FO}/routing-explanation`, calls = [];
+  let answer = { status: 200, body: { success: true, location: 'Reno DC', sections: [{ name: 'summary', rows: [{ whyItWon: 'Closest', selectionScore: 9 }] }] } };
+  const json = (status, body) => ({ status, ok: status < 300, json: async () => body });
+  const fetchImpl = async (url, opts = {}) => {
+    calls.push({ url, body: opts.body ? JSON.parse(opts.body) : undefined });
+    if (url.endsWith('/ui-api/session/csrf')) return json(200, { csrfToken: 't1' });
+    if (url.endsWith('/apexrest/somservice/call')) return json(200, answer);
+    return json(404, [{ errorCode: 'NOT_FOUND', message: 'nope' }]);
+  };
+  const relayed = () => calls.filter((c) => c.url.endsWith('/somservice/call'));
+  const consolePage = createPlatform({ fetchImpl, host: () => 'acme--c.my.salesforce.app' });
+  await assert.rejects(consolePage.request(PATH), (e) => e.httpStatus === 404);
+  assert.deepEqual(await consolePage.route(`/api/cs/routing/${FO}`), { routing: null, note: 'Not available inside Salesforce' });
+  assert.equal(relayed().length, 0, 'the console never calls the relay');
+
+  const service = createPlatform({ fetchImpl, host: () => 'acme--c.my.salesforce.app' });
+  service.enableActions();
+  const r = await service.route(`/api/cs/routing/${FO}`);
+  assert.equal(r.routing.location, 'Reno DC');
+  assert.equal(r.routing.why, 'Closest');
+  assert.deepEqual(relayed().map((c) => c.body), [{ method: 'GET', path: PATH }], 'a GET with no body');
+  assert.ok(!calls.some((c) => c.url.includes('/commerce/')), 'nothing goes to the Connect REST API from the app domain');
+  // Not a fulfillment order's Id: not a relay read.
+  await assert.rejects(service.request(PATH.replace(FO, '0Q0000000000002CAA')), (e) => e.httpStatus === 404);
+  assert.equal(relayed().length, 1);
+  // Without the agent's API access the route lets the error through, so the lookup hands off.
+  answer = { status: 403, body: [{ errorCode: 'NEEDS_AUTHORIZATION', message: 'Allow OM Service Console to work as you first' }] };
+  await assert.rejects(service.route(`/api/cs/routing/${FO}`), (e) => e.authorize === true && /Allow OM Service Console/.test(e.message));
+  // Any other failure is the card's note.
+  answer = { status: 404, body: [{ errorCode: 'NOT_FOUND', message: 'No routing explanation for this fulfillment order' }] };
+  assert.deepEqual(await service.route(`/api/cs/routing/${FO}`), { routing: null, note: 'No routing explanation for this fulfillment order' });
 });
 
 // ---- row reads and describes through GraphQL (graphqlReads) ----
@@ -608,12 +711,14 @@ test('the meter counts a multi-alias aggregate by its first value, and a merged 
   assert.equal(rowSeen.find((e) => e.kind === 'graphql').rows, 5);
 });
 
-test('the console turns GraphQL reads on with ?reads=graphql', async () => {
+test('the console turns GraphQL reads on with ?reads=graphql, and OM Service Console never does', async () => {
   const { readFile } = await import("../../support/source-promises.mjs");
   const page = await readFile(new URL("../../../public/operations-console/index.html", import.meta.url), 'utf8');
+  const service = await readFile(new URL("../../../public/service-center/app.js", import.meta.url), 'utf8');
   assert.ok(page.includes('graphqlReads:'));
   assert.ok(page.includes("get('reads') === 'graphql'"));
   assert.ok(page.includes("import('./om-command-platform.js')"));
+  assert.ok(!service.includes('graphqlReads'));
 });
 
 // ---- errors in a merged document are attributed by object and field ----

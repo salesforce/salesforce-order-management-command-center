@@ -3,7 +3,8 @@
 Run the existing suite with `node --test "app/test/**/*.test.mjs"`.
 Implementation changes still require the relevant browser and integration checks from CLAUDE.md.
 
-New tests belong under `operations-console/`, `shared/`, `architecture/` or `integration/`. App suites use `unit/`, `integration/` and `ui/` as needed. Shared fixtures and
+New tests belong under `operations-console/`, `service-center/`, `shared/`, `architecture/` or
+`integration/`. App suites use `unit/`, `integration/` and `ui/` as needed. Shared fixtures and
 harnesses live in `support/`. Keep one assertion suite per behavior; source-path moves are recorded
 in the baseline inventory.
 
@@ -30,10 +31,10 @@ constructed from local calendar dates. Their UTC identities were captured from u
 the test fixtures and assertions remain unchanged.
 
 Architecture checks enforce import direction, provider composition and unchanged implementation
-bodies. Contracts compare recorded responses and requests, HTTP/assets, auth, coverage
+bodies. Cross-app contracts compare recorded responses and requests, HTTP/assets, auth, coverage
 and deployments. Browser tests execute in CI with `REQUIRE_UI=1`; a missing browser fails setup.
 
-Visual parity uses `node app/tools/golden.mjs --base-ref <baseline> --pixels` with the console's
+Visual parity uses `node app/tools/golden.mjs --base-ref <baseline> --pixels` with both apps,
 themes and viewports. SVG animation clocks are fixed; DOM, computed styles, focus and pixels are
 compared without rewriting baselines. Intentionally excluded internal tests remain explicit in
 the inventory and `.gitattributes`.
@@ -43,19 +44,48 @@ the inventory and `.gitattributes`.
 | Folder | Owns |
 |---|---|
 | `operations-console/` | Command Console (read-only). `unit/`, `integration/`, `ui/`. |
-| `shared/unit/` | Code shared by the console's modules: agent panel, themes, tokens, money, bundles, currency, mode and HTTP. |
-| `integration/` | Contracts, distribution, plugins and shared UI checks. |
+| `service-center/` | The standalone OM Service Console, the only app that writes. `unit/`, `integration/`, `ui/`. |
+| `shared/unit/` | Code both apps load: agent panel, themes, tokens, money, bundles, currency, mode and HTTP. |
+| `integration/` | Cross-app contracts, distribution, plugins and shared UI checks. |
 | `architecture/` | Import direction, composition, baselines, case parity, discovery. |
 | `support/` | Fixtures and harnesses (below). |
 
 Two browser folders are easy to mix up:
 
 - `operations-console/ui/customer-service-view/` tests the **read-only customer-service view
-  inside Command Console** (conversations, customer, orders, queue, search).
+  inside Command Console** (conversations, customer, orders, queue, search). It is not the
+  standalone Service app. Browser tests for the standalone app live in `service-center/ui/`.
 - `operations-console/ui/map-view/` tests the Operations Console view, the map with its KPI row,
   status board, filters, activity stream and exception queue. Its sibling folders are
   `dashboard/`, `limits/`, `side-panel/` (shared record drawers), `agentforce/` and
   `authentication/`.
+
+### Where a new Service test goes
+
+Choose the layer first, then the area inside it. Areas: `customers`, `orders`, `fulfillment`, `returns`, `payments`,
+`records` and `agent`.
+
+```text
+service-center/unit/<area>/         logic, gate and route tests against fakeOrg(); fake-DOM panels
+service-center/integration/<area>/  mocked-route tests across page, client and gate
+service-center/ui/<area>/           real-browser tests (`ui/` is what CI runs with Playwright)
+```
+
+`service-center/ui/` already has `customers/`, `orders/`, `fulfillment/`, `payments/`, `records/`
+and `returns/`, plus `authentication/` and `localization/`; agent browser tests go in
+`ui/agent/`. `unit/` is still flat from the original move: leave existing suites where they
+are, and group only new ones. To move one anyway, there are three cases:
+
+- A baseline suite that has not moved yet: add its old-to-new entry to `moves` in
+  `refactor-baseline.json`, as described above. Never edit an existing entry.
+- A suite that already has a `moves` entry, or that `test-moves.json` lists (as a source or as a
+  destination: it also pins suites added after the baseline): there is no supported route. The
+  manifest accepts only the two Operations Console folders, and its test fails if a recorded
+  destination goes missing, so extend its guard and document the new rule in the same change.
+- A suite added after the baseline and in neither manifest: nothing tracks its path. Move it and
+  update what imports it.
+
+Keep one suite per action inside a combined work item.
 
 ## Layers
 
@@ -64,7 +94,7 @@ Two browser folders are easy to mix up:
 - **Fake-DOM**: panels and views run against `support/fake-dom.mjs` in Node, no browser. They
   check rendering and wiring from the source, not layout, focus or real events.
 - **Mocked-route integration**: a real module graph with `fakeOrg()` (`support/fake-org.mjs`) or
-  mocked `/api/...` routes. They check the queries, the request bodies
+  the Service fixture's mocked `/api/...` routes. They check the queries, the request bodies
   and the gate's refusals, with no Salesforce.
 - **Real browser** (`ui/` folders, or a suite importing `tools/browser-kit.mjs`): Playwright
   drives the page. User interactions, keyboard and focus, themes, localization, loading, empty,
@@ -75,7 +105,11 @@ Two browser folders are easy to mix up:
 
 - `support/*.mjs` (top level) are shared: `fake-org`, `fake-dom`, `load-harness`, the source
   readers and `case-reporter`. Any suite may import them.
-- `support/operations-console/` belongs to the console; a helper other suites need goes in the top level of `support/`.
+- `support/operations-console/` and `support/service-center/` belong to their app. A suite in
+  one app shouldn't import the other app's support folder. Today two Service suites
+  (`service-center/ui/customers/summary` and `transcript-lifecycle`) borrow the response
+  observers in `support/operations-console/data.mjs`; a helper both apps need goes in the
+  top level of `support/`, and moving that one follows the same cases as any other suite.
 - A kit used by one browser folder stays beside its suites (`dashboard/dashboard-kit.mjs`).
 
 ## Service browser fixtures
@@ -126,7 +160,7 @@ for Sonar. After browser conversion it also runs:
 node app/tools/shared/coverage-report.mjs coverage/lcov.info coverage/ui.lcov coverage/by-app.json
 ```
 
-The summary prints application and shared-code line coverage **separately for unit and
+The summary prints Command, Service and shared-code line coverage **separately for unit and
 browser execution**. Its JSON includes every canonical application JavaScript file and entry
 documents containing inline code, including files with no collected counters. Compatibility
 facades and design prototypes are excluded. Composition modules belong to shared code.
@@ -135,4 +169,4 @@ The file denominator includes uncollected files. Line percentages explicitly des
 lines only: uncollected line totals are unknown, not manufactured zeroes or assumed passes.
 A missing input report fails rather than silently substituting a successful empty run. An empty
 report remains visible as no collected files. Browser collection requires `UI_COVERAGE_DIR`;
-sessions using the shared browser helper use it automatically.
+all Service sessions, including demo reason-picker and Pay Now sessions, use it automatically.

@@ -5,6 +5,10 @@
     "app/test/a11y.test.mjs": [
       [
         0,
+        "both pages start with a skip link the script handles"
+      ],
+      [
+        0,
         "every <svg> is named for a screen reader, or hidden from it"
       ],
       [
@@ -45,11 +49,19 @@
       ],
       [
         0,
+        "OM Service Console: a new screen takes focus when the control that led there is gone"
+      ],
+      [
+        0,
         "motion stops under prefers-reduced-motion, the map's flows included"
       ],
       [
         0,
         "tokens.css keeps the selection and the focus ring under forced colours, in system colours only"
+      ],
+      [
+        0,
+        "both apps: a banner, a main and an h1 a screen reader can jump to"
       ],
       [
         0,
@@ -62,6 +74,10 @@
       [
         0,
         "nothing with text to read is faded with opacity"
+      ],
+      [
+        0,
+        "OM Service Console: headings go down one level at a time"
       ]
     ],
     "app/test/agent-context.test.mjs": [
@@ -275,11 +291,79 @@
     "app/test/apex-sync.test.mjs": [
       [
         0,
+        "the relay runs exactly the calls the gate allows (ALLOWED)"
+      ],
+      [
+        0,
+        "the record writes take the same fields in both"
+      ],
+      [
+        0,
+        "Mark fulfilled writes the same shipment, from the same fulfillment order fields, in both"
+      ],
+      [
+        0,
+        "a B2C Commerce product’s new Salesforce products are the same shape, read the same way, in both"
+      ],
+      [
+        0,
+        "a product’s picture is the same write, read the same way, in the gate, the relay and the read model"
+      ],
+      [
+        0,
+        "an edit’s and a swap’s lower quantities are a cancel in the relay too, and only a swap’s override gets one past it"
+      ],
+      [
+        0,
+        "a product the order already has is held to its price on the order in the relay too, a bundle’s made-up parts included"
+      ],
+      [
+        0,
+        "an exchange order’s return pays for it in the relay too: read the same way, worth the same, left out of what’s short"
+      ],
+      [
+        0,
         "the duplicate check reads the fields a new customer is written with"
       ],
       [
         0,
+        "statuses are held to the same rules"
+      ],
+      [
+        0,
+        "an Id is the same pattern everywhere"
+      ],
+      [
+        0,
+        "the policy kinds are the same objects, lookups and fields"
+      ],
+      [
+        0,
         "in-org batches stay inside what SomConsoleRead takes"
+      ],
+      [
+        0,
+        "OPERATIONS is every operation the gate runs"
+      ],
+      [
+        0,
+        "the relay's own refusals, as the tests apply them"
+      ],
+      [
+        0,
+        "the relay’s reads are the page’s in-org relay reads, and each is read-only"
+      ],
+      [
+        0,
+        "the routing read is the path om-core asks for"
+      ],
+      [
+        0,
+        "the pickup estimate’s address and products take only their own fields in the relay"
+      ],
+      [
+        0,
+        "the relay takes a new ship-to with several tax lines on a new line and a discount on its charge"
       ]
     ],
     "app/test/artifact-live.test.mjs": [
@@ -483,7 +567,73 @@
     "app/test/bundles-core.test.mjs": [
       [
         0,
+        "csOrder groups a kit and counts it as one item"
+      ],
+      [
+        0,
+        "a kit whose parts are half shipped can’t be cancelled, and the order says so"
+      ],
+      [
+        0,
+        "relationships unreadable: falls back"
+      ],
+      [
+        0,
         "no bundle fields: nothing changes"
+      ],
+      [
+        0,
+        "a B2C Commerce order with a kit can’t be repriced, and Edit can’t add a bundle there"
+      ],
+      [
+        0,
+        "bundleFacts reads lines, links, fulfillment and return lines"
+      ],
+      [
+        0,
+        "bundleFacts refuses a fulfillment or return order that isn’t on the order"
+      ],
+      [
+        0,
+        "bundle parts from ProductRelatedComponent"
+      ],
+      [
+        0,
+        "the catalog search marks bundles, configurable bundles and sets"
+      ]
+    ],
+    "app/test/bundles-gate.test.mjs": [
+      [
+        0,
+        "a split cancel is refused before anything is sent"
+      ],
+      [
+        0,
+        "a whole-bundle cancel goes through"
+      ],
+      [
+        0,
+        "a failed bundles read refuses with 503"
+      ],
+      [
+        0,
+        "an order without bundles costs no extra query"
+      ],
+      [
+        0,
+        "a return order’s expected quantities need the order when bundles are checked"
+      ],
+      [
+        0,
+        "the gate reads the bundles of the order a fulfillment or return order is on"
+      ],
+      [
+        0,
+        "a bundle is added with its parts and links"
+      ],
+      [
+        0,
+        "swap takes a bundle down whole"
       ]
     ],
     "app/test/bundles.test.mjs": [
@@ -804,6 +954,1242 @@
       [
         0,
         "the workflow reads only the repo, pins its actions to commit SHAs, and dependabot keeps them current"
+      ]
+    ],
+    "app/test/cs-actions.test.mjs": [
+      [
+        0,
+        "unknown operations and paths outside the allowlist are refused"
+      ],
+      [
+        0,
+        "cancel preview sends the Cancel Item flow input and returns the balances"
+      ],
+      [
+        0,
+        "a cancel takes up to 2,000 lines in one call; every other action still stops at 100"
+      ],
+      [
+        0,
+        "bad input fails before anything is sent"
+      ],
+      [
+        0,
+        "a submit needs confirm: true"
+      ],
+      [
+        0,
+        "a cancel that leaves excess funds starts the refund, as the flow does"
+      ],
+      [
+        0,
+        "no excess funds, no refund call; a refund that fails is reported next to the done cancel"
+      ],
+      [
+        0,
+        "Order Management's errors come back as the message, wherever it puts them"
+      ],
+      [
+        0,
+        "adjust: percent and tax-inclusive amounts are negative adjustments of the right type"
+      ],
+      [
+        0,
+        "adjust after fulfilment: credit memo for the post-fulfilment change order, then the refund"
+      ],
+      [
+        0,
+        "edit: updates, new lines and a new ship-to become one change order input"
+      ],
+      [
+        0,
+        "edit: the store’s tax goes on the order’s tax lines, and an added product’s on its new line by reference"
+      ],
+      [
+        0,
+        "edit: two tax lines on one new line go as two New tax lines on it"
+      ],
+      [
+        0,
+        "edit with nothing to change, or a half-filled address, is refused"
+      ],
+      [
+        0,
+        "edit submit reports what the customer owes, and refunds what they overpaid"
+      ],
+      [
+        0,
+        "cart build follows the Order on Behalf Of flow: drop the old cart, guest buyer, create, then add each product"
+      ],
+      [
+        0,
+        "each product goes into the cart in a call of its own, and none is ever sent twice"
+      ],
+      [
+        0,
+        "a B2B buyer user owns the cart and skips guest registration"
+      ],
+      [
+        0,
+        "repricing copies the order into a cart and prices it"
+      ],
+      [
+        0,
+        "checkout: address and delivery method go to the checkout; card numbers are checked and never returned"
+      ],
+      [
+        0,
+        "a B2CE checkout carries the contact B2C Commerce takes the order for; a bad email is refused before anything is sent"
+      ],
+      [
+        0,
+        "a checkout whose tax or shipping integration failed (422 with the checkout) is shown with its errors; 202 means still working"
+      ],
+      [
+        0,
+        "a cart left by an earlier attempt is dropped (the agent’s current one) and the cart made again"
+      ],
+      [
+        0,
+        "a request-level error from a standard action is the message, not a silent failed row"
+      ],
+      [
+        0,
+        "a line can carry its own reason; the rest take the action’s, and a bad one is refused before anything is sent"
+      ]
+    ],
+    "app/test/cs-addresses.test.mjs": [
+      [
+        0,
+        "each address has a reference, and a dropped duplicate’s goes with the one kept"
+      ],
+      [
+        0,
+        "an org without the fields reads as before"
+      ]
+    ],
+    "app/test/cs-breakdown.test.mjs": [
+      [
+        0,
+        "each line says its price, quantity, promotions and tax; shipping is a line of its own; the totals add up to the cart’s"
+      ],
+      [
+        0,
+        "a line below its list price shows the saving, and a promotion is named by what caused it"
+      ],
+      [
+        0,
+        "an adjustment with no cause is named by its own name, without the Ids in it; the line’s promotion total stands in when there are no rows"
+      ],
+      [
+        0,
+        "the cart read carries the breakdown, from the cart’s tax and adjustment rows; an org without them gets each line’s own tax total"
+      ],
+      [
+        0,
+        "an order-level promotion shows once for the order, and each line shows its share of it apart from its own promotions"
+      ],
+      [
+        0,
+        "without the cart-level rows, an order-level promotion is still told once, from its shares"
+      ]
+    ],
+    "app/test/cs-exchange-raise.test.mjs": [
+      [
+        0,
+        "an exchange takes its changes only going up"
+      ],
+      [
+        0,
+        "each change is checked before anything is sent"
+      ],
+      [
+        0,
+        "changes need the store’s prices"
+      ],
+      [
+        0,
+        "a submit whose changes weren’t previewed is refused before anything is made"
+      ],
+      [
+        0,
+        "a request whose raise isn’t what its changes add is refused before anything is sent"
+      ],
+      [
+        0,
+        "the result carries the raise"
+      ],
+      [
+        0,
+        "the hold at placing is what the preview told at the store’s prices, without the raise"
+      ],
+      [
+        0,
+        "a price typed to a fraction of a cent: the page, the gate and what’s owed agree"
+      ],
+      [
+        0,
+        "the raise goes on the exchange order, and leaves owed exactly what it adds"
+      ],
+      [
+        0,
+        "left over covers it"
+      ],
+      [
+        0,
+        "the rounding cents go with it"
+      ],
+      [
+        0,
+        "never more than agreed"
+      ],
+      [
+        0,
+        "a different figure changes nothing"
+      ],
+      [
+        0,
+        "a preview that lowers any part is refused"
+      ],
+      [
+        0,
+        "product off overall is refused, even at the agreed total"
+      ],
+      [
+        0,
+        "each line keeps an agreed change’s quantity"
+      ],
+      [
+        0,
+        "a raise with no answer may have landed, and isn’t sent again"
+      ],
+      [
+        0,
+        "a raise in flight goes once"
+      ],
+      [
+        0,
+        "the warehouse has it"
+      ],
+      [
+        0,
+        "only once, only prices and tax, only with the tick"
+      ],
+      [
+        0,
+        "a gate that didn't place it refuses"
+      ],
+      [
+        0,
+        "the raise's payment is exactly what it left owed, on the exchange order"
+      ],
+      [
+        0,
+        "never the exchange order's \"missing\""
+      ],
+      [
+        0,
+        "once"
+      ],
+      [
+        0,
+        "nothing owed, nothing taken"
+      ],
+      [
+        0,
+        "a hold that can't go on the exchange order is released"
+      ],
+      [
+        0,
+        "a gate that didn't place it refuses the payment"
+      ],
+      [
+        0,
+        "only on the exchange’s own customer’s orders"
+      ],
+      [
+        0,
+        "a loose hold on the customer refuses the raise’s payment with 422"
+      ],
+      [
+        0,
+        "a card on both orders is taken by either one’s payment summary"
+      ],
+      [
+        0,
+        "a payment with no sure answer isn’t taken again"
+      ],
+      [
+        0,
+        "a definite failure leaves it to go again on another card"
+      ],
+      [
+        0,
+        "a raise with no sure answer takes no payment"
+      ]
+    ],
+    "app/test/cs-find.test.mjs": [
+      [
+        0,
+        "what an agent typed decides the lookup"
+      ],
+      [
+        0,
+        "an email is an exact match on the indexed Contact.Email, with the quote escaped"
+      ],
+      [
+        0,
+        "an order number matches OrderNumber exactly, padded or not, and points at the order"
+      ],
+      [
+        0,
+        "five digits that are no order or case number ask for a name instead of scanning ZIP codes"
+      ],
+      [
+        0,
+        "a name goes to the search index with the clues in its WHERE, most recent shopper first"
+      ],
+      [
+        0,
+        "one character is not a search: no index call and no scan"
+      ],
+      [
+        0,
+        "a search index error is shown, not turned into a scan"
+      ],
+      [
+        0,
+        "the search term is escaped for SOSL"
+      ],
+      [
+        0,
+        "a phone goes to the search index as digits, which ignores formatting"
+      ],
+      [
+        0,
+        "without a search index, a name falls back to a Name prefix and a phone to a scan, and says which"
+      ],
+      [
+        0,
+        "more than 200 matches says so; ordered lately and open issues filter what was found"
+      ],
+      [
+        0,
+        "one account by Id, for the identity check after picking from a list"
+      ],
+      [
+        0,
+        "spend by year: one grouped query that leaves cancelled orders out"
+      ],
+      [
+        0,
+        "delivery estimates come from Order Management’s Estimate Delivery Date API, one call per carrier, earliest to latest arrival"
+      ],
+      [
+        0,
+        "a delivery estimate lists its shipments, names where they ship from, and says why a method has no date"
+      ],
+      [
+        0,
+        "only the delivery estimate POST joins the read-only list: a setup reference that bends the path is refused before sending"
+      ],
+      [
+        0,
+        "new-order products come from Order Management’s product search as the customer, priced by its details, with a variation family as one product"
+      ],
+      [
+        0,
+        "a B2C Commerce (B2CE) master is one product with options, defaulting to a variant it can be ordered as"
+      ],
+      [
+        0,
+        "a B2C Commerce variant Salesforce has no product for can’t go in a cart: a family starts at one it has, and one with none says so"
+      ],
+      [
+        0,
+        "a Lightning store’s CMS images load from its Experience Cloud site, looked up once per store"
+      ],
+      [
+        0,
+        "a variation family starts at its first option, whichever variant the search hit, unless its SKU was typed"
+      ],
+      [
+        0,
+        "each Lightning store says whether its site is live; a B2C Commerce store has no site in the org"
+      ],
+      [
+        0,
+        "each B2C Commerce store says whether it took an order in the last 12 months, one indexed lookup each"
+      ],
+      [
+        0,
+        "B2CE stores (B2C Commerce sites) are offered for a new order, with no price book of their own"
+      ],
+      [
+        0,
+        "a variation parent in the results is priced through its first variant"
+      ],
+      [
+        0,
+        "when Order Management’s product search fails, the store’s catalog is searched for what the customer is entitled to, and it says so"
+      ],
+      [
+        0,
+        "one product as Order Management shows it to the customer: details, price, how many they may buy and its options"
+      ],
+      [
+        0,
+        "stock for a new order: the store’s inventory source, else its delivery setup’s location group, else the agent’s pick"
+      ]
+    ],
+    "app/test/cs-money-reads.test.mjs": [
+      [
+        0,
+        "the order read says what’s missing, from its payment summaries, holds and invoices"
+      ],
+      [
+        0,
+        "an expired hold is read and left out"
+      ],
+      [
+        0,
+        "only the order’s active card payment methods are offered"
+      ],
+      [
+        0,
+        "a payment that isn’t a card (no CardPaymentMethod) isn’t offered as the card on file"
+      ],
+      [
+        0,
+        "the gate’s payment facts read the account, currency, original order and the store’s gateway"
+      ],
+      [
+        0,
+        "the gate’s payment facts fail when a read fails, so the gate refuses"
+      ],
+      [
+        0,
+        "the list of orders tags each order from three queries for all of them"
+      ],
+      [
+        0,
+        "a failed money read leaves the list without tags, and the order page loads without money"
+      ],
+      [
+        0,
+        "an org whose payment summaries lack the available amounts works nothing out"
+      ],
+      [
+        0,
+        "an invoice whose money was captured isn’t \"not collected\", though its balance stays"
+      ],
+      [
+        0,
+        "the gate’s payment facts name a hold from the last minutes that isn’t on any order"
+      ],
+      [
+        0,
+        "an exchange order isn’t missing what its return pays for, and Take the payment isn’t offered for it"
+      ],
+      [
+        0,
+        "the gate takes only what an exchange order is short beyond its return, and never the return’s value"
+      ],
+      [
+        0,
+        "an even exchange has no payment of its own and isn’t missing anything; a canceled return is missing all of it"
+      ],
+      [
+        0,
+        "an exchange order whose return order can’t be read gets no money, so nothing is offered or taken"
+      ],
+      [
+        0,
+        "the customer’s list reads the exchange orders among them in one query"
+      ]
+    ],
+    "app/test/cs-money.test.mjs": [
+      [
+        0,
+        "ensure-payment-credit is on the allowlist and nothing near it is"
+      ],
+      [
+        0,
+        "where is checked before anything is sent"
+      ],
+      [
+        0,
+        "allocate clips to the real total and the last refund takes the rest, up to its cap"
+      ],
+      [
+        0,
+        "adjust after shipping credits $1 and refunds the rest, as a demo org did"
+      ],
+      [
+        0,
+        "a failed payment credit sends no refund"
+      ],
+      [
+        0,
+        "credits with no credit memo still refund the excess, to the refunds chosen"
+      ],
+      [
+        0,
+        "a cancel refunds the excess to the chosen card"
+      ],
+      [
+        0,
+        "with no where, every path sends what it sends today"
+      ],
+      [
+        0,
+        "a warehouse cancel passes where through to the cancel"
+      ],
+      [
+        0,
+        "credits with a memo but no money to credit send no refund"
+      ],
+      [
+        0,
+        "credits that cover the whole memo send no refund"
+      ],
+      [
+        0,
+        "a return order carries the agent’s split as a refund instructions hint"
+      ],
+      [
+        0,
+        "receiving runs the hint’s payment credit, then refunds the rest in its order"
+      ],
+      [
+        0,
+        "receiving with no hint refunds as today"
+      ],
+      [
+        0,
+        "an exchange refuses where, and without it sends no hint"
+      ],
+      [
+        0,
+        "receiving with no changeBalances uses the hinted sum"
+      ],
+      [
+        0,
+        "receiving with a credit-only hint credits, then Order Management refunds the rest"
+      ],
+      [
+        0,
+        "receiving with no change order but a credit hint starts no credit and no refund"
+      ],
+      [
+        0,
+        "receiving with a malformed hint never throws and ignores the bad parts"
+      ],
+      [
+        0,
+        "a credit spreads over shipped lines by what’s left on them"
+      ],
+      [
+        0,
+        "a credit over what’s left, or under a cent, is refused before anything is sent"
+      ],
+      [
+        0,
+        "a credit submits as a discount, then a credit memo, then where it goes"
+      ],
+      [
+        0,
+        "a credit’s store credit is before tax, as its amount is: Order Management’s tax grows it by the same share"
+      ],
+      [
+        0,
+        "settle skips the credit when the memo already has one"
+      ],
+      [
+        0,
+        "settle checks its inputs and previews without sending"
+      ],
+      [
+        0,
+        "a credit that takes the whole memo still refunds the excess, without naming the memo"
+      ],
+      [
+        0,
+        "a failed credit still refunds the excess, to the refunds chosen, and keeps its error"
+      ],
+      [
+        0,
+        "a credit memo left with no money to credit still refunds the excess"
+      ],
+      [
+        0,
+        "allocate stops the last refund at its cap and leaves the rest unsequenced"
+      ],
+      [
+        0,
+        "a refund’s cap is checked like its amount and never sent"
+      ],
+      [
+        0,
+        "Finish a refund sends what was charged too much back with no credit memo"
+      ],
+      [
+        0,
+        "charged too much takes no store credit"
+      ],
+      [
+        0,
+        "more than was charged too much is refused"
+      ],
+      [
+        0,
+        "what was charged too much isn’t refunded again while the first refund is on its way"
+      ]
+    ],
+    "app/test/cs-new-customer-actions.test.mjs": [
+      [
+        0,
+        "recordWrite takes the person and business shapes, field by field"
+      ],
+      [
+        0,
+        "customer.preview checks inputs and sends nothing"
+      ],
+      [
+        0,
+        "customer.submit needs confirm"
+      ],
+      [
+        0,
+        "customer.submit sends the person shape"
+      ],
+      [
+        0,
+        "customer.submit sends the business and its contact, all or nothing"
+      ],
+      [
+        0,
+        "Create anyway sends allowSave=true"
+      ],
+      [
+        0,
+        "a save refused for a duplicate carries the match Ids"
+      ]
+    ],
+    "app/test/cs-new-customer.test.mjs": [
+      [
+        0,
+        "customer-form picks the person type by IsPersonType, not by name"
+      ],
+      [
+        0,
+        "without Business_Account, the business type is the first available non-person one"
+      ],
+      [
+        0,
+        "no person record type hides Person"
+      ],
+      [
+        0,
+        "an org without person accounts or record types creates businesses with its default type"
+      ],
+      [
+        0,
+        "canCreate follows the Account describe"
+      ],
+      [
+        0,
+        "customerRecords gives exactly the fields the write sends, empty ones left out"
+      ],
+      [
+        0,
+        "an alerting org rule checks the business account"
+      ],
+      [
+        0,
+        "a blocking rule blocks"
+      ],
+      [
+        0,
+        "a Report-only rule doesn't count, so the app checks"
+      ],
+      [
+        0,
+        "NO_ACTIVE_DUPLICATE_RULE means the app checks"
+      ],
+      [
+        0,
+        "any other duplicate check error is shown, not taken for \"no rule\""
+      ],
+      [
+        0,
+        "the app's check escapes quotes"
+      ],
+      [
+        0,
+        "the app's check looks phones up in the search index"
+      ],
+      [
+        0,
+        "a matched contact maps to its account"
+      ],
+      [
+        0,
+        "bad input is refused before any call"
+      ],
+      [
+        0,
+        "when the rules configuration can’t be read and the check names no rule, the app checks too"
+      ],
+      [
+        0,
+        "a match the user can’t read still counts"
+      ]
+    ],
+    "app/test/cs-paylink-actions.test.mjs": [
+      [
+        0,
+        "recordWrite takes the link, field by field, and Disabled alone"
+      ],
+      [
+        0,
+        "paylink.create makes one single-use link for the cart, then reads it back for its address"
+      ],
+      [
+        0,
+        "paylink.create checks its inputs, needs the tick, and is refused where the org says no"
+      ],
+      [
+        0,
+        "paylink.disable stops an active link, only from Active"
+      ],
+      [
+        0,
+        "a link made but not read back still comes back with its id, so the page can protect and disable it"
+      ],
+      [
+        0,
+        "a facts read that fails refuses the create: not knowing is not \"no active link\""
+      ],
+      [
+        0,
+        "a create that answers 5xx is unsure, as it may have been saved; a 4xx is a refusal"
+      ]
+    ],
+    "app/test/cs-paylink-live.test.mjs": [
+      [
+        0,
+        "an Active link past its ExpiryTime reads Expired, on its own read and in the customer’s list"
+      ],
+      [
+        0,
+        "an expired link doesn’t count as the cart’s active link; one still in its time does"
+      ],
+      [
+        0,
+        "a live link behind many expired ones still counts: the org filters on ExpiryTime before the LIMIT"
+      ]
+    ],
+    "app/test/cs-payments.test.mjs": [
+      [
+        0,
+        "the four payment calls are on the allowlist and nothing near them is"
+      ],
+      [
+        0,
+        "a card on file is held on its own payment method and gateway, then added to the order"
+      ],
+      [
+        0,
+        "a new card goes only to the tokenizer, and the hold is on the token"
+      ],
+      [
+        0,
+        "more or less than what’s missing, a card not on the order, or no gateway is refused before anything is sent"
+      ],
+      [
+        0,
+        "a declined card places no hold and says so"
+      ],
+      [
+        0,
+        "a hold that can’t be added to the order is released"
+      ],
+      [
+        0,
+        "a hold that can’t be added or released says which hold it is"
+      ],
+      [
+        0,
+        "a failed payment facts read refuses with nothing sent"
+      ],
+      [
+        0,
+        "a submit without confirm is refused"
+      ],
+      [
+        0,
+        "a second Take after the first is refused because nothing is missing"
+      ],
+      [
+        0,
+        "a submit whose amount no longer matches what’s missing is refused"
+      ],
+      [
+        0,
+        "a card typed with spaces is sent as digits, and an expired one is refused"
+      ],
+      [
+        0,
+        "a hold is in the order’s currency"
+      ],
+      [
+        0,
+        "a hold that took too long isn’t called declined, so it isn’t taken twice"
+      ],
+      [
+        0,
+        "an authorize with no answer, or one the relay couldn’t finish, is unsure, not declined"
+      ],
+      [
+        0,
+        "a refusal before the gateway says why, and isn’t offered as a decline"
+      ],
+      [
+        0,
+        "a hold the gateway didn’t settle is released and named, and not offered as a decline"
+      ],
+      [
+        0,
+        "a hold from the last minutes that isn’t on any order stops another, before anything is sent"
+      ],
+      [
+        0,
+        "what the local server answers keeps a decline, a released hold and an unsure outcome for the page"
+      ]
+    ],
+    "app/test/cs-pickup.test.mjs": [
+      [
+        0,
+        "country names become codes"
+      ],
+      [
+        0,
+        "the estimate gets the ship-to’s postal code and country, nothing else"
+      ],
+      [
+        0,
+        "origin falls through to a saved address"
+      ],
+      [
+        0,
+        "the latest order’s ship-to comes before a saved address"
+      ],
+      [
+        0,
+        "the account’s own address comes last"
+      ],
+      [
+        0,
+        "a typed postal code wins and says so"
+      ],
+      [
+        0,
+        "results group by store and keep empty ones"
+      ],
+      [
+        0,
+        "a store with every item says so"
+      ],
+      [
+        0,
+        "no postal code anywhere asks for one"
+      ],
+      [
+        0,
+        "an org without the estimate says so"
+      ],
+      [
+        0,
+        "the route refuses bad input"
+      ],
+      [
+        0,
+        "UK is the United Kingdom"
+      ],
+      [
+        0,
+        "a store is ready when its last item is"
+      ],
+      [
+        0,
+        "a country the estimate can’t read asks for the country, not a postal code"
+      ],
+      [
+        0,
+        "a refused authorization reaches the page as one"
+      ]
+    ],
+    "app/test/cs-picture-actions.test.mjs": [
+      [
+        0,
+        "recordWrite takes a product’s picture, DisplayUrl only, an https address"
+      ],
+      [
+        0,
+        "product.image checks its inputs and needs confirm before reading anything"
+      ],
+      [
+        0,
+        "product.image saves the details’ picture on a product with none, held to its store and customer"
+      ],
+      [
+        0,
+        "product.image keeps a saved picture, refuses one the details don’t name, and saves nothing when the read fails"
+      ],
+      [
+        0,
+        "csPicture shows the details’ picture, and says whether it can be saved"
+      ],
+      [
+        0,
+        "csPicture falls back to the saved picture when the details can’t answer or have none"
+      ],
+      [
+        0,
+        "pictureFacts reads the first direct picture and the saved one, and throws when either read fails"
+      ]
+    ],
+    "app/test/cs-products-actions.test.mjs": [
+      [
+        0,
+        "recordWrite takes the new products, field by field"
+      ],
+      [
+        0,
+        "product.create checks its inputs and needs confirm before reading anything"
+      ],
+      [
+        0,
+        "product.create makes one product for each SKU Salesforce lacks, all or nothing, held to its store, customer and SKU"
+      ],
+      [
+        0,
+        "product.create makes nothing it shouldn’t"
+      ],
+      [
+        0,
+        "a product the org refuses makes none of them"
+      ],
+      [
+        0,
+        "productFacts lists each SKU no Salesforce product has, with B2C Commerce’s name"
+      ],
+      [
+        0,
+        "productFacts reads a product with no variants as itself, and refuses what it can’t use"
+      ]
+    ],
+    "app/test/cs-reads.test.mjs": [
+      [
+        0,
+        "an order for the action panels: lines with what each allows, charges apart, and what each action can do"
+      ],
+      [
+        0,
+        "an order for Mark fulfilled: the carriers a shipment can name, and each fulfillment order’s products, as the relay ships them"
+      ],
+      [
+        0,
+        "a big order reads every line, page by page past the 2,000 one query returns"
+      ],
+      [
+        0,
+        "an order past 10,000 lines stops there and says so"
+      ],
+      [
+        0,
+        "an order’s fulfillment orders, return orders and locations, and what each allows"
+      ],
+      [
+        0,
+        "what’s being returned leaves out what’s already returned, which Order Management counts in QuantityReturnInitiated"
+      ],
+      [
+        0,
+        "a B2C Commerce (B2CE) order can be edited and repriced through a cart; a B2B one reprices but has no exchange"
+      ],
+      [
+        0,
+        "an order a warehouse already has reprices wherever Edit can add to it: the store prices what’s added"
+      ],
+      [
+        0,
+        "an unmanaged order allows no action; a missing order is 404 and a bad Id 400"
+      ],
+      [
+        0,
+        "conversations: cases, chats, messaging and email in one newest-first list, reaching the customer through their cases"
+      ],
+      [
+        0,
+        "products: the lowest price per product across the store price books, with LIKE input escaped"
+      ],
+      [
+        0,
+        "addresses: saved ones first, then the account and recent ship-tos, each address once"
+      ],
+      [
+        0,
+        "a cart with its items, and the pricing operation status when asked"
+      ],
+      [
+        0,
+        "exceptions: grouped by order, category and status with each group's newest rows, open first, counts added up"
+      ],
+      [
+        0,
+        "cases: by account, person contact or the order lookup, open first"
+      ],
+      [
+        0,
+        "the order read has refundable amounts, open memos, payment credits and credit types, and no FullName"
+      ],
+      [
+        0,
+        "an org without PaymentCredit reads the order with no credits and no credit types"
+      ],
+      [
+        0,
+        "a payment credit on an open memo marks it credited even with no payment summary of its own"
+      ],
+      [
+        0,
+        "when the payment credits read fails, no memo reads as not credited: it is unknown (null)"
+      ],
+      [
+        0,
+        "Give a credit needs a line with nothing left to ship: a partly shipped order has none"
+      ],
+      [
+        0,
+        "each action offers its own change reasons from the org’s picklist, and keeps the ones the org added"
+      ]
+    ],
+    "app/test/cs-record-actions.test.mjs": [
+      [
+        0,
+        "the record writes keep their one shape each, and nothing near them is permitted"
+      ],
+      [
+        0,
+        "an exception’s status and note go in one write, the note on the end of what was there"
+      ],
+      [
+        0,
+        "a new case for an exception is made and tied in one all-or-nothing request; a case and a new case can’t both be asked"
+      ],
+      [
+        0,
+        "statuses the app never sets are refused before anything is sent"
+      ],
+      [
+        0,
+        "collecting an invoice and refunding a credit memo run Order Management’s own Ensure Funds and Ensure Refunds"
+      ],
+      [
+        0,
+        "the record page refuses the same statuses the gate does: one rule, in om-rules.js"
+      ],
+      [
+        0,
+        "the sample org applies each write, and the record page reads it back"
+      ]
+    ],
+    "app/test/cs-returns-fulfillment.test.mjs": [
+      [
+        0,
+        "the new calls are on the allowlist, and nothing near them is"
+      ],
+      [
+        0,
+        "a return order’s status never goes to Closed or Pending Exchange, and only a note can come with it"
+      ],
+      [
+        0,
+        "Return Item previews, then submits, makes a credit memo for its change order and refunds it, as the flow does"
+      ],
+      [
+        0,
+        "a return order previews as a return, then is made Submitted with the expected quantities, reason and reduce-shipping flag"
+      ],
+      [
+        0,
+        "receiving counts as the org’s flow does: returned is received minus rejected, and the rejected quantity is cancelled"
+      ],
+      [
+        0,
+        "a receive preview falls back to the panel’s estimate when Order Management won’t preview what a return order holds"
+      ],
+      [
+        0,
+        "an exchange runs the flow’s steps: pending return order, stock hold, exchange preview, exchange order, return order live"
+      ],
+      [
+        0,
+        "an exchange that costs more stops before the exchange order and undoes what it made"
+      ],
+      [
+        0,
+        "an exchange that costs more takes the payment and places the exchange order with it"
+      ],
+      [
+        0,
+        "a declined card cancels the return order and keeps the cart for another card"
+      ],
+      [
+        0,
+        "the exchange order failing releases the hold"
+      ],
+      [
+        0,
+        "an exchange’s payment is checked before anything is sent"
+      ],
+      [
+        0,
+        "an exchange a few cents over (tax rounding) is placed, and the cents come off the exchange order through Adjust"
+      ],
+      [
+        0,
+        "a swap is one change order: the line down by what’s swapped, the replacement as a new line"
+      ],
+      [
+        0,
+        "a swap takes the item’s tax and discount down with it, and the replacement brings its own on its new line"
+      ],
+      [
+        0,
+        "a swap at the store’s price takes the store’s tax: the item’s tax lines, and the replacement’s on its new line"
+      ],
+      [
+        0,
+        "a change order changes taxes, adjustments and delivery groups, and a new ship-to gets new lines of its own"
+      ],
+      [
+        0,
+        "cancelling what a warehouse holds releases it from the fulfillment order, then cancels it on the order and refunds"
+      ],
+      [
+        0,
+        "when the order refuses the cancel after the warehouse let go, the result says what to do"
+      ],
+      [
+        0,
+        "moving releases the items, then makes a fulfillment order at the new location; the same location is refused"
+      ],
+      [
+        0,
+        "moving items to two locations makes a fulfillment order at each, in one call; none may stay where it is"
+      ],
+      [
+        0,
+        "a fulfillment order where routing didn’t make one"
+      ],
+      [
+        0,
+        "Fulfil sends each item from its own location: one fulfillment group per location, in one call"
+      ],
+      [
+        0,
+        "a reship is one all-or-nothing request: a Draft reship fulfillment order, its $0 lines, then Allocated"
+      ],
+      [
+        0,
+        "the reship shape refuses any other field, value or step"
+      ],
+      [
+        0,
+        "a reship from two locations is one request: a reship from each, the second as fo_2, l1_2, alloc_2"
+      ],
+      [
+        0,
+        "a reship sends one order line from one location"
+      ],
+      [
+        0,
+        "a composite step that fails is the answer, and the reship reports it"
+      ],
+      [
+        0,
+        "Mark fulfilled is one all-or-nothing request: the fulfillment order read, its shipment and items, then Fulfilled"
+      ],
+      [
+        0,
+        "Mark fulfilled without a shipment sends Fulfilled alone, and its details are only what the agent typed"
+      ],
+      [
+        0,
+        "the Mark fulfilled shape refuses any other field, value or step"
+      ],
+      [
+        0,
+        "bad input fails before anything is sent"
+      ],
+      [
+        0,
+        "the area modules import nothing and reach the network only through the gate’s kit"
+      ],
+      [
+        0,
+        "an exchange holds only what the customer was told they owe"
+      ]
+    ],
+    "app/test/cs-similar.test.mjs": [
+      [
+        0,
+        "bought products come newest first, products only, a product once"
+      ],
+      [
+        0,
+        "the three newest are searched by category first, then product family, then their first two words"
+      ],
+      [
+        0,
+        "nothing they bought comes back, and there are at most six"
+      ],
+      [
+        0,
+        "the store is the one asked for, else their latest order’s"
+      ],
+      [
+        0,
+        "a customer who bought nothing gets nothing, and says so"
+      ],
+      [
+        0,
+        "the route refuses bad Ids"
+      ],
+      [
+        0,
+        "the category step’s queries are ones a real org runs: no relationship on a semi-join’s left"
+      ],
+      [
+        0,
+        "each bought product’s searches run side by side"
+      ]
+    ],
+    "app/test/cs-tax-lines.test.mjs": [
+      [
+        0,
+        "a discount’s own tax line names its discount"
+      ],
+      [
+        0,
+        "an org without the field reads as before"
+      ],
+      [
+        0,
+        "a delivery method names its charge product"
       ]
     ],
     "app/test/csv-export.test.mjs": [
@@ -1206,6 +2592,98 @@
         "map() puts each aliased value from the merged selection in the right column"
       ]
     ],
+    "app/test/i18n-packs.test.mjs": [
+      [
+        0,
+        "every key the code or the page names is in the English pack"
+      ],
+      [
+        0,
+        "every English key is used somewhere"
+      ],
+      [
+        0,
+        "English entries are text, or plurals with one and other"
+      ],
+      [
+        0,
+        "every pack has every key, translated from today’s English, with the same placeholders"
+      ],
+      [
+        0,
+        "the check refuses changed placeholders and plural forms a language lacks"
+      ],
+      [
+        0,
+        "the page’s HTML keeps the English the pack has, and marks only elements that hold just text"
+      ],
+      [
+        0,
+        "no on-screen English left in OM Service Console’s modules"
+      ],
+      [
+        0,
+        "the heuristic finds text and lets class names, keys and marked English through"
+      ],
+      [
+        0,
+        "dates and numbers are formatted in the user’s locale, never the browser’s"
+      ],
+      [
+        0,
+        "no unmarked English in OM Service Console’s page"
+      ],
+      [
+        0,
+        "a sentence of the page keeps every placeholder English has in each language’s every form"
+      ]
+    ],
+    "app/test/i18n.test.mjs": [
+      [
+        0,
+        "English by default, and a key nothing has comes back as itself"
+      ],
+      [
+        0,
+        "placeholders: strings as they are, numbers as counts, a missing one left visible"
+      ],
+      [
+        0,
+        "plurals pick by n and fall back to other"
+      ],
+      [
+        0,
+        "a node in the sentence makes an array for h(), with the sentence’s own order"
+      ],
+      [
+        0,
+        "Salesforce locale keys become BCP 47 tags Intl takes"
+      ],
+      [
+        0,
+        "the pack for a language: regional Spanish and French read the base pack, anything else English"
+      ],
+      [
+        0,
+        "switching language: the pack, the locale for formats, and English for what a pack lacks"
+      ],
+      [
+        0,
+        "csMe reads the user’s language, locale and time zone by username, and nothing else"
+      ],
+      [
+        0,
+        "csMe takes the user’s Id too (hosted sign-in falls back to it when it can’t read the username)"
+      ],
+      [
+        0,
+        "csMe: no such user, or an org that hides the fields, reads as nulls (the page stays English)"
+      ],
+      [
+        0,
+        "csMe refuses a username that could break out of the query"
+      ]
+    ],
     "app/test/internal.test.mjs": [
       [
         0,
@@ -1336,6 +2814,10 @@
       [
         0,
         "each leaf module imports nothing"
+      ],
+      [
+        0,
+        "what used to hold a rule hands on the leaf’s copy, not its own"
       ]
     ],
     "app/test/license-headers.test.mjs": [
@@ -1526,6 +3008,14 @@
       [
         0,
         "status 0 (network failure or timeout) counts as an error"
+      ],
+      [
+        0,
+        "features: a delivery estimate is skipped while Delivery Estimation is off, and asked as before when unknown"
+      ],
+      [
+        0,
+        "feature gating: the setting is read once for several lookups, and an unreadable one is not \"off\""
       ],
       [
         0,
@@ -2627,7 +4117,27 @@
       ],
       [
         0,
+        "service actions are off until the service page turns them on"
+      ],
+      [
+        0,
+        "an order action goes to SomServiceActions as {method, path, body}, and a change order does too"
+      ],
+      [
+        0,
+        "API access: the self-check goes to the relay, and a missing authorization comes back as the step to take"
+      ],
+      [
+        0,
         "orgDomainUrl maps the app domain to the org's own domain, keeping a scratch or sandbox label"
+      ],
+      [
+        0,
+        "a pickup estimate goes to the relay, and a missing authorization says so"
+      ],
+      [
+        0,
+        "a routing explanation goes to the relay as a GET, only from OM Service Console, and a missing authorization says so"
       ],
       [
         0,
@@ -2691,6 +4201,10 @@
       ],
       [
         0,
+        "the console turns GraphQL reads on with ?reads=graphql, and OM Service Console never does"
+      ],
+      [
+        0,
         "a field GraphQL refuses in a merged document sends only its read to Apex, and the rest go again together once"
       ],
       [
@@ -2716,6 +4230,36 @@
       [
         0,
         "a refused relationship itself is learned: the next load skips GraphQL for the read"
+      ]
+    ],
+    "app/test/order-console.test.mjs": [
+      [
+        0,
+        "the frame opens OM Service Console at the record page's order, without its own top bar"
+      ],
+      [
+        0,
+        "the frame shows only a Multi-Framework app address"
+      ],
+      [
+        0,
+        "the frame fills the window below it, unless the page sets a height"
+      ],
+      [
+        0,
+        "the component, the web tab and the trusted URL name the same app"
+      ],
+      [
+        0,
+        "a page that carries Order Console sets every property"
+      ],
+      [
+        0,
+        "the component frames OM Service Console as its own page, named for a screen reader"
+      ],
+      [
+        0,
+        "OM Service Console drops its top bar when it's framed with ?embed=1"
       ]
     ],
     "app/test/order-history.test.mjs": [
@@ -2748,6 +4292,148 @@
       [
         0,
         "extra leading zeros still find the order, and an exact match wins over a padded one"
+      ]
+    ],
+    "app/test/policies.test.mjs": [
+      [
+        0,
+        "the policy book reads only active policies, and the stores they are assigned to"
+      ],
+      [
+        0,
+        "an org without the policy objects has no policies, and runs no query for them"
+      ],
+      [
+        0,
+        "a store takes its assignment kind by kind, and the default for the rest; an unassigned store takes every default"
+      ],
+      [
+        0,
+        "a return counts from each line’s delivery (or shipping) date; past it, it’s refused for return, return order and exchange"
+      ],
+      [
+        0,
+        "a late cancel under a policy that warns says so and doesn’t block"
+      ],
+      [
+        0,
+        "discounts add up over the order: what agents took off before counts, against the amount and the share"
+      ],
+      [
+        0,
+        "a credit and an edit’s lower prices and discounts count as discounts too"
+      ],
+      [
+        0,
+        "a swap’s replacement brings its discounts, and what the swap moves from the item counts only past what it takes off"
+      ],
+      [
+        0,
+        "an edit that lowers a quantity past the cancel window is a cancel: refused under Block, a warning under Warn"
+      ],
+      [
+        0,
+        "a move to a new ship-to isn’t a cancel: what the same change adds of the product nets out, bundles’ parts included"
+      ],
+      [
+        0,
+        "a product the order has is held to its price on the order, wherever it goes: a move at a typed price can’t get past the policy"
+      ],
+      [
+        0,
+        "a swap for the same product at a lower price counts, and so does a bundle’s, through its lines"
+      ],
+      [
+        0,
+        "an add is held only to its own product: not one the order doesn’t have, nor a line with no product"
+      ],
+      [
+        0,
+        "an add is held to the higher of its line’s price now and its original price"
+      ],
+      [
+        0,
+        "a raised quantity counts like an add"
+      ],
+      [
+        0,
+        "a bundle’s real catalog components never count; a made-up part is held as a plain add"
+      ],
+      [
+        0,
+        "a line a change added counts from when it was added, so Undo can take it off again; the order’s own lines from the order"
+      ],
+      [
+        0,
+        "a swap past a Block cancel window is held until the agent overrides it; an edit can’t be overridden"
+      ],
+      [
+        0,
+        "policies that exist but can’t be read refuse what they govern; an org without them refuses nothing"
+      ],
+      [
+        0,
+        "no policy, or an action no policy governs, is never checked"
+      ],
+      [
+        0,
+        "each policy reads as one line"
+      ],
+      [
+        0,
+        "delivery dates come from each fulfillment order’s shipments (the latest); without one, from when it was fulfilled"
+      ],
+      [
+        0,
+        "what agents took off counts adjustments made after the order, and prices lowered from the original order’s"
+      ],
+      [
+        0,
+        "the write gate refuses what a Block policy forbids before sending anything, and lets the rest through"
+      ],
+      [
+        0,
+        "the write gate holds an edit’s and a swap’s lower quantities to the cancel window, and a swap’s override rides to the relay"
+      ],
+      [
+        0,
+        "the write gate refuses when the policies can’t be read, or can’t be checked at all"
+      ],
+      [
+        0,
+        "policyFacts reads the order, its lines’ deliveries and discounts, and the store’s policies; a failed read throws"
+      ],
+      [
+        0,
+        "policyFacts reads the catalog components of the bundles a change adds, and only those"
+      ],
+      [
+        0,
+        "the write gate checks a bundle’s parts against the catalog components it reads for them"
+      ],
+      [
+        0,
+        "the policy objects there but unreadable are “hidden”; not there, “none”; unknowable (no Setup access), “unknown”"
+      ],
+      [
+        0,
+        "policy objects the user sees without their fields (field-level security) are “hidden”, not rules with no limits"
+      ],
+      [
+        0,
+        "the sample org: orders follow the store’s 60-day returns, so its 120-day-old order can’t be returned"
+      ],
+      [
+        0,
+        "the sample org refuses what a Block policy forbids, as the gate does, even when the page is bypassed"
+      ],
+      [
+        0,
+        "the metadata: one object per kind with the fields om-core reads, and the read permission set can read every one"
+      ],
+      [
+        0,
+        "a bundle’s return window starts when its last part arrived"
       ]
     ],
     "app/test/reads-actions.test.mjs": [
@@ -2978,6 +4664,2404 @@
         "sample data: the filters offer stores and channels, and a pick narrows the console and the Dashboard"
       ]
     ],
+    "app/test/service-actions-coverage.test.mjs": [
+      [
+        0,
+        "every order action has one button: the bar for the order, the order view for a fulfillment or return order"
+      ],
+      [
+        0,
+        "the catalog names every action once, and every panel takes its label and scope from it"
+      ],
+      [
+        0,
+        "the sample org runs every operation the gate takes"
+      ]
+    ],
+    "app/test/service-agent-look.test.mjs": [
+      [
+        0,
+        "a look step comes out of the reply like the others"
+      ],
+      [
+        0,
+        "an order’s delivery estimate goes to its own store and ship-to, and the ship-to never travels in the URL"
+      ],
+      [
+        0,
+        "delivery: each method’s dates to the ship-to, the soonest, and where it ships from"
+      ],
+      [
+        0,
+        "delivery: one row per method name, the order’s own first, and the ones with no estimate last"
+      ],
+      [
+        0,
+        "stock: each location’s count of each item, and which have everything"
+      ],
+      [
+        0,
+        "products: the order’s store, with stock; nothing personal in what goes on to the agent"
+      ],
+      [
+        0,
+        "an approval card shows only the panel Agentforce filled, and its Submit sends nothing until the preview matches and is ticked"
+      ],
+      [
+        0,
+        "an approval card shows where the money goes, as the panel does"
+      ],
+      [
+        0,
+        "pickup asks the server by Id and sends no address"
+      ],
+      [
+        0,
+        "an address from Agentforce is ignored, one typed in the card is sent"
+      ],
+      [
+        0,
+        "pickup skips items without a SKU"
+      ],
+      [
+        0,
+        "the pickup summary carries stores, never the address"
+      ],
+      [
+        0,
+        "the pickup step’s button says what it does"
+      ],
+      [
+        0,
+        "suggestions come from the customer and their store, with stock"
+      ],
+      [
+        0,
+        "the suggestions summary names products, not people"
+      ],
+      [
+        0,
+        "the suggestions step’s button says what it does"
+      ],
+      [
+        0,
+        "a lookup’s whole summary reaches Agentforce, not its first 160 characters"
+      ],
+      [
+        0,
+        "a lookup that fails or hands off leaves no earlier answer for Agentforce to repeat"
+      ],
+      [
+        0,
+        "routing: why a fulfillment order went where it did, by Id through a read route, and its summary for Agentforce"
+      ],
+      [
+        0,
+        "routing in-org before the agent allows API access: the card hands off, asks nothing, and tells Agentforce nothing"
+      ],
+      [
+        0,
+        "a lookup that found something goes back to Agentforce once; one that failed or handed off doesn’t"
+      ],
+      [
+        0,
+        "the routing step’s button says what it does"
+      ],
+      [
+        0,
+        "itemsOf: no list means every SKU line (just the cancelable ones when open); a list resolves by name or SKU, else notes why"
+      ]
+    ],
+    "app/test/service-agent-records.test.mjs": [
+      [
+        0,
+        "every record action Agentforce can fill is one the record page has, under the same name and object"
+      ],
+      [
+        0,
+        "an exception: an Agentforce fill waits for the person to preview, confirm and submit"
+      ],
+      [
+        0,
+        "an exception: a new case, or an open one by number; one that isn’t theirs is a note"
+      ],
+      [
+        0,
+        "a return: approved, a note, or cancelled with a reason; an action it can’t take says why"
+      ],
+      [
+        0,
+        "the instructions name every record action, and the exception loop ends on the record"
+      ],
+      [
+        0,
+        "Agentforce opens with suggestions for the screen it’s on, from what can be done there now"
+      ],
+      [
+        0,
+        "Agentforce suggests Take the payment on a short order, and Finish the refund where one is owed"
+      ]
+    ],
+    "app/test/service-agent.test.mjs": [
+      [
+        0,
+        "every action OM Service Console has can be filled in, and each says what it works on as its panel does"
+      ],
+      [
+        0,
+        "steps come out of the reply; nested braces and brackets inside strings don’t end one early"
+      ],
+      [
+        0,
+        "a malformed step is dropped and said so; text without steps stays as it is"
+      ],
+      [
+        0,
+        "a go becomes one of the page’s own routes, or says why not"
+      ],
+      [
+        0,
+        "an item is found by Id, SKU, its name or the words of it, and never guessed between two"
+      ],
+      [
+        0,
+        "a return the agent proposes fills in the panel, and the panel’s own request previews through the gate"
+      ],
+      [
+        0,
+        "what can’t be matched is left empty with a note, never filled with a guess"
+      ],
+      [
+        0,
+        "an Edit fill’s delivery method goes to the first ship-to; an order with no delivery group gets a note, not a crash"
+      ],
+      [
+        0,
+        "an Edit fill sets the method, the product search and a tax on the card of the first line it names; an address is left with a note"
+      ],
+      [
+        0,
+        "an Edit fill works in the card of the first line it names that matched an order line"
+      ],
+      [
+        0,
+        "a move fills in the lines and a location other than where it is; a discount by percent switches the panel to percent"
+      ],
+      [
+        0,
+        "a swap’s replacement goes into Agentforce’s context: it’s one product, not a list"
+      ],
+      [
+        0,
+        "a swap fill never overrides the cancel policy: that tick is the person’s"
+      ],
+      [
+        0,
+        "an exchange fill lowers nothing: a replacement’s price, discount and tax stay the store’s"
+      ],
+      [
+        0,
+        "a credit fill sets amount, reason and note, and never where or the agreement"
+      ],
+      [
+        0,
+        "a pay fill opens Take the payment and fills nothing in"
+      ],
+      [
+        0,
+        "the sample agent fills in Mark fulfilled from what the person said the carrier gave, and says what it charges"
+      ],
+      [
+        0,
+        "the sample agent cancels a fulfillment order with a reason that action offers"
+      ],
+      [
+        0,
+        "the agent’s helper maps swap, credit and a fulfillment order’s cancel to the list of the action they run"
+      ],
+      [
+        0,
+        "Agentforce is told each action’s own change reasons"
+      ],
+      [
+        0,
+        "the instructions point to Take the payment, which only the person submits"
+      ],
+      [
+        0,
+        "in a change Agentforce filled in, the ring moves from what is missing to Preview, the agreement, then Submit"
+      ],
+      [
+        0,
+        "the actions offered are the ones the action bar enables"
+      ],
+      [
+        0,
+        "what goes out: Ids, the screen and the open action as words, and facts with nothing personal"
+      ],
+      [
+        0,
+        "an action a policy blocks is named beside the open ones with why, and its quantities don’t read as open"
+      ],
+      [
+        0,
+        "Agentforce’s first question is about the screen it opens on: the order, the record, else the customer"
+      ],
+      [
+        0,
+        "the som context has amounts and credit types, and no payment method labels"
+      ],
+      [
+        0,
+        "the agent’s instructions use the same steps, actions and screens the page reads"
+      ],
+      [
+        0,
+        "packFacts keeps the head, then each group in order, and names what didn’t fit"
+      ],
+      [
+        0,
+        "a big order stays inside the budget"
+      ],
+      [
+        0,
+        "what’s open goes first: a record’s related rows, a new order’s lines"
+      ],
+      [
+        0,
+        "fulfillment and return items are on screen for Agentforce"
+      ],
+      [
+        0,
+        "the customer’s standing and newest conversations go out, by Id, with no names, subjects or snippets"
+      ],
+      [
+        0,
+        "the instructions read conversations by Id and weigh standing only inside what’s open"
+      ],
+      [
+        0,
+        "a case’s subject stays out"
+      ],
+      [
+        0,
+        "an Edit fill adds a ship-to at a saved address, by reference"
+      ],
+      [
+        0,
+        "Ids are compared in one place: their first 15 characters, both Ids"
+      ],
+      [
+        0,
+        "account:shipping and a past ship-to’s Id find their address through refs"
+      ],
+      [
+        0,
+        "an address written out is never used"
+      ],
+      [
+        0,
+        "before the addresses are read, the card fills once they are"
+      ],
+      [
+        0,
+        "a card typed in before the addresses are read keeps its reference only when it’s one of theirs"
+      ],
+      [
+        0,
+        "when the addresses can’t be read, a waiting reference is let go with a note that says so, not that Agentforce named none"
+      ],
+      [
+        0,
+        "a bundle named to move stays where it is, with a note; so does an item a warehouse has"
+      ],
+      [
+        0,
+        "a ship-to fill asks the store for its method and starts one search; past the most ship-tos, a note"
+      ],
+      [
+        0,
+        "a ship-to’s own product search isn’t repeated at the top of an Edit fill"
+      ],
+      [
+        0,
+        "the som context lists the address references and no address"
+      ],
+      [
+        0,
+        "a long list of addresses keeps the default, the account’s and past ship-tos, and says how many more there are"
+      ],
+      [
+        0,
+        "the stand-in sends one to her other address"
+      ],
+      [
+        0,
+        "the instructions take a new ship-to’s address only by reference"
+      ],
+      [
+        0,
+        "the order page reads the addresses when an order with Edit opens, and a fill made before they’re read takes them once they are"
+      ],
+      [
+        0,
+        "a record Agentforce links to opens only where OM Service Console can open it"
+      ]
+    ],
+    "app/test/service-big-order.test.mjs": [
+      [
+        0,
+        "the Cancel panel lets through as many lines as om-actions.js takes in one cancel"
+      ],
+      [
+        0,
+        "the sample 2,000-line order reads in full, each line findable by its own SKU, and cancels in one go"
+      ],
+      [
+        0,
+        "a big order on two ship-tos searches once and pages each card"
+      ],
+      [
+        0,
+        "Edit counts its change order’s parts as the gate does, and says before Preview when there are too many"
+      ],
+      [
+        0,
+        "an added bundle counts each part twice: its line and its relationship"
+      ]
+    ],
+    "app/test/service-bundles-agent.test.mjs": [
+      [
+        0,
+        "Agentforce sees a bundle as one item, its parts named with it"
+      ],
+      [
+        0,
+        "a step that names a part fills its whole bundle, with a note"
+      ],
+      [
+        0,
+        "“all” takes each bundle’s whole count, never a part"
+      ],
+      [
+        0,
+        "a fulfillment order’s bundle is one item: a part named fills the whole bundle"
+      ],
+      [
+        0,
+        "Fulfil takes a bundle whole"
+      ],
+      [
+        0,
+        "the sample Agentforce names a bundle, never one of its parts"
+      ]
+    ],
+    "app/test/service-bundles-demo.test.mjs": [
+      [
+        0,
+        "sample bundles read as bundles"
+      ],
+      [
+        0,
+        "the demo refuses a split bundle as the gate does"
+      ],
+      [
+        0,
+        "a whole-bundle cancel submits and the order reads one kit fewer"
+      ],
+      [
+        0,
+        "the B2C Commerce store marks a bundle unsupported"
+      ],
+      [
+        0,
+        "a bundle in the cart brings its parts at $0"
+      ],
+      [
+        0,
+        "the sample order cards name a bundle once"
+      ]
+    ],
+    "app/test/service-bundles-kit.test.mjs": [
+      [
+        0,
+        "an order’s lines as units: a bundle is one, its parts aren’t on their own"
+      ],
+      [
+        0,
+        "picks send a bundle’s lines"
+      ],
+      [
+        0,
+        "what’s too many, and why a bundle can’t go"
+      ],
+      [
+        0,
+        "what goes with a bundle, and what stays until the last of it"
+      ],
+      [
+        0,
+        "a discount on a bundle goes on its priced lines"
+      ],
+      [
+        0,
+        "the items card nests parts and totals the kit"
+      ]
+    ],
+    "app/test/service-bundles-oobo.test.mjs": [
+      [
+        0,
+        "Order Management’s search shows a bundle with its parts, and what can’t be sold here"
+      ],
+      [
+        0,
+        "a B2C Commerce store can’t sell a bundle, whatever its search calls it"
+      ],
+      [
+        0,
+        "a cart’s bundle parts sit under it and aren’t compared with what was entered"
+      ],
+      [
+        0,
+        "the sample org places a new order with a bundle, parts and all"
+      ],
+      [
+        0,
+        "an exchange’s replacement bundle brings its parts, and only the bundle is compared"
+      ]
+    ],
+    "app/test/service-bundles-panels.test.mjs": [
+      [
+        0,
+        "cancel sends a bundle whole, and says when it’s too many"
+      ],
+      [
+        0,
+        "a bundle that’s partly shipped can’t be cancelled, and the panel says why"
+      ],
+      [
+        0,
+        "a discount on a bundle is shared over its priced lines"
+      ],
+      [
+        0,
+        "return and return order send a bundle whole"
+      ],
+      [
+        0,
+        "a credit goes over a bundle’s priced lines together"
+      ],
+      [
+        0,
+        "an exchange takes a bundle back whole"
+      ],
+      [
+        0,
+        "an edit changes a bundle’s quantity whole; its price alone is fine"
+      ],
+      [
+        0,
+        "an added bundle goes with its parts"
+      ],
+      [
+        0,
+        "an added kit’s real parts don’t count against the discount policy, on the page and in the gate; a made-up part does"
+      ],
+      [
+        0,
+        "where a bundle can’t be added, the search says why"
+      ],
+      [
+        0,
+        "repricing an order with a bundle sends the bundle’s product, not its parts"
+      ],
+      [
+        0,
+        "a swap takes the bundle down whole"
+      ],
+      [
+        0,
+        "a bundle stays on its ship-to: none of it goes to another one"
+      ],
+      [
+        0,
+        "a fulfillment order is made, cancelled and moved by whole bundles"
+      ],
+      [
+        0,
+        "Fulfil and Move send each item from its own location: a bundle all from one, a fulfillment order per location"
+      ],
+      [
+        0,
+        "a reship sends each item from its own location: one reship per location"
+      ],
+      [
+        0,
+        "a reship sends a shipped bundle whole"
+      ],
+      [
+        0,
+        "a return order is received, and lowered, by whole bundles"
+      ],
+      [
+        0,
+        "Edit offers a new discount or tax only where the gate takes one"
+      ],
+      [
+        0,
+        "Edit’s added bundle says what comes with it"
+      ]
+    ],
+    "app/test/service-chat.test.mjs": [
+      [
+        0,
+        "parseTranscript splits system lines, messages and bot buttons, and decodes to plain text"
+      ],
+      [
+        0,
+        "parseTranscript tolerates empty and odd bodies"
+      ],
+      [
+        0,
+        "/api/service/chat/:id reads one transcript by id and parses it"
+      ],
+      [
+        0,
+        "/api/service/chat rejects bad ids and 404s a missing transcript"
+      ],
+      [
+        0,
+        "/api/service/chat returns null entries when the org has no Body field"
+      ]
+    ],
+    "app/test/service-customer.test.mjs": [
+      [
+        0,
+        "bad account or order ids are rejected with 400"
+      ],
+      [
+        0,
+        "an unknown account is 404"
+      ],
+      [
+        0,
+        "orders nest fulfilment orders and shipments"
+      ],
+      [
+        0,
+        "orders carry product lines, ship-to and per-FO items"
+      ],
+      [
+        0,
+        "without line-item objects, items are null and nothing is queried"
+      ],
+      [
+        0,
+        "exception groups count from the aggregate and fetch at most 50 rows"
+      ],
+      [
+        0,
+        "cases by account and by order merge, open first then newest"
+      ],
+      [
+        0,
+        "refunds count only processed ones; credit memos use the with-tax total"
+      ],
+      [
+        0,
+        "chats match by account, person contact, case and both order id lengths"
+      ],
+      [
+        0,
+        "a focus order older than the last 10 is appended; another account's order is not"
+      ],
+      [
+        0,
+        "missing LiveChatTranscript and Shipment degrade to null"
+      ],
+      [
+        0,
+        "without a case-to-order lookup, cases come from AccountId only"
+      ],
+      [
+        0,
+        "a customer created on this call shows as such, with no link to Find"
+      ],
+      [
+        0,
+        "order cards name a bundle once"
+      ]
+    ],
+    "app/test/service-edit-cards.test.mjs": [
+      [
+        0,
+        "Edit’s columns are New order’s"
+      ],
+      [
+        0,
+        "the tax follows in its row"
+      ],
+      [
+        0,
+        "several tax lines open into rows"
+      ],
+      [
+        0,
+        "a sum its tax lines can’t come to is refused, and its row says what they come to"
+      ],
+      [
+        0,
+        "a cleared tax field shows what goes for it"
+      ],
+      [
+        0,
+        "the old sections are gone"
+      ],
+      [
+        0,
+        "a discount in the row"
+      ],
+      [
+        0,
+        "a discount above its line is refused, and its tax goes no lower than 0"
+      ],
+      [
+        0,
+        "a new discount and a new tax line open in rows under their line"
+      ],
+      [
+        0,
+        "the delivery charge has its own Discounts and Tax cells"
+      ],
+      [
+        0,
+        "a line the warehouse has shows its tax as text, with nothing to type or add"
+      ],
+      [
+        0,
+        "an added product’s tax is a field in its row; with no rate the other lines share, a note asks for it"
+      ],
+      [
+        0,
+        "a card for each ship-to"
+      ],
+      [
+        0,
+        "each card changes its own ship-to"
+      ],
+      [
+        0,
+        "a product added in a card goes to its ship-to"
+      ],
+      [
+        0,
+        "a preview whose tax didn’t move says where to type it"
+      ],
+      [
+        0,
+        "the totals add up"
+      ]
+    ],
+    "app/test/service-edit-extras.test.mjs": [
+      [
+        0,
+        "changed taxes, discounts and a new ship-to become the change order’s parts, and only what changed goes"
+      ],
+      [
+        0,
+        "each changed line’s tax follows it; the store’s wins over that, and what’s typed over both"
+      ],
+      [
+        0,
+        "a sum typed over several tax lines is spread by their amounts; a tax line typed on its own wins over it"
+      ],
+      [
+        0,
+        "a rate typed on its own takes its amount with it, on what its line comes to"
+      ],
+      [
+        0,
+        "what moves where the store gave no tax takes its line’s rate, with its share of the line’s discount"
+      ],
+      [
+        0,
+        "what’s missing is said before Preview: names, amounts, a new ship-to"
+      ],
+      [
+        0,
+        "the gate takes what the sections send, in one change order"
+      ],
+      [
+        0,
+        "more of a product already on the order shares the line’s cart item, by quantity"
+      ],
+      [
+        0,
+        "a new ship-to gets its own delivery charge at its method’s fee, on the order’s delivery charge product, and only with a product"
+      ],
+      [
+        0,
+        "a discount on the delivery charge goes in the change order"
+      ],
+      [
+        0,
+        "an existing discount on the delivery charge changes by its amount"
+      ],
+      [
+        0,
+        "the charge’s tax follows its discount"
+      ],
+      [
+        0,
+        "a charge the warehouse has takes none"
+      ],
+      [
+        0,
+        "it counts toward the discount policy"
+      ],
+      [
+        0,
+        "taxSum reads one tax line or a list"
+      ]
+    ],
+    "app/test/service-edit-ships-arrivals.test.mjs": [
+      [
+        0,
+        "an existing card shows when its items arrive"
+      ],
+      [
+        0,
+        "a changed quantity asks again for what still ships there"
+      ],
+      [
+        0,
+        "an answer for the edit before is dropped"
+      ],
+      [
+        0,
+        "a changed address shows no estimate"
+      ],
+      [
+        0,
+        "a method the setup doesn’t offer says why"
+      ],
+      [
+        0,
+        "no address goes in a URL"
+      ],
+      [
+        0,
+        "each of the order’s ship-tos asks for its own items"
+      ],
+      [
+        0,
+        "an estimate sends at most 50 SKUs, and says why when it can’t be had"
+      ],
+      [
+        0,
+        "the arrival is for the method the change order sends"
+      ],
+      [
+        0,
+        "an arrival says how many items it leaves out"
+      ]
+    ],
+    "app/test/service-edit-ships-asking.test.mjs": [
+      [
+        0,
+        "a store that doesn’t deliver keeps Preview off with its own words"
+      ],
+      [
+        0,
+        "a new ship-to is asked about SHIP_WAIT after the last change, and not before"
+      ],
+      [
+        0,
+        "an answer for an old address is never used"
+      ],
+      [
+        0,
+        "a store that won’t take the paid method, or doesn’t tax shipping, doesn’t keep Preview off"
+      ],
+      [
+        0,
+        "a failed checkout can be asked again from its card"
+      ],
+      [
+        0,
+        "an answer that needed API access hands off with one way to try again, and only while it’s the ship-to’s reason"
+      ],
+      [
+        0,
+        "another method picked is “asking again” in its card and for Agentforce, whatever card comes first"
+      ],
+      [
+        0,
+        "a ship-to waiting for the store, or priced before its last change, is “asking” for Agentforce"
+      ]
+    ],
+    "app/test/service-edit-ships-cards.test.mjs": [
+      [
+        0,
+        "Add another ship-to opens a card"
+      ],
+      [
+        0,
+        "a new ship-to’s product search makes a B2C Commerce product, as the order’s own cards’ does"
+      ],
+      [
+        0,
+        "Remove on an order with no web store hands focus to the card before"
+      ],
+      [
+        0,
+        "a saved address fills the card, and the store answers it"
+      ],
+      [
+        0,
+        "a charge of 0 says it ships free; a fee is its charge, with its discount and tax as fields"
+      ],
+      [
+        0,
+        "the card shows the method that’s sent"
+      ],
+      [
+        0,
+        "a method with a fee and no charge product says delivery goes out free"
+      ],
+      [
+        0,
+        "a method with a fee and no charge product has no delivery discount, and focus there goes to the method"
+      ],
+      [
+        0,
+        "Move items here lists what can move, and only that"
+      ],
+      [
+        0,
+        "a ship-to the store won’t deliver to says why in its card"
+      ],
+      [
+        0,
+        "inside Salesforce without API access the card hands off"
+      ],
+      [
+        0,
+        "Remove lets go of the delivery discount typed there"
+      ],
+      [
+        0,
+        "a discount typed on delivery stays a field on a method that ships free, cleared too; Agentforce rings it when it’s above the fee"
+      ],
+      [
+        0,
+        "in a change Agentforce filled in, the card rings what it still needs"
+      ],
+      [
+        0,
+        "a filled ship-to without an address rings its first empty field"
+      ]
+    ],
+    "app/test/service-edit-ships-carts.test.mjs": [
+      [
+        0,
+        "the edit never pays or places, and leaves no cart"
+      ],
+      [
+        0,
+        "Reprice’s cart and a new ship-to’s are never out at once, and both are deleted"
+      ],
+      [
+        0,
+        "Keep prices lets go of a checkout that’s out, and the ship-to is asked again"
+      ],
+      [
+        0,
+        "Reprice stops for a panel closed while the ship-tos’ carts go"
+      ]
+    ],
+    "app/test/service-edit-ships.test.mjs": [
+      [
+        0,
+        "a new ship-to with a product goes as a new delivery group, at the store’s method and its tax"
+      ],
+      [
+        0,
+        "the chosen method’s fee is its charge, with the store’s tax on it"
+      ],
+      [
+        0,
+        "moving an item takes it off its line, with its share of the line’s discounts"
+      ],
+      [
+        0,
+        "two new ship-tos are g1 and g2, and a line can’t be moved to them for more than it has"
+      ],
+      [
+        0,
+        "the store gives no tax in Oregon"
+      ],
+      [
+        0,
+        "where the store gives no tax, what’s added there and its delivery ask for the tax to be typed, and the card says so"
+      ],
+      [
+        0,
+        "Remove puts what moved back"
+      ],
+      [
+        0,
+        "a product already added to one ship-to isn’t added to another"
+      ],
+      [
+        0,
+        "typing the discount that’s shown keeps the moved item’s share"
+      ],
+      [
+        0,
+        "the gate and the relay take it, and the sample org keeps the charge’s discount"
+      ],
+      [
+        0,
+        "a variant switch never takes an added product to another ship-to"
+      ],
+      [
+        0,
+        "a product for a ship-to that was removed isn’t added anywhere"
+      ],
+      [
+        0,
+        "the old “Ship elsewhere” styles are gone"
+      ],
+      [
+        0,
+        "ship-tos.js keeps its own helpers to itself"
+      ]
+    ],
+    "app/test/service-edit-tax.test.mjs": [
+      [
+        0,
+        "taxed after discounts: the tax follows the net"
+      ],
+      [
+        0,
+        "taxed before discounts: the discount has its own tax line"
+      ],
+      [
+        0,
+        "a negative tax line with no discount named is the discounts’, on what they come to"
+      ],
+      [
+        0,
+        "a negative tax line on a line with no discounts keeps its sign, and scales with the line"
+      ],
+      [
+        0,
+        "a discount above its line taxes nothing, never less than nothing"
+      ],
+      [
+        0,
+        "a rate that is not kept comes from the amount; none to know stays as it is"
+      ],
+      [
+        0,
+        "a rate kept as a fraction is read as one"
+      ],
+      [
+        0,
+        "when neither reading of the rate agrees, amount over base is the rate"
+      ],
+      [
+        0,
+        "lineRate"
+      ],
+      [
+        0,
+        "sharedRate, taxedLinesIn and addedTax"
+      ],
+      [
+        0,
+        "keeping prices, a lower quantity lowers its tax"
+      ],
+      [
+        0,
+        "an added product takes its ship-to’s rate"
+      ],
+      [
+        0,
+        "to 0 and back sends no tax"
+      ],
+      [
+        0,
+        "what’s typed stays"
+      ],
+      [
+        0,
+        "an untaxed order gets no tax"
+      ],
+      [
+        0,
+        "a bundle’s priced parts follow"
+      ],
+      [
+        0,
+        "a moved line takes its destination’s rates, and what stays follows on its own line"
+      ],
+      [
+        0,
+        "the charge’s tax follows its discount"
+      ],
+      [
+        0,
+        "storeRates reads a checkout's rates by product and for shipping"
+      ],
+      [
+        0,
+        "taxAt makes one tax line per rate"
+      ],
+      [
+        0,
+        "spreadTax shares a typed sum over the tax lines"
+      ],
+      [
+        0,
+        "moveShare takes its share of the line's discounts"
+      ]
+    ],
+    "app/test/service-exchange-cards.test.mjs": [
+      [
+        0,
+        "two cards, laid out as New order lays out its lines"
+      ],
+      [
+        0,
+        "what comes back is its share of the line"
+      ],
+      [
+        0,
+        "the store’s promotion is shown, not a field"
+      ],
+      [
+        0,
+        "the store gave no tax"
+      ],
+      [
+        0,
+        "a cart the store taxed keeps its tax, on its lines and in its totals"
+      ],
+      [
+        0,
+        "a lower price is refused, a higher one is sent"
+      ],
+      [
+        0,
+        "the arrival estimate is for these replacements, until they change"
+      ],
+      [
+        0,
+        "a quantity changed after a typed price needs pricing again, which clears it"
+      ],
+      [
+        0,
+        "the money says what the changes come to"
+      ],
+      [
+        0,
+        "what’s left over shrinks by the raise, and no card is asked before Submit"
+      ],
+      [
+        0,
+        "a raise owed with no way to take a card is blocked"
+      ],
+      [
+        0,
+        "the card at placing is for the store’s prices only"
+      ],
+      [
+        0,
+        "Coming back’s total is Order Management’s once previewed, and about again once a price is typed"
+      ],
+      [
+        0,
+        "a typed figure that isn’t an amount, or a tax below the store’s, is refused"
+      ],
+      [
+        0,
+        "the ✕ on a replacement hands focus on to one that stays"
+      ]
+    ],
+    "app/test/service-exchange-figures.test.mjs": [
+      [
+        0,
+        "comingBack: a part of a line takes its share of discount and tax"
+      ],
+      [
+        0,
+        "comingBack: nothing picked is zero; a fraction rate reads as a percent"
+      ],
+      [
+        0,
+        "comingBack: a bundle comes back whole"
+      ],
+      [
+        0,
+        "goingOut: the store's own figures"
+      ],
+      [
+        0,
+        "a raised price keeps the store's discount and its tax follows"
+      ],
+      [
+        0,
+        "a typed tax stands as typed"
+      ],
+      [
+        0,
+        "an untaxed cart: a raised price adds no tax; a typed tax is the raise"
+      ],
+      [
+        0,
+        "typed amounts are in cents, as the gate takes them"
+      ],
+      [
+        0,
+        "lowered names the first figure typed below the store's"
+      ],
+      [
+        0,
+        "a bundle's part of the same product is not the row's line"
+      ],
+      [
+        0,
+        "no breakdown: unpriced rows and zero sums"
+      ],
+      [
+        0,
+        "freshBreakdown only while the cart is for these replacements"
+      ]
+    ],
+    "app/test/service-exchange-pay.test.mjs": [
+      [
+        0,
+        "an exchange that costs more asks for the card before Submit and places the exchange with it"
+      ],
+      [
+        0,
+        "a declined card keeps the replacements’ cart and clears the card"
+      ],
+      [
+        0,
+        "with no way to take a card it’s still blocked, and says why"
+      ],
+      [
+        0,
+        "a raise that leaves money owed is taken after, exactly that, on the exchange order"
+      ],
+      [
+        0,
+        "a declined card for it offers another card and Later, not Undo"
+      ],
+      [
+        0,
+        "Later, after a declined card for it, says the exchange order stays short, never to take its missing"
+      ]
+    ],
+    "app/test/service-exchange-raise.test.mjs": [
+      [
+        0,
+        "right after it’s placed, the raise goes on the exchange order"
+      ],
+      [
+        0,
+        "the raise names the exchange order by the Id it was placed with"
+      ],
+      [
+        0,
+        "the warehouse has it: said as that, nothing sent"
+      ],
+      [
+        0,
+        "Order Management refusing it is said the same way"
+      ],
+      [
+        0,
+        "a raise that doesn’t land lets the rounding step run"
+      ],
+      [
+        0,
+        "a raise that lands takes no rounding off on its own"
+      ],
+      [
+        0,
+        "the exchange stands whatever happens"
+      ],
+      [
+        0,
+        "a gate refusal of the raise is said in its words, and doesn’t show the sign-in screen"
+      ],
+      [
+        0,
+        "a raise with no answer may or may not be on, and the rounding step doesn’t run"
+      ],
+      [
+        0,
+        "a typed tax with no tax line on the exchange order is one new tax line"
+      ],
+      [
+        0,
+        "the raise moves only the line’s own tax lines, at its own quantity; a line not there or at a warehouse sends nothing"
+      ],
+      [
+        0,
+        "a discount’s tax line with no adjustmentId stays as it is"
+      ],
+      [
+        0,
+        "a failure that ends in a period reads cleanly in the result"
+      ]
+    ],
+    "app/test/service-handoff.test.mjs": [
+      [
+        0,
+        "inside Salesforce New order hands off, and Exchange in a B2C Commerce store; nothing does outside it"
+      ]
+    ],
+    "app/test/service-modules.test.mjs": [
+      [
+        0,
+        "every OM Service Console module parses"
+      ]
+    ],
+    "app/test/service-money-demo.test.mjs": [
+      [
+        0,
+        "a shipped order offers Give a credit; it previews the spread, and submits to a credit memo and a split"
+      ],
+      [
+        0,
+        "Finish a refund lists a memo that wasn’t refunded, and refunds it to the chosen card"
+      ],
+      [
+        0,
+        "a memo refunded from its own page is finished too, and a credit on it says so"
+      ],
+      [
+        0,
+        "an order with nothing shipped doesn’t offer Give a credit, and says why"
+      ],
+      [
+        0,
+        "every refunding action takes where: credits only with a credit memo, refunds to the chosen card, exchange refuses it"
+      ],
+      [
+        0,
+        "the demo never refunds more than was captured: what a payment can’t take stays on the credit memo"
+      ],
+      [
+        0,
+        "Give a credit leaves out lines with anything left to ship"
+      ],
+      [
+        0,
+        "a refund never asks a card for more than it can take, with its cap or without, so core never refuses it"
+      ],
+      [
+        0,
+        "a memo with nothing left is refused, and a credit that takes it all sends no refund"
+      ],
+      [
+        0,
+        "the sample orders include one short, one charged too much, one with a memo and one not collected"
+      ],
+      [
+        0,
+        "an edit that raises the total leaves its hold where it was, so the difference is missing"
+      ],
+      [
+        0,
+        "the sample org takes the payment on the short order and declines 4000 0000 0000 0002"
+      ],
+      [
+        0,
+        "the sample order charged too much finishes as a direct refund"
+      ]
+    ],
+    "app/test/service-money-flags.test.mjs": [
+      [
+        0,
+        "a short order’s page leads its right column with Money: what’s missing, and Take the payment"
+      ],
+      [
+        0,
+        "charged too much and an open memo read as Refund needed, with Finish a refund"
+      ],
+      [
+        0,
+        "not collected links to its invoice’s Collect the balance"
+      ],
+      [
+        0,
+        "a refund on its way has no button"
+      ],
+      [
+        0,
+        "a short order whose store can’t take a card says to pay through the store, with no button"
+      ],
+      [
+        0,
+        "the customer’s list tags short and owed orders and nothing else"
+      ],
+      [
+        0,
+        "the Details tab counts money"
+      ],
+      [
+        0,
+        "What they paid shows paid, held and still owed"
+      ],
+      [
+        0,
+        "a failed money read says so and draws no flags"
+      ],
+      [
+        0,
+        "after Finish a refund sends what was charged too much, the order shows it on its way, with no button"
+      ]
+    ],
+    "app/test/service-money.test.mjs": [
+      [
+        0,
+        "destinations leave out summaries with nothing refundable"
+      ],
+      [
+        0,
+        "whereRequest is null for the default"
+      ],
+      [
+        0,
+        "whereMissing refuses more than a summary can take"
+      ],
+      [
+        0,
+        "whereMissing refuses a credit where there’s no credit memo"
+      ],
+      [
+        0,
+        "whereMissing refuses amounts that don’t add up"
+      ],
+      [
+        0,
+        "a credit’s store credit is before tax, as its amount is: at most the credit, and with tax in the sum"
+      ],
+      [
+        0,
+        "moneyLines with no payment summary says so and offers no choice"
+      ],
+      [
+        0,
+        "moneyLines splits a lower total into refund and released hold"
+      ],
+      [
+        0,
+        "moneyLines says how much more is needed when the total goes up"
+      ],
+      [
+        0,
+        "a split stays within each card: a refund and a credit on one summary together are capped"
+      ],
+      [
+        0,
+        "the block never says more goes back than a card can take"
+      ],
+      [
+        0,
+        "a payment captured past its authorization holds nothing back for another"
+      ],
+      [
+        0,
+        "a result never shows store credit as refunded: what the change moved, less the credit, and nothing when it can’t be known"
+      ],
+      [
+        0,
+        "Give a credit stops when, with tax, the customer would get more than they’ve paid and not had back"
+      ],
+      [
+        0,
+        "Finish a refund says it’s finished only when the credit and the refund both went"
+      ],
+      [
+        0,
+        "the block shows a discount’s excess beside its credit memo going back, never as credit"
+      ],
+      [
+        0,
+        "a split can’t put the excess on as credit, and the amounts are checked against all of it"
+      ],
+      [
+        0,
+        "a result counts the excess it refunded beside the memo"
+      ],
+      [
+        0,
+        "a refund that didn’t start says where to finish it, by what it was for"
+      ],
+      [
+        0,
+        "Give a credit offers only lines with nothing left to ship"
+      ],
+      [
+        0,
+        "Cancel fulfillment order chooses where its money goes, from Cancel here’s estimate"
+      ],
+      [
+        0,
+        "the settle panel offers charged too much after the memos"
+      ]
+    ],
+    "app/test/service-new-customer-demo.test.mjs": [
+      [
+        0,
+        "the form offers both kinds"
+      ],
+      [
+        0,
+        "a business named like Northwind Outfitters gets the org rule’s alert"
+      ],
+      [
+        0,
+        "a business contact with a sample customer’s email is blocked by the pretend contact rule"
+      ],
+      [
+        0,
+        "a new person is checked by the app against sample emails and phones"
+      ],
+      [
+        0,
+        "submit without confirm is refused, and bad input before anything is created"
+      ],
+      [
+        0,
+        "a save the org’s rule refuses comes back with the match, and Create anyway saves past an alert"
+      ],
+      [
+        0,
+        "a created customer is found by email and their page loads with no orders"
+      ]
+    ],
+    "app/test/service-new-customer-form.test.mjs": [
+      [
+        0,
+        "a block shows as a block even when its match can’t be read"
+      ],
+      [
+        0,
+        "a save refused for matches the check can’t show keeps the refusal on screen"
+      ],
+      [
+        0,
+        "typed details come back only from a match of the check they were typed for, and not once that customer is opened"
+      ],
+      [
+        0,
+        "the create links are off while a search runs, so a stale result can’t open the form over the new one"
+      ],
+      [
+        0,
+        "the create links are off as soon as the search is changed, before the new search starts"
+      ]
+    ],
+    "app/test/service-oobo-link.test.mjs": [
+      [
+        0,
+        "leaving drops a cart with no link, and keeps one with a link or one being made"
+      ],
+      [
+        0,
+        "New order: the Pay Now link is made, shown, disabled, made again, paid, and the screen starts over"
+      ],
+      [
+        0,
+        "while the link is being made, the order is locked: changing the store sends no discard, and the link is for the cart kept"
+      ],
+      [
+        0,
+        "a link made but its answer lost: leaving before the page knows keeps the cart"
+      ],
+      [
+        0,
+        "a link made but its answer lost: the customer’s links show it, and the page takes it up"
+      ],
+      [
+        0,
+        "no answer and no link on the cart yet: the order stays held, says so, and leaving or starting over keeps the cart"
+      ],
+      [
+        0,
+        "no answer, an empty read, then the create commits: the page takes the link up"
+      ],
+      [
+        0,
+        "a 502 to the create is no answer: the order stays held, and the link is taken up"
+      ]
+    ],
+    "app/test/service-oobo.test.mjs": [
+      [
+        0,
+        "a new cart or address keeps the delivery method the agent chose, when the store still offers it"
+      ],
+      [
+        0,
+        "while the store re-prices, the last totals stay on screen, marked as updating, instead of blinking out"
+      ],
+      [
+        0,
+        "a new order is offered only in stores that can take it: a Lightning store’s site must be live"
+      ],
+      [
+        0,
+        "a B2C Commerce store is offered when it took an order in the last 12 months, or it’s where this customer last ordered"
+      ],
+      [
+        0,
+        "a delivery estimate reads as when it arrives, when and where it ships from, and each shipment when it splits"
+      ],
+      [
+        0,
+        "a store cart that doesn’t hold what the agent entered is called out: another quantity, or a product they didn’t add"
+      ],
+      [
+        0,
+        "the order’s totals read top to bottom and add up: list price, savings, products, each promotion, shipping and its promotions, tax, total"
+      ],
+      [
+        0,
+        "a line’s promotions are rows of their own: its own first, then its share of each promotion on the order, with how big a part it got"
+      ],
+      [
+        0,
+        "each promotion on the order says which lines it reached"
+      ],
+      [
+        0,
+        "under the lines, the order reads as a receipt: products, item promotions, shipping, tax at its rate, total"
+      ],
+      [
+        0,
+        "what the customer saves counts the list-price saving and every promotion, and how many promotions there are counts each once"
+      ],
+      [
+        0,
+        "a product Salesforce has no product for says why it can’t be added, and its options lead only to variants that can"
+      ]
+    ],
+    "app/test/service-panels-render.test.mjs": [
+      [
+        0,
+        "each open action draws, before and after a quantity is typed in"
+      ]
+    ],
+    "app/test/service-pay.test.mjs": [
+      [
+        0,
+        "Take the payment is on the money bar of the short order and off on the others"
+      ],
+      [
+        0,
+        "its request takes exactly what’s missing, on the card picked"
+      ],
+      [
+        0,
+        "a new card’s empty fields keep Preview off"
+      ],
+      [
+        0,
+        "a declined card keeps the panel open, clears the number and CVV, and says why"
+      ],
+      [
+        0,
+        "Submit clears the card from the form"
+      ],
+      [
+        0,
+        "its first step is what’s owed, and the card is chosen in the next"
+      ],
+      [
+        0,
+        "each card choice keeps its focus when the panel redraws"
+      ],
+      [
+        0,
+        "the card fields don’t ask the browser to fill in or save a card"
+      ],
+      [
+        0,
+        "a payment whose outcome the gate couldn’t tell is unsure, so it isn’t offered again"
+      ]
+    ],
+    "app/test/service-paylink-demo.test.mjs": [
+      [
+        0,
+        "two stores offer Pay Now links, and the B2B store, with no gateway, does not"
+      ],
+      [
+        0,
+        "a link is made for the cart, can’t be doubled, and is disabled"
+      ],
+      [
+        0,
+        "the customer pays on the stand-in page and the order is placed"
+      ],
+      [
+        0,
+        "a customer has past links to show: paid, expired and disabled"
+      ]
+    ],
+    "app/test/service-paylink-pages.test.mjs": [
+      [
+        0,
+        "the customer page lists their links, newest first, with no address"
+      ],
+      [
+        0,
+        "the stand-in page waits on an active link and pays it"
+      ]
+    ],
+    "app/test/service-pricing-progress.test.mjs": [
+      [
+        0,
+        "a copied order brought to new quantities goes cart, items, price; one left as it is goes cart alone"
+      ],
+      [
+        0,
+        "a cart built from the lines holds the quantities from the start: cart, then price"
+      ],
+      [
+        0,
+        "the card names the store, ticks what’s done and marks the step under way"
+      ],
+      [
+        0,
+        "while it prices, the button stays enabled and keyed, says so, and a click does nothing"
+      ]
+    ],
+    "app/test/service-product-focus.test.mjs": [
+      [
+        0,
+        "Edit: a hit added in an order’s card hands focus to its new row’s quantity, and one already added to that row"
+      ],
+      [
+        0,
+        "Edit: a hit added in a new ship-to’s card hands focus to its new row’s quantity"
+      ],
+      [
+        0,
+        "Edit: Add more on a line a warehouse has hands focus to the new row’s quantity"
+      ],
+      [
+        0,
+        "Edit, in a B2C Commerce store: a hit whose products are being made keeps focus, then hands it to the new row"
+      ],
+      [
+        0,
+        "Swap: a hit added as the replacement hands focus back to the search"
+      ],
+      [
+        0,
+        "New order: a hit added hands focus to its line’s quantity, a new line or the one it’s already on"
+      ],
+      [
+        0,
+        "Exchange: a hit added as a replacement hands focus to its row’s quantity"
+      ]
+    ],
+    "app/test/service-product-search.test.mjs": [
+      [
+        0,
+        "the search is the order’s store as its customer, even when the order has a price book; without a web store, its price book"
+      ],
+      [
+        0,
+        "Edit adds a variation from the store’s search, keeps its size dropdown, and sends the variant’s own name and price"
+      ],
+      [
+        0,
+        "a product the store won’t sell the customer is shown, greyed, with the store’s reason"
+      ],
+      [
+        0,
+        "Swap’s replacement is a variant the agent picks on its row; the price to keep stays the swapped item’s"
+      ]
+    ],
+    "app/test/service-products-demo.test.mjs": [
+      [
+        0,
+        "a B2C Commerce store sells a family Salesforce has no products for, with stock by SKU, that a click can make products for"
+      ],
+      [
+        0,
+        "the click makes a product for every size, once, and the search then finds them"
+      ],
+      [
+        0,
+        "only a B2C Commerce store’s products are made, and only with a click’s confirm"
+      ],
+      [
+        0,
+        "in a search, a product with no Salesforce product looks like one that has one"
+      ]
+    ],
+    "app/test/service-queue.test.mjs": [
+      [
+        0,
+        "groups exceptions by order and category, counts from the aggregate, newest row wins"
+      ],
+      [
+        0,
+        "Automated Process and queue owners are not people"
+      ],
+      [
+        0,
+        "cases carry their order and the exceptions linked to them"
+      ],
+      [
+        0,
+        "sorts by priority, then newest; a group with no sample row keeps its aggregate priority and an unknown owner"
+      ],
+      [
+        0,
+        "priority comes from the aggregate: rows per priority merge into one group (sum, max date, highest priority)"
+      ],
+      [
+        0,
+        "a group with unknown priority ranks as Low and sorts by date within that bucket"
+      ],
+      [
+        0,
+        "one huge category cannot starve other groups of priority (more than 300 groups)"
+      ],
+      [
+        0,
+        "range: all reads the last 12 months, known keys apply theirs, anything else falls back to 90d"
+      ],
+      [
+        0,
+        "without ProcessException the queue is cases only and never queries exceptions"
+      ],
+      [
+        0,
+        "ProcessException without CaseId: no CaseId filter, no linked query"
+      ],
+      [
+        0,
+        "a failing section is reported and the other still shows"
+      ],
+      [
+        0,
+        "hitting a LIMIT sets truncated"
+      ],
+      [
+        0,
+        "only GET queries and describes are issued"
+      ]
+    ],
+    "app/test/service-reasons.test.mjs": [
+      [
+        0,
+        "Cancel, Adjust, Edit and Return each show their own reasons"
+      ]
+    ],
+    "app/test/service-record-demo.test.mjs": [
+      [
+        0,
+        "every record the sample pages link to opens, and every allowed kind of record is among them"
+      ],
+      [
+        0,
+        "each sample record has fields, and each kind that has related lists has rows in at least one"
+      ],
+      [
+        0,
+        "the sample answers have the shape the real read does, so the page cannot tell them apart"
+      ],
+      [
+        0,
+        "a fulfilled order reaches its fulfillment order, shipment, payment and invoice, and a drill goes one level further"
+      ],
+      [
+        0,
+        "only listed objects and real Ids open; an Id that belongs to nothing is 404"
+      ],
+      [
+        0,
+        "an adjustment made after shipping makes a credit memo the page can open"
+      ],
+      [
+        0,
+        "a payment credit made with Give a credit opens from the order, and links to its payment summary and credit memo"
+      ]
+    ],
+    "app/test/service-record.test.mjs": [
+      [
+        0,
+        "a shipment: key fields, the order and fulfillment order it belongs to, and its items"
+      ],
+      [
+        0,
+        "a fulfillment order lists its lines, its shipments and its exceptions, each openable"
+      ],
+      [
+        0,
+        "an order lists the records around it: fulfillment, shipments, returns, payments, invoices, credit memos"
+      ],
+      [
+        0,
+        "payments: a payment points at its authorization and payment summary, and lists the invoices and refunds it was applied to"
+      ],
+      [
+        0,
+        "invoices and credit memos link back to the order and list their lines"
+      ],
+      [
+        0,
+        "an exception attached to a record opens it when the type is one the app shows, and names it when not"
+      ],
+      [
+        0,
+        "a case reaches its order through whichever lookup the org has"
+      ],
+      [
+        0,
+        "an order item lists where it went: fulfillment, shipments, returns, changes"
+      ],
+      [
+        0,
+        "a customer lists their orders, cases, returns, fulfillment, shipments, payments, refunds, invoices and credit memos"
+      ],
+      [
+        0,
+        "more rows than fit are cut and flagged"
+      ],
+      [
+        0,
+        "only listed objects open, and only with a real Id: anything else is 400 before a query runs"
+      ],
+      [
+        0,
+        "the page shows the same objects the route allows"
+      ],
+      [
+        0,
+        "a record the id points at but the org does not have is 404, and a wrong-object Id finds nothing"
+      ],
+      [
+        0,
+        "an org without Shipments, Invoices or payments still opens an order and leaves those lists out"
+      ],
+      [
+        0,
+        "a fulfillment order opens without Shipments, and without Invoice or Location on it"
+      ],
+      [
+        0,
+        "a shipment that is not tied to an order directly is found through its fulfillment order"
+      ],
+      [
+        0,
+        "one related list failing shows its error and leaves the rest alone"
+      ],
+      [
+        0,
+        "a record whose order cannot be read still opens, without a breadcrumb order"
+      ],
+      [
+        0,
+        "every field goes through pick(): a field the org lacks is never selected"
+      ],
+      [
+        0,
+        "no query names a field twice (Salesforce refuses it), whichever page the field is shared across"
+      ],
+      [
+        0,
+        "reading a record sends only GETs: no POST, no DML"
+      ]
+    ],
+    "app/test/service-reprice.test.mjs": [
+      [
+        0,
+        "a B2C Commerce order is priced in a cart built from its lines, at the quantities asked for"
+      ],
+      [
+        0,
+        "a cart built from the lines goes through the store’s pricing run, which is what taxes it"
+      ],
+      [
+        0,
+        "each price carries the store’s promotions and tax on its item, shared out as the price is"
+      ],
+      [
+        0,
+        "a basket that comes back holding more than was added gives no price for that line"
+      ],
+      [
+        0,
+        "a Lightning order is copied into a cart, brought to the new quantities, and the added product priced there"
+      ],
+      [
+        0,
+        "a Lightning store that won’t copy the order prices a cart built from its lines instead"
+      ],
+      [
+        0,
+        "any other refusal to copy the order is the agent’s to see"
+      ],
+      [
+        0,
+        "a taxed cart gives each line the store’s tax, and an item it didn’t tax $0; one item shared out shares its tax"
+      ],
+      [
+        0,
+        "Reprice in store asks again by itself after a change"
+      ],
+      [
+        0,
+        "one ship-to: one cart, checked out at its address, then deleted"
+      ],
+      [
+        0,
+        "while it’s asking again, the old store prices aren’t shown"
+      ],
+      [
+        0,
+        "Reprice again asks the store about everything again, now"
+      ],
+      [
+        0,
+        "a panel closed while the order is priced leaves no cart"
+      ],
+      [
+        0,
+        "a change while the order is priced drops that answer and prices it again"
+      ]
+    ],
+    "app/test/service-returns-demo.test.mjs": [
+      [
+        0,
+        "a shipped order offers returns, a return order and an exchange, and a return refunds it now"
+      ],
+      [
+        0,
+        "a return order holds what it expects until it’s received; receiving refunds what was accepted"
+      ],
+      [
+        0,
+        "an exchange refuses replacements that cost more, then places a return order and an exchange order from the cart"
+      ],
+      [
+        0,
+        "an exchange order is paid by its hold and its return, as Order Management pays one: nothing is missing, nothing is offered"
+      ],
+      [
+        0,
+        "at a warehouse: cancel there, move elsewhere; where routing didn’t: fulfil; once shipped: reship at no charge"
+      ],
+      [
+        0,
+        "Mark fulfilled: the panel’s request closes a warehouse’s fulfillment order with its shipment, and the order shows both"
+      ],
+      [
+        0,
+        "Agentforce fills in Mark fulfilled with what the carrier gave, nothing else, and leaves what isn’t right to the person"
+      ],
+      [
+        0,
+        "a swap is one change order on an order that hasn’t shipped: the line down, the replacement added"
+      ],
+      [
+        0,
+        "an exchange a few cents over has the cents taken off the exchange order afterwards, through Adjust"
+      ],
+      [
+        0,
+        "part of an order sent to a second ship-to brings its own delivery charge"
+      ],
+      [
+        0,
+        "an exchange’s raise goes on its exchange order, and what it leaves owed is held there"
+      ],
+      [
+        0,
+        "the sample org refuses what the gate refuses"
+      ],
+      [
+        0,
+        "the sample org refuses an exchange whose raise isn’t what its changes add"
+      ],
+      [
+        0,
+        "a paid exchange is held only to what its preview told"
+      ],
+      [
+        0,
+        "a new card is checked before anything else"
+      ],
+      [
+        0,
+        "a raise is refused when it takes something off, and its payment when it isn’t this customer’s"
+      ],
+      [
+        0,
+        "each agreed change goes with one line, two of the same quantity too"
+      ],
+      [
+        0,
+        "the raise’s payment takes a card on either order, and no other"
+      ]
+    ],
+    "app/test/service-search-stock.test.mjs": [
+      [
+        0,
+        "Edit’s search shows stock beside each hit"
+      ],
+      [
+        0,
+        "stock is asked once per SKU and never holds up the results"
+      ],
+      [
+        0,
+        "a failed stock read keeps the results"
+      ],
+      [
+        0,
+        "an answer that comes too late leaves its SKUs to be asked again"
+      ]
+    ],
+    "app/test/service-search.test.mjs": [
+      [
+        0,
+        "fewer than 2 real characters returns [] without calling the org"
+      ],
+      [
+        0,
+        "quotes, % and _ are escaped inside LIKE"
+      ],
+      [
+        0,
+        "an order-number prefix hit ranks first and carries the order id"
+      ],
+      [
+        0,
+        "one row per account; exact email outranks partial; blanks filled from contacts"
+      ],
+      [
+        0,
+        "a missing Contact object means no Contact query"
+      ],
+      [
+        0,
+        "input is capped at 80 characters"
+      ]
+    ],
+    "app/test/service-ship-checkout.test.mjs": [
+      [
+        0,
+        "New order’s checkout steps live here now, and New order still offers keptMethod"
+      ],
+      [
+        0,
+        "a ship-to’s checkout says its methods, fees, rates and arrival, and its cart is gone"
+      ],
+      [
+        0,
+        "a wanted method goes by its Id first: a checkout that names it otherwise still takes it; by name only where no Id matches"
+      ],
+      [
+        0,
+        "Oregon: methods and fees, no tax"
+      ],
+      [
+        0,
+        "outside the US: no method, and the store’s own words"
+      ],
+      [
+        0,
+        "given a cart, it checks that one out and builds none"
+      ],
+      [
+        0,
+        "a B2C Commerce store’s checkout carries the customer’s contact"
+      ],
+      [
+        0,
+        "without API access inside Salesforce it says so"
+      ],
+      [
+        0,
+        "a panel closed while its cart is out deletes it and writes nothing"
+      ],
+      [
+        0,
+        "a panel that lets go of its cart while it stays open (a fill, a submit, Keep prices) gets no answer from it"
+      ],
+      [
+        0,
+        "one cart at a time: the next cart is built only once the last one’s delete has answered"
+      ],
+      [
+        0,
+        "a product the store won’t put in the cart is named, and nothing is quoted without it"
+      ],
+      [
+        0,
+        "a panel’s carts: held while they’re out, dropped once read, and all of them when it closes"
+      ],
+      [
+        0,
+        "askLater runs once after the changes stop, and again for a change during a run"
+      ],
+      [
+        0,
+        "a run that throws is said on the panel, leaves no unhandled rejection, and what’s queued still runs"
+      ]
+    ],
+    "app/test/service-signin.test.mjs": [
+      [
+        0,
+        "the service page signs in with the console page as its callback, on Pages and on localhost"
+      ]
+    ],
+    "app/test/service-store-tax.test.mjs": [
+      [
+        0,
+        "a line’s tax lines are brought to the store’s tax, shared by their amounts; a line with none gets one"
+      ],
+      [
+        0,
+        "Edit repriced in the store puts the store’s tax on each line, and on the product it adds"
+      ],
+      [
+        0,
+        "an untaxed cart: each line’s tax follows its own rate, and the note says so"
+      ],
+      [
+        0,
+        "two ship-tos: each line taxed at its own ship-to’s rate, one cart at a time"
+      ],
+      [
+        0,
+        "an existing ship-to’s charge takes the store’s fee for its method"
+      ],
+      [
+        0,
+        "an order’s own ship-to says what its checkout is doing, and Preview agrees"
+      ],
+      [
+        0,
+        "a ship-to whose method the store doesn’t offer keeps it until another is picked"
+      ],
+      [
+        0,
+        "a ship-to with no method of its own shows none chosen under Reprice, and sends none"
+      ],
+      [
+        0,
+        "Ask again on an order’s own ship-to keeps focus there once the store answers"
+      ],
+      [
+        0,
+        "an order’s own ship-to’s charge is taxed at the store’s rate for it at the new address"
+      ],
+      [
+        0,
+        "Swap at the store’s price takes the store’s tax for the replacement; what stays of the item keeps its share"
+      ]
+    ],
+    "app/test/service-swap-tax.test.mjs": [
+      [
+        0,
+        "at the order’s price, the item’s discount moves to the replacement and its tax carries at its rate"
+      ],
+      [
+        0,
+        "at the store’s price, the replacement takes the store’s promotions and tax, each in line with it"
+      ],
+      [
+        0,
+        "a typed discount and tax go as typed, and pricing it again takes the store’s back"
+      ],
+      [
+        0,
+        "each row shows its price, discounts, tax and total, and the replacement’s two can be typed over"
+      ],
+      [
+        0,
+        "the swapped item’s tax shows its rate, and several tax lines open into a row each; the replacement shows the rate it follows"
+      ],
+      [
+        0,
+        "a replacement taxed by the store shows the rate its tax comes to"
+      ],
+      [
+        0,
+        "Swap at the store’s price takes its tax from the checkout"
+      ],
+      [
+        0,
+        "at a ship-to with two rates it sends two tax lines"
+      ],
+      [
+        0,
+        "an untaxed checkout leaves the tax at the item’s rate"
+      ],
+      [
+        0,
+        "a B2C Commerce cart, taxed by its pricing, gets no checkout"
+      ],
+      [
+        0,
+        "a failed checkout leaves the tax at the item’s rate, says why, and the cart is deleted once"
+      ],
+      [
+        0,
+        "a ship-to with no street skips the checkout, says so, and the cart is deleted once"
+      ],
+      [
+        0,
+        "pricing again after a checkout deletes no cart twice"
+      ],
+      [
+        0,
+        "a typed tax over the checkout’s one rate goes without that rate"
+      ]
+    ],
+    "app/test/service-tracker.test.mjs": [
+      [
+        0,
+        "a split order: one box delivered, one in transit, reads as in transit, not stuck"
+      ],
+      [
+        0,
+        "an order stuck at Approved whose fulfillment orders all closed is not in flight"
+      ],
+      [
+        0,
+        "an open exception or an open case keeps a finished order in flight"
+      ],
+      [
+        0,
+        "lines no warehouse has yet are a Placed package; cancelled fulfillment orders are not packages"
+      ],
+      [
+        0,
+        "a new order with nothing loaded about its lines is one Placed package"
+      ],
+      [
+        0,
+        "late falls back to the delivery group estimate, and counts whole days"
+      ],
+      [
+        0,
+        "the tracker leads with a problem, then late, then a case, then the newest in flight, then the newest"
+      ],
+      [
+        0,
+        "an exception reads its Description when Message is a template or a pointer"
+      ],
+      [
+        0,
+        "three or more open cases alike fold into one row; fewer stay"
+      ],
+      [
+        0,
+        "tracking links: the org’s own, else the carrier’s page, else none"
+      ],
+      [
+        0,
+        "About: how spending has gone, where they order, how they get in touch"
+      ],
+      [
+        0,
+        "an order line shows its own discounts and taxes, then its total with tax"
+      ],
+      [
+        0,
+        "payment records sit under the payment summary they belong to; the rest follow"
+      ],
+      [
+        0,
+        "the customer read names what went in each box, and carries exception descriptions and estimates"
+      ],
+      [
+        0,
+        "an org without ShipmentItem or the new fields still answers, with items left null"
+      ]
+    ],
+    "app/test/service-ui/service-paynow-link.test.mjs": [
+      [
+        0,
+        "a Pay Now link is made on New order, paid by the customer, and listed on their page"
+      ]
+    ],
+    "app/test/service-ui/service-reasons.test.mjs": [
+      [
+        0,
+        "cancel offers its own change reasons"
+      ],
+      [
+        0,
+        "edit offers its own change reasons"
+      ],
+      [
+        0,
+        "adjust offers its own change reasons"
+      ],
+      [
+        0,
+        "return offers its own change reasons"
+      ]
+    ],
+    "app/test/service-undo.test.mjs": [
+      [
+        0,
+        "undo puts changed lines back and takes added lines to 0"
+      ],
+      [
+        0,
+        "undo puts a ship-to’s address and method back"
+      ],
+      [
+        0,
+        "undo takes a new discount and a new tax line to 0, and puts changed ones back"
+      ],
+      [
+        0,
+        "undo is off when a line it needs has left Ordered"
+      ],
+      [
+        0,
+        "after an edit that leaves money owed, the result asks for the payment; Later closes it; a decline offers Undo"
+      ],
+      [
+        0,
+        "after the sample edit, what’s missing is what its preview said the customer owes"
+      ],
+      [
+        0,
+        "undoing the sample edit puts the order’s total back"
+      ],
+      [
+        0,
+        "an order already short before the change is asked for all of it, and the step says what the order is short"
+      ],
+      [
+        0,
+        "a swap that costs more asks for the payment the same way"
+      ],
+      [
+        0,
+        "after the payment is taken, or left for later, the card number is nowhere on the page"
+      ]
+    ],
     "app/test/sf-conn.test.mjs": [
       [
         0,
@@ -3028,6 +7112,22 @@
       [
         0,
         "a 409 alone is not a sign-in failure; an expired sign-in and a blocked org’s refusal are"
+      ],
+      [
+        0,
+        "another hold while one from the last minutes is on no order is refused in its own words in every mode, and the sign-in screen stays shut"
+      ],
+      [
+        0,
+        "a second refund of what was charged too much while the first is on its way is refused in its own words in every mode, and the sign-in screen stays shut"
+      ],
+      [
+        0,
+        "on the pay panel: the refused hold shows in its own words; a blocked org shows the sign-in screen"
+      ],
+      [
+        0,
+        "locally, an alias that points at a blocked org is refused with the mark, and both pages show the sign-in screen"
       ],
       [
         0,
@@ -3082,6 +7182,28 @@
       [
         0,
         "no read spells out its own fulfillment order status list"
+      ],
+      [
+        0,
+        "the read model (om-core.js and its om-core-*.js areas) holds no status list of its own for open"
+      ]
+    ],
+    "app/test/submit-rule.test.mjs": [
+      [
+        0,
+        "a preview counts only for the inputs it was made for"
+      ],
+      [
+        0,
+        "Submit needs a fresh preview, the tick, and nothing in flight"
+      ],
+      [
+        0,
+        "the submit is the preview with its submit operation and confirm: true"
+      ],
+      [
+        0,
+        "the order page and the record pages send through the shared runner, not a copy of the rule"
       ]
     ],
     "app/test/themes.test.mjs": [
@@ -3139,7 +7261,15 @@
       ],
       [
         0,
+        "service: links tokens.css and keeps no colours or theme blocks of its own"
+      ],
+      [
+        0,
         "console: every var() in the stylesheet is declared"
+      ],
+      [
+        0,
+        "service: every var() in the stylesheet is declared"
       ],
       [
         0,
@@ -3148,6 +7278,10 @@
       [
         0,
         "console: spacing, type, radii, motion and tints use the tokens"
+      ],
+      [
+        0,
+        "service: spacing, type, radii, motion and tints use the tokens"
       ],
       [
         0,
@@ -3203,7 +7337,7 @@
       ],
       [
         0,
-        "the console page takes its mode from om-mode.js, where the in-org mode is the Salesforce app domain (mode.test.mjs)"
+        "both pages take their mode from om-mode.js, where the in-org mode is the Salesforce app domain (mode.test.mjs)"
       ],
       [
         0,
@@ -3211,11 +7345,19 @@
       ],
       [
         0,
-        "the console never loads the write layer"
+        "OM Service Console: no inline scripts or handlers, no innerHTML, and the bundle flattens its parent imports"
       ],
       [
         0,
-        "the design tokens are versioned like the scripts"
+        "the console never loads the write layer: only the service page turns actions on"
+      ],
+      [
+        0,
+        "OM Service Console: every module the in-org bundle imports is in the bundle (it is flat, so a missing shared file breaks the page)"
+      ],
+      [
+        0,
+        "the design tokens: versioned like the scripts, flattened for OM Service Console, and shipped in its bundle"
       ]
     ]
   },

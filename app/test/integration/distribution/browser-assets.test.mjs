@@ -47,7 +47,7 @@ test('legacy and canonical browser URLs share the running page state', { skip },
     assert.doesNotMatch(await page.locator('body').innerText(), /\bSOM\b|Command Center/);
   } finally { await context.close(); await browser.close(); server.stop(); }
 });
-test('the hosted console resolves all modules under a subpath and use the canonical configuration', { skip }, async () => {
+test('both hosted apps resolve all modules under a subpath and use the canonical configuration', { skip }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-hosted-')), site = path.join(dir, 'site');
   execFileSync(process.execPath, [path.join(ROOT, 'app/tools/shared/static-site.mjs'), site]);
   fs.writeFileSync(path.join(site, 'shared/transport/om-config.js'), 'export const CONFIG = {clientId:"fixture",domain:"https://fixture.my.salesforce.com",blocked:[]};');
@@ -59,7 +59,7 @@ test('the hosted console resolves all modules under a subpath and use the canoni
     const file = path.resolve(site, name);
     if (!file.startsWith(site + path.sep)) { res.writeHead(404); return res.end(); }
     try {
-      const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webp': 'image/webp' };
+      const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2' };
       const body = fs.readFileSync(file);
       res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' }); res.end(body);
     } catch { res.writeHead(404); res.end(); }
@@ -78,6 +78,34 @@ test('the hosted console resolves all modules under a subpath and use the canoni
     assert.match(await page.title(), /^Salesforce Order Management Operations Console$/);
     assert.doesNotMatch(await page.locator('body').innerText(), /\bSOM\b|Command Center/);
     assert.equal(await page.evaluate(async () => (await import(new URL('om-config.js', document.baseURI).href)).CONFIG.clientId), 'fixture');
+    await page.goto(base + 'service/?demo=1');
+    await page.clock.runFor(1200);
+    assert.ok(await until(page, '#q, #fq', 15000));
+    assert.equal(await page.locator('#app .brand b').innerText(), 'OM Service Console');
+    assert.match(await page.title(), /OM Service Console/);
+    assert.deepEqual(await page.evaluate(() => {
+      const sample = document.createElement('div');
+      sample.id = 'service-style-check';
+      const style = document.createElement('style');
+      style.textContent = '#service-style-check{display:flex}';
+      document.body.append(sample, style);
+      const unlisted = getComputedStyle(sample).display;
+      sample.style.setProperty('display', 'flex');
+      const viaCssom = getComputedStyle(sample).display;
+      sample.remove();
+      style.remove();
+      return {
+        brand: getComputedStyle(document.querySelector('#app .brand')).display,
+        unlisted,
+        viaCssom,
+      };
+    }), { brand: 'flex', unlisted: 'block', viaCssom: 'flex' }, 'only the approved inline stylesheet and CSSOM updates apply');
+    assert.deepEqual(await page.evaluate(async () => {
+      const fonts = await document.fonts.load('400 16px Archivo');
+      return fonts.map(({ status }) => status);
+    }), ['loaded'], 'the deployed page uses its same-origin font');
+    assert.equal(await page.locator('#console').innerText(), 'Salesforce Order Management Operations Console ↗');
+    assert.doesNotMatch(await page.locator('body').innerText(), /\bSOM\b|Command Center/);
     assert.deepEqual(errors, []); assert.deepEqual(missing, []);
   } finally {
     await context.close(); await browser.close();

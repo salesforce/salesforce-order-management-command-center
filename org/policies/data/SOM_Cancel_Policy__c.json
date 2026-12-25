@@ -1,0 +1,4 @@
+{ "records": [
+  { "attributes": { "type": "SOM_Cancel_Policy__c", "referenceId": "can24" }, "Name": "Cancel within 24 hours", "Cancel_Window_Hours__c": 24, "Active__c": true, "Default__c": true, "Enforcement__c": "Block",
+    "Description__c": "An order can be cancelled within 24 hours of being placed, as long as it hasn't shipped." }
+] }

@@ -19,11 +19,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from "../../support/source-view.mjs";
 import { consoleText } from "../../support/console-source.mjs";
 
-// Reads the console page and tokens.css as text: the theme blocks (in tokens.css) must pass contrast, and no
+// Reads the pages and tokens.css as text: the theme blocks (in tokens.css, shared by both apps) must pass contrast, and no
 // colour may live outside them.
 const read = (f) => readFileSync(new URL(`../../../public/${f}`, import.meta.url), 'utf8');
 // The console is its page and the console-*.js modules its script imports (console-source.mjs): their colours and inline styles count.
-const html = consoleText, tokens = read('tokens.css');
+const html = consoleText, service = read('service/index.html'), tokens = read('tokens.css');
 const sheet = (page) => page.slice(page.indexOf('<style>'), page.indexOf('</style>'));
 const style = sheet(html);
 const THEME_VALUES = ['slds-light', 'slds-dark', 'sf-light', 'sf-dark'];
@@ -110,16 +110,16 @@ test('tokens.css: no hard-coded colours outside the theme blocks', () => {
   for (const sel of THEMES) { const i = rest.indexOf(sel + '{'); assert.ok(i >= 0, sel); rest = rest.slice(0, i) + rest.slice(rest.indexOf('}', i) + 1); }
   assert.deepEqual(colours(rest), []);
 });
-for (const [name, page] of [['console', html]]) {
+for (const [name, page] of [['console', html], ['service', service]]) {
   test(`${name}: links tokens.css and keeps no colours or theme blocks of its own`, () => {
-    assert.match(page.slice(0, page.indexOf('<style>')), /<link rel="stylesheet" href="tokens\.css">/);
+    assert.match(page.slice(0, page.indexOf('<style>')), name === 'console' ? /<link rel="stylesheet" href="tokens\.css">/ : /<link rel="stylesheet" href="\.\.\/tokens\.css">/);
     assert.deepEqual(colours(sheet(page)), []);
     for (const sel of THEMES.slice(1)) assert.ok(!sheet(page).includes(sel + '{'), `${sel} belongs in tokens.css`);
   });
 }
 // Every token a page uses must be declared: in tokens.css, or on the page's own elements (--c, --k, --promo-*).
 const declared = (css) => new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
-for (const [name, page] of [['console', html]]) {
+for (const [name, page] of [['console', html], ['service', service]]) {
   test(`${name}: every var() in the stylesheet is declared`, () => {
     const known = new Set([...declared(tokens), ...declared(page)]);
     const used = new Set([...sheet(page).matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
@@ -156,7 +156,7 @@ test('the scale check catches raw values and lets layout through', () => {
 });
 // The markup's and script's style="…" attributes count too.
 const inline = (page) => [...page.slice(page.indexOf('</style>')).matchAll(/style="([^"]*)"/g)].map((m) => `{${m[1]}}`).join('');
-for (const [name, page] of [['console', html]]) {
+for (const [name, page] of [['console', html], ['service', service]]) {
   test(`${name}: spacing, type, radii, motion and tints use the tokens`, () => {
     assert.deepEqual(offScale(sheet(page)), []);
     assert.deepEqual(offScale(inline(page)), []);
@@ -215,4 +215,25 @@ test('both theme controls offer Light and Dark only, and no Graphite theme is le
     const ctl = html.slice(i, html.indexOf('</div>', i));
     assert.deepEqual([...ctl.matchAll(/data-theme-v="([\w-]+)"/g)].map((x) => x[1]), ['sf-light', 'sf-dark']);
   }
+});
+
+test('Service retains its five shared themes', () => {
+  assert.deepEqual([...service.matchAll(/data-theme-v="([\w-]+)"/g)].map((x) => x[1]), ['standard', 'slds-light', 'slds-dark', 'sf-light', 'sf-dark']);
+});
+
+test('Service validates saved and URL themes before its stylesheet paints', () => {
+  const source = read('service/theme.js');
+  const run = (stored, search = '') => {
+    const el = { dataset: {} };
+    let saved = stored, replaced = '';
+    const storage = { getItem: () => saved, setItem: (_, v) => { saved = v; } };
+    const loc = { search, pathname: '/service/', hash: '#/find' }, history = { replaceState: (_, _2, value) => { replaced = value; } };
+    const w = { location: loc, history, URLSearchParams };
+    new Function('window', 'document', 'localStorage', source)(w, { documentElement: el }, storage);
+    return [el.dataset.theme, saved, replaced];
+  };
+  assert.deepEqual(run('slds-light'), ['slds-light', 'slds-light', '']);
+  assert.deepEqual(run('standard', '?demo=1&theme=sf-dark'), ['sf-dark', 'sf-dark', '/service/?demo=1#/find']);
+  assert.deepEqual(run('sf-light', '?theme=purple'), ['sf-light', 'sf-light', '/service/#/find']);
+  assert.deepEqual(run('purple'), [undefined, 'purple', '']);
 });

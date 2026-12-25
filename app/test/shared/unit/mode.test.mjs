@@ -14,7 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// How a page reads the org (om-mode.js), and the two switches the builds set.
+// How a page reads the org (om-mode.js), the same for the console and OM Service Console, and the two switches the builds set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modeOf } from "../../../public/shared/transport/om-mode.js";

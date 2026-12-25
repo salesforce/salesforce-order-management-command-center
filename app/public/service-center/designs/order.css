@@ -1,0 +1,45 @@
+/*
+ * Copyright (c) 2026, Salesforce, Inc.
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/* What a new order costs: shared by the three prototypes (waterfall, lens, grid). The level a promotion works at is told
+   by its color everywhere: teal for an item's own promotion, violet for one on the whole order (and each line's share of
+   it), blue for shipping. Tax stays quiet ink; it's owed, not saved. Money is right-aligned in tabular figures. */
+:root{
+  --item:#0B7A75; --item-wash:#DDF1EF; --item-line:#9FD6D1;
+  --order:#6A4BB4; --order-wash:#ECE6F7; --order-line:#C7B8EA;
+  --ship:#2D5DA8; --ship-wash:#E3ECF8; --ship-line:#B5C9EA;
+}
+.page{max-width:1180px;margin:0 auto;padding:28px 32px 96px}
+.ohead{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:22px}
+.ohead h1{margin:0;font-size:28px;letter-spacing:-.015em;line-height:1.15}
+.ohead p{margin:4px 0 0;color:var(--ink-2)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto;font-size:14px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.k-item{background:var(--item)} .k-order{background:var(--order)} .k-ship{background:var(--ship)} .k-tax{background:var(--ink-3)}
+.amt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.off-item{color:var(--item);font-weight:600} .off-order{color:var(--order);font-weight:600} .off-ship{color:var(--ship);font-weight:600}
+.was{color:var(--ink-3);text-decoration:line-through;text-decoration-thickness:1.5px}
+.code{display:inline-block;font-weight:700;letter-spacing:.04em;border:1.5px dashed var(--order);color:var(--order);border-radius:6px;padding:0 6px;font-size:13px}
+/* the receipt: the order's totals, each line the sum of the ones above it */
+.receipt{background:var(--surface);border:1.5px solid var(--rule);border-radius:var(--r-ctl);padding:16px 18px}
+.receipt h2{margin:0 0 10px;font-size:18px}
+.receipt dl{display:grid;grid-template-columns:1fr auto;gap:6px 18px;margin:0}
+.receipt dt{color:var(--ink-2)} .receipt dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.receipt .sum{border-top:1.5px solid var(--ink);padding-top:8px;margin-top:4px;font-weight:800;font-size:19px;color:var(--ink)}
+.receipt .saved{margin:14px 0 0;padding:10px 12px;border-radius:8px;background:var(--porcelain);color:var(--ink-2);font-size:15px}
+.receipt .saved b{color:var(--ink)}
+@media (max-width:720px){.page{padding:20px 16px 72px}.legend{margin-left:0}}

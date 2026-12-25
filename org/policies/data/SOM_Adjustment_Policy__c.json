@@ -1,0 +1,17 @@
+{
+  "records": [
+    {
+      "attributes": {
+        "type": "SOM_Adjustment_Policy__c",
+        "referenceId": "adj20"
+      },
+      "Name": "Agent discounts: 20% or $50",
+      "Max_Percent__c": 20,
+      "Max_Amount__c": 50,
+      "Active__c": true,
+      "Default__c": true,
+      "Enforcement__c": "Block",
+      "Description__c": "Agents can take up to 20% or $50 off an order, all discounts, credits and lower prices together, whichever is less."
+    }
+  ]
+}

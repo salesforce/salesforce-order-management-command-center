@@ -1,0 +1,65 @@
+/*
+ * Copyright (c) 2026, Salesforce, Inc.
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/* OM Service Console design study: shared tokens for six prototypes (three search directions, three customer pages).
+   Low-glare porcelain for all-day use; teal means "identity confirmed" and primary actions; amber means open issues.
+   Atkinson Hyperlegible Next for every interface word and number; Literata only for the summary an agent reads as prose. */
+:root{
+  --porcelain:#F2F4F6; --surface:#FFFFFF; --sunk:#E9EDF1; --ink:#1C2533; --ink-2:#4A5568; --ink-3:#6B7686;
+  --rule:#D5DBE3; --rule-2:#B9C2CE;
+  --teal:#0B7A75; --teal-ink:#075955; --teal-wash:#DDF1EF; --teal-line:#9FD6D1;
+  --amber:#B86E00; --amber-wash:#FBEFD9; --amber-line:#EBC27A;
+  --fail:#B42318; --fail-wash:#FCE4E1;
+  --blue:#2D5DA8; --blue-wash:#E3ECF8; --violet:#6A4BB4; --violet-wash:#ECE6F7;
+  --ui:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;
+  --prose:"Literata",Georgia,serif;
+  --r-hero:16px; --r-ctl:10px; --r-chip:999px;
+  --lift:0 18px 48px rgba(28,37,51,.16),0 2px 6px rgba(28,37,51,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--porcelain);color:var(--ink);font:16px/1.5 var(--ui);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+a{color:var(--teal-ink)}
+.hide{display:none!important}
+.quiet{color:var(--ink-3)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* The study's own frame: which prototype this is, and the others */
+.study{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px 24px;background:var(--ink);color:#E6EBF1;font-size:14px}
+.study a{color:#E6EBF1;text-decoration:none;padding:4px 10px;border-radius:var(--r-chip)}
+.study a:hover{background:rgba(255,255,255,.1)}
+.study a[aria-current="page"]{background:#E6EBF1;color:var(--ink);font-weight:700}
+.study .home{font-weight:700;margin-right:6px}
+.study nav{display:flex;gap:4px;flex-wrap:wrap}
+.study .sample{margin-left:auto;color:#AEB8C6}
+
+/* Shared parts */
+.btn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--rule-2);background:var(--surface);border-radius:var(--r-ctl);padding:8px 14px;font-weight:600}
+.btn:hover{border-color:var(--ink-2)}
+.btn.go{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.go:hover{background:var(--teal-ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:var(--r-chip);padding:2px 10px;font-size:13px;font-weight:600;background:var(--sunk);color:var(--ink-2)}
+.chip.teal{background:var(--teal-wash);color:var(--teal-ink)}
+.chip.amber{background:var(--amber-wash);color:#7A4900}
+.chip.fail{background:var(--fail-wash);color:var(--fail)}
+.chip.blue{background:var(--blue-wash);color:var(--blue)}
+mark{background:var(--teal-wash);color:var(--teal-ink);border-radius:3px;padding:0 1px}
+.ini{display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;flex:none}
+.num{font-variant-numeric:tabular-nums}

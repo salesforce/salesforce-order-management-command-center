@@ -4,7 +4,7 @@ Inside Salesforce (`*.my.salesforce.app`) reads go through the `SomConsoleRead` 
 limits apply. Local and hosted modes call the REST API and are not affected. This page lists the limits we have hit,
 the ones we could hit, and how the console avoids them.
 What each kind of call costs against the org's daily API requests, measured in-org, is in
-[API requests: what counts](#api-requests-what-counts); Order Management's hourly Connect limit follows it.
+[API requests: what counts](#api-requests-what-counts); OM Service Console's hourly Order Management limit follows it.
 
 ## Limit we hit: 50,000 query rows per transaction
 
@@ -87,9 +87,9 @@ Measured on a demo org (Enterprise production, 20.1M a day) on 2026-10-27, in th
 |---|---|---|
 | REST `/query`, `/describe` | 1 each | Not reachable (401) |
 | `/composite` | 1 for up to 25 subrequests | Not reachable (401) |
-| Apex REST (`SomConsoleRead`) | 1 each | **1 each, measured.** The app domain gets no exemption |
+| Apex REST (`SomConsoleRead`, `SomServiceActions`) | 1 each | **1 each, measured.** The app domain gets no exemption |
 | UI API GraphQL `query` | 1 each (unused there) | **Didn't count on a demo org, measured.** Depends on an org setting, below |
-| `ConnectApi` inside Apex | n/a | Not the daily counter, but Order Management's hourly limit, below |
+| `ConnectApi` inside Apex (the relay) | n/a | Not the daily counter, but Order Management's hourly limit, below |
 
 **The burst test.** From inside the app, each burst was followed by four quiet minutes, with the counter read once a minute:
 
@@ -175,9 +175,10 @@ It is not 2 and 3 because two describes that `objectInfos` cannot answer still g
 **Not verified yet.** The drawer routes (`/api/order`, `/api/record`), the Service view, products and inventory. A full 10-read shared document (only 8 and 7 were seen live).
 
 **Console only.** GraphQL's describe returns fields, relationships and `createable`. It has no picklist values or record
-types. The console doesn't read those through it, so `?reads=graphql` is safe there.
+types, which only OM Service Console reads (its status and reason pickers). So OM Service Console never gets the option, and nobody
+should turn it on there.
 
-## Order Management's hourly Connect limit
+## OM Service Console: Order Management's hourly Connect limit
 
 Order Management's Connect APIs have their own limit, apart from the daily one: org value `OMConnAPIFmlyReqLimit`, per org
 per hour, metered by each method's cost (core 264, `commerce-ordermanagement-connect-api` families).
@@ -189,9 +190,10 @@ per hour, metered by each method's cost (core 264, `commerce-ordermanagement-con
 | Default | 3,000 |
 
 - **Families it covers:** `OrderSummaryFamily`, `RepricingFamily`, `OrderPaymentSummaryFamily` and `RegisterGuestBuyerFamily`. Fulfillment orders have their own (`FllConnAPIFmlyReqLimit`). Not checked: return orders, carts, exchanges, Omnichannel Inventory.
-- **Apex counts too.** The console's `ConnectApi.Repricing` and inventory reads in `SomConsoleRead` are metered even in-org: the app domain's bypass is switched off inside Apex (`ApexResourceWrapper`).
+- **The relay counts too.** `SomServiceActions`' `ConnectApi` calls are metered even in-org: the app domain's bypass is switched off inside Apex (`ApexResourceWrapper`). So are the console's `ConnectApi.Repricing` and inventory reads in `SomConsoleRead`.
 - **Locally and hosted,** Connect REST calls draw on the same family limits.
 - **Not confirmed:** the error when it's exceeded. Connect REST documents a 503 for rate limits.
+- **At 2,000 an hour,** a busy service desk could run out. One edit preview and submit is several calls, and a reprice polls the cart up to 10 times.
 
 ## If it still fails
 

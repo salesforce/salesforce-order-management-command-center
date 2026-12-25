@@ -1,0 +1,140 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allocation grid · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<link rel="stylesheet" href="order.css">
+<style>
+/* Allocation grid: every line against every promotion. A column is one promotion, grouped and colored by where it
+   applies; a cell is what it took from that line, so an item's own promotion is a single cell and the coupon is a column
+   running down every line, each cell with a bar for its part. Rows add up across to what each line costs, columns add up
+   down to the order's totals. Any cell explains itself, the empty ones too. */
+.grid{background:var(--surface);border:1.5px solid var(--rule);border-radius:var(--r-ctl);overflow-x:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:920px}
+th,td{padding:11px 14px;border-bottom:1.5px solid var(--rule);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1;border-right:1.5px solid var(--rule)}
+thead th{font-size:13.5px;font-weight:600;color:var(--ink-2);vertical-align:bottom;white-space:normal}
+thead tr.groups th{border-bottom:0;padding-bottom:4px;font-size:13px;font-weight:700}
+thead tr.groups th.g{border-top:5px solid var(--c);color:var(--c);text-align:center}
+.g.price{--c:var(--ink-3)} .g.item{--c:var(--item)} .g.order{--c:var(--order)} .g.ship{--c:var(--ship)} .g.tax{--c:var(--ink-3)}
+thead button{all:unset;cursor:pointer;display:block;text-align:right;line-height:1.3}
+thead button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+td.c{cursor:pointer;position:relative}
+td.c:hover{background:var(--porcelain)}
+td.c:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
+td.c[aria-selected="true"]{box-shadow:inset 0 0 0 2.5px var(--ink)}
+td.col-order{background:color-mix(in srgb,var(--order-wash) 55%,var(--surface))}
+td.col-order:hover{background:var(--order-wash)}
+td.na{color:var(--rule-2)}
+.share{display:block;height:4px;border-radius:2px;background:var(--order-line);margin-top:5px;margin-left:auto}
+.share i{display:block;height:100%;border-radius:2px;background:var(--order)}
+td:first-child b{display:block} td:first-child span{color:var(--ink-3);font-size:13.5px}
+.pays{font-weight:800;font-size:16.5px}
+tfoot td{border-bottom:0;border-top:1.5px solid var(--ink);font-weight:700}
+tfoot td.pays{font-size:19px}
+.explain{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;margin-top:20px;align-items:start}
+.why{background:var(--surface);border:1.5px solid var(--rule);border-left:6px solid var(--c,var(--ink));border-radius:var(--r-ctl);padding:16px 20px}
+.why h2{margin:0 0 6px;font-size:18px}
+.why p{margin:0;font-size:16.5px;line-height:1.55;max-width:66ch}
+.why .math{margin-top:10px;color:var(--ink-2);font-size:15px}
+.hint{margin:10px 0 0;color:var(--ink-3);font-size:14px}
+@media (max-width:960px){.explain{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="study" id="study"></header>
+<main class="page" id="app"></main>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { BD, LINES, SHIPPING, ORDER, PROMOS, takes, shareWhy, money, pct } from './order-data.js';
+
+frame();
+const r2 = (n) => Math.round(n * 100) / 100;
+const below = (l) => (l.list ? r2(l.subtotal - l.list * l.quantity) : null);
+// The columns: what each is, its group, and what it takes from a row (null where it doesn't apply).
+const COLS = [
+  { key: 'list', g: 'price', head: 'List price', of: (r) => (r === 'ship' ? SHIPPING.fee : r2((r.list || r.unit) * r.quantity)), sign: 1 },
+  { key: 'below', g: 'price', head: 'Below list', of: (r) => (r === 'ship' ? null : below(r)) },
+  { key: 'fall', g: 'item', head: PROMOS.fall.name, p: PROMOS.fall, of: (r) => (r === 'ship' ? null : takes(PROMOS.fall, r)) },
+  { key: 'trail', g: 'order', head: PROMOS.trail.name, p: PROMOS.trail, of: (r) => (r === 'ship' ? null : takes(PROMOS.trail, r)) },
+  { key: 'ship', g: 'ship', head: PROMOS.ship.name, p: PROMOS.ship, of: (r) => (r === 'ship' ? SHIPPING.promotions[0].amount : null) },
+  { key: 'tax', g: 'tax', head: `Tax ${pct(ORDER.rate)}`, of: (r) => (r === 'ship' ? 0 : r.tax1), sign: 1 },
+];
+const GROUPS = [['price', 'Price', 2], ['item', 'On items', 1], ['order', 'On the whole order', 1], ['ship', 'On shipping', 1], ['tax', 'Tax', 1]];
+const ROWS = [...LINES, 'ship'], name = (r) => (r === 'ship' ? 'shipping' : `the ${r.short.toLowerCase()}`);
+const colTotal = (c) => r2(ROWS.reduce((a, r) => a + (c.of(r) || 0), 0));
+let sel = { col: 'trail', row: 'it-jacket' };
+
+// What a cell, a column or a row means, said plainly.
+function explain() {
+  const c = COLS.find((x) => x.key === sel.col), r = sel.row && ROWS.find((x) => (x === 'ship' ? 'ship' : x.id) === sel.row);
+  const color = { price: 'ink-3', item: 'item', order: 'order', ship: 'ship', tax: 'ink-3' };
+  if (!c) { const l = r; const pays = l === 'ship' ? SHIPPING.pays : l.pays;
+    return { c: 'ink', t: l === 'ship' ? 'Shipping' : l.name, p: `Across the row: ${COLS.map((k) => [k, k.of(l)]).filter(([, v]) => v).map(([k, v]) => `${k.head.toLowerCase().startsWith('tax') ? k.head : k.head} ${money(v)}`).join(', ')}.`, m: `Comes to ${money(pays)}.` }; }
+  const v = r ? c.of(r) : null;
+  if (!r) return { c: color[c.g], t: c.head, p: c.p ? c.p.rule : c.key === 'below' ? `${ORDER.store}’s own price is under the list price on the daypack. It isn’t a promotion.` : c.key === 'tax' ? `Sales tax for ${ORDER.ship}, on what each line comes to after its promotions.` : 'What the items list at, and shipping before its promotion.', m: `Down the column: ${money(colTotal(c))}.` };
+  const who = name(r);
+  if (v == null) { const why = { below: `${who === 'shipping' ? 'Shipping' : `${r.name}`} sells at its list price.`, fall: `${PROMOS.fall.rule.split('. ')[0]}; ${who} isn’t in it.`, trail: `The coupon is on the products, not on shipping.`, ship: `Free shipping only takes the shipping charge.` }[c.key];
+    return { c: color[c.g], t: `${c.head} doesn’t apply to ${who}`, p: why }; }
+  if (c.key === 'trail') return { c: 'order', t: `${money(-v)} of ${PROMOS.trail.code} goes to ${who}`, p: shareWhy(r), m: `${money(ORDER.off)} × ${money(r.afterOwn)} ÷ ${money(ORDER.base)} = ${money(-v)}` };
+  if (c.key === 'fall') return { c: 'item', t: `${PROMOS.fall.name} takes ${money(-v)} from ${who}`, p: PROMOS.fall.rule, m: `20% of ${r.quantity} × ${money(r.unit)} = ${money(-v)}` };
+  if (c.key === 'below') return { c: 'ink-3', t: `${money(-v)} below list on ${who}`, p: `${ORDER.store} sells it at ${money(r.unit)}; the list price is ${money(r.list)}.` };
+  if (c.key === 'ship') return { c: 'ship', t: 'Shipping is free', p: `${PROMOS.ship.rule} ${SHIPPING.method} would be ${money(SHIPPING.fee)}.` };
+  if (c.key === 'tax') return { c: 'ink-3', t: `${money(v)} tax on ${who}`, p: r === 'ship' ? 'No tax: the shipping charge is free.' : `${pct(ORDER.rate)} on ${money(r.total)}, what ${who} comes to after its promotions.` };
+  return { c: 'ink-3', t: `${c.head} for ${who}`, p: r === 'ship' ? `${SHIPPING.method}.` : `${r.quantity} × ${money(r.list || r.unit)}.` };
+}
+const pickCell = (col, row) => () => { sel = { col, row }; render(); };
+const key = (f) => (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } };
+function cell(c, r) {
+  const v = c.of(r), id = r === 'ship' ? 'ship' : r.id, on = sel.col === c.key && sel.row === id, go = pickCell(c.key, id);
+  const cls = ['c', `col-${c.g}`, v == null && 'na'];
+  const body = v == null ? '—' : c.sign ? money(v) : h('span', { class: `off-${c.g === 'price' ? 'x' : c.g}` }, money(v));
+  return h('td', { class: cls, tabindex: '0', role: 'gridcell', 'aria-selected': String(on), onclick: go, onkeydown: key(go) }, body,
+    c.key === 'trail' && v != null ? h('span', { class: 'share', 'aria-hidden': 'true', style: { width: '64px' } }, h('i', { style: { width: `${-v / ORDER.off * 100}%` } })) : null);
+}
+function render() {
+  const e = explain(), legend = h('div', { class: 'legend', 'aria-label': 'Colors' }, [['k-item', 'An item’s own promotion'], ['k-order', 'On the whole order'], ['k-ship', 'Shipping'], ['k-tax', 'Tax']].map(([k, t]) => h('span', h('i', { class: k }), t)));
+  mount(document.querySelector('#app'),
+    h('div', { class: 'ohead' }, h('div', h('h1', `New order for ${ORDER.customer}`), h('p', `${ORDER.store}, shipping to ${ORDER.ship}`)), legend),
+    h('section', { class: 'grid', 'aria-label': 'Each line against each promotion' },
+      h('table', { role: 'grid' },
+        h('thead', h('tr', { class: 'groups' }, h('th'), GROUPS.map(([g, t, n]) => h('th', { class: ['g', g], colspan: String(n) }, t)), h('th')),
+          h('tr', h('th', 'Line'), COLS.map((c) => h('th', h('button', { onclick: pickCell(c.key, null) }, c.p?.code ? h('span', { class: 'code' }, c.p.code) : null, c.p?.code ? h('br') : null, c.head))), h('th', 'They pay'))),
+        h('tbody', ROWS.map((r) => { const id = r === 'ship' ? 'ship' : r.id;
+          return h('tr', h('td', { class: 'c', tabindex: '0', onclick: pickCell(null, id), onkeydown: key(pickCell(null, id)), 'aria-selected': String(!sel.col && sel.row === id) },
+            h('b', r === 'ship' ? 'Shipping' : r.name), h('span', r === 'ship' ? SHIPPING.method : `${r.sku}, ${r.quantity} × ${money(r.unit)}`)),
+            COLS.map((c) => cell(c, r)), h('td', { class: 'pays' }, money(r === 'ship' ? SHIPPING.pays : r.pays))); })),
+        h('tfoot', h('tr', h('td', 'The order'), COLS.map((c) => h('td', c.sign ? money(colTotal(c)) : h('span', { class: `off-${c.g === 'price' ? 'x' : c.g}` }, money(colTotal(c))))), h('td', { class: 'pays' }, money(BD.totals.total)))))),
+    h('div', { class: 'explain' },
+      h('section', { class: 'why', 'aria-live': 'polite', style: { '--c': `var(--${e.c})` } }, h('h2', e.t), h('p', e.p), e.m ? h('p', { class: 'math' }, e.m) : null,
+        h('p', { class: 'hint' }, 'Pick any cell, column or line to see what it means. Empty cells say why a promotion doesn’t apply.')),
+      h('section', { class: 'receipt', 'aria-label': 'What they save' }, h('h2', 'What they save'),
+        h('dl', [['Below list', money(-BD.totals.savings)], ['Item promotions', h('span', { class: 'off-item' }, money(-BD.totals.promotions))], [h('span', h('span', { class: 'code' }, PROMOS.trail.code), ' on the order'), h('span', { class: 'off-order' }, money(-BD.totals.orderPromotions))],
+          ['Free shipping', h('span', { class: 'off-ship' }, money(SHIPPING.fee))]].flatMap(([k, v]) => [h('dt', k), h('dd', v)]),
+          h('dt', { class: 'sum' }, 'Saved'), h('dd', { class: 'sum' }, money(ORDER.saved))))));
+}
+render();
+</script>
+</body>
+</html>

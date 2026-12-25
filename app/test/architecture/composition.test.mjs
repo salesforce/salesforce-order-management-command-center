@@ -18,6 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assembleProviders, createReadRuntime } from '../../public/shared/data/read-runtime.js';
 import { createCore as command } from '../../public/operations-console/data/core.js';
+import { createCore as service } from '../../public/service-center/data/core.js';
 
 test('providers initialize once and resolve lazy cross-provider dependencies before routing', () => {
   const kit = {}, made = [];
@@ -58,4 +59,11 @@ test('an empty runtime and Command profile reset without initializing Service ho
   assert.equal(core.policyFacts, undefined);
   assert.equal(core.paymentFacts, undefined);
   assert.equal(calls, 0);
+});
+test('Service profile initializes independently and excludes dashboard/map/queue providers', async () => {
+  const core = service({ request: async () => { throw new Error('Unexpected request'); }, instanceUrl: () => 'https://example.invalid' });
+  core.reset();
+  assert.equal(typeof core.policyFacts, 'function');
+  assert.equal(typeof core.paymentFacts, 'function');
+  for (const route of ['/api/console', '/api/dashboard', '/api/service/queue']) await assert.rejects(() => core.route(route), (e) => e.code === 404);
 });

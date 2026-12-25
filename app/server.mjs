@@ -14,7 +14,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Salesforce Order Management Operations Console launcher (read-only).
+// Existing combined launcher.
 import { startHost } from './node/shared/host.mjs';
-import { createCore } from './public/operations-console/data/core.js';
-startHost({ createCore, profile: 'operations-console' });
+import { createCore } from './public/composition/om-core.js';
+import { createActions } from './public/service-center/actions/om-actions.js';
+startHost({ createCore, createActions, profile: 'combined' });

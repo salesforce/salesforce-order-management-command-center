@@ -17,7 +17,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeOrg, SCHEMA } from "../../support/fake-org.mjs";
-import { productRates, PROD_FLOOR } from "../../../public/operations-console/data/om-core-dashboard.js";
+import { productRates, PROD_FLOOR } from "../../../public/composition/om-core.js";
 import { FO_DONE } from "../../../public/shared/data/om-reads.js";
 
 const ref = (name, relationshipName, ...referenceTo) => ({ name, relationshipName, referenceTo });

@@ -17,10 +17,10 @@
 // Builds the Salesforce Order Management Operations Console as a Salesforce Multi-Framework app (UIBundle SOM_Console) from app/public, without changing it.
 // The app domain's Content-Security-Policy allows only script files ('self'), so the page's inline <script> blocks are
 // written out as inline-N.js and referenced by src. Everything else is copied as is. Deploy with org/console-app (README).
-// Usage: node app/tools/build-ui-bundle.mjs (or node tools/build-ui-bundle.mjs in a copy).
+// Usage: node app/tools/build-ui-bundle.mjs (or node tools/build-ui-bundle.mjs in a copy); add --service for OM Service Console.
 import nativeFs from 'node:fs';
 import { createSourceView, PUBLIC_SOURCES, resolvePath, APP_URL } from "../../public/source-layout.js";
-const { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, existsSync } = createSourceView(nativeFs, path, (p) => p instanceof URL ? fileURLToPath(p) : p);
+const { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, statSync, existsSync } = createSourceView(nativeFs, path, (p) => p instanceof URL ? fileURLToPath(p) : p);
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,7 +92,7 @@ export function build({ publicDir = PUBLIC, bundle = BUNDLE } = {}) {
   return readdirSync(src).length;
 }
 
-// Follow the app's actual dependency graph; the bundle ships only what the console page reaches.
+// Follow the app's actual dependency graph; a Command bundle must not need Service sources on disk.
 export function commandFiles(publicDir = PUBLIC) {
   const queue = ['index.html'], seen = new Set();
   while (queue.length) {
@@ -110,8 +110,70 @@ export function commandFiles(publicDir = PUBLIC) {
   return [...seen].sort();
 }
 
+// OM Service Console (public/service) is its own UIBundle, SOM_Service, deployed with org/service-app. A bundle is flat, so the page's
+// files go in next to the shared modules it imports from one folder up (and the design tokens it links), and `../om-core.js`
+// becomes `./om-core.js`, `../tokens.css` `tokens.css`.
+export const SERVICE_BUNDLE = path.join(ROOT, 'org', 'service-app', 'force-app', 'main', 'default', 'uiBundles', 'SOM_Service');
+// The shared modules the page needs: every one its own files import from one folder up, and what those import, followed
+// from the code itself (static and dynamic imports), so a new shared module ships without being listed here.
+export function sharedModules(publicDir = PUBLIC) {
+  const specs = (text, from) => [...text.matchAll(/(?:\bimport\s*\(\s*|\bfrom\s*)(['"])(\.{1,2}\/[\w./-]+\.js)\1/g)].map((m) => path.posix.normalize(path.posix.join(path.posix.dirname(from), m[2])));
+  const dir = path.join(publicDir, 'service');
+  if (!existsSync(dir)) return [];
+  const queue = readdirSync(dir).filter((f) => /\.(js|html)$/.test(f)).flatMap((f) => specs(readFileSync(path.join(dir, f), 'utf8'), `service/${f}`)).filter((f) => !f.startsWith('service/'));
+  const out = new Map();
+  while (queue.length) {
+    const f = queue.shift(), name = path.posix.basename(f);
+    if (out.has(name)) {
+      if (out.get(name) !== f) throw new Error(`UIBundle filename collision: ${name} (${out.get(name)} and ${f})`);
+      continue;
+    }
+    if (f.startsWith('../') || !existsSync(path.join(publicDir, f))) throw new Error(`UIBundle module missing or outside public: ${f}`);
+    out.set(name, f);
+    queue.push(...specs(readFileSync(path.join(publicDir, f), 'utf8'), f));
+  }
+  return [...out.keys()].sort();
+}
+export const SHARED = sharedModules();
+export const SHARED_CSS = ['tokens.css'];
+export const flattenParents = (text) => text.replace(/(\bimport\s*\(\s*|\bfrom\s*)(['"])\.\.\/([\w.-]+\.js)\2/g, '$1$2./$3$2')
+  .replace(/(<link rel="stylesheet" href=")\.\.\/([\w.-]+\.css)(")/g, '$1$2$3');
+
+export function buildService({ publicDir = PUBLIC, bundle = SERVICE_BUNDLE } = {}) {
+  const dir = path.join(publicDir, 'service');
+  const files = uniqueFiles([...readdirSync(dir).filter((f) => statSync(path.join(dir, f)).isFile()).map((f) => [f, path.join(dir, f)]), ...[...sharedModules(publicDir), ...SHARED_CSS].map((f) => [f, path.join(publicDir, sourceOf(f))])]);
+  rmSync(bundle, { recursive: true, force: true });
+  const src = path.join(bundle, 'src');
+  mkdirSync(src, { recursive: true });
+  const hash = createHash('sha256');
+  for (const [f, from] of files) hash.update(f).update(readFileSync(from));
+  const v = hash.digest('hex').slice(0, 10);
+  for (const [f, from] of files) {
+    if (f === 'index.html') {
+      const { html, files: inline } = splitInlineScripts(readFileSync(from, 'utf8'));
+      writeFileSync(path.join(src, f), versionRefs(flattenParents(html), v));
+      inline.forEach((code, i) => writeFileSync(path.join(src, `inline-${i + 1}.js`), versionRefs(flattenParents(code), v)));
+    } else if (f.endsWith('.js')) writeFileSync(path.join(src, f), versionRefs(flattenScoped(flattenParents(readFileSync(from, 'utf8'))), v));
+    else writeFileSync(path.join(src, f), readFileSync(from));
+  }
+  writeFileSync(path.join(bundle, 'ui-bundle.json'), JSON.stringify({ outputDir: 'src', routing: { trailingSlash: 'never', fallback: 'index.html' } }, null, 2) + '\n');
+  writeFileSync(path.join(bundle, 'SOM_Service.uibundle-meta.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<UIBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <masterLabel>OM Service Console</masterLabel>
+    <description>Customer service app for Order Management. Built from app/public/service by app/tools/build-ui-bundle.mjs --service.</description>
+    <isActive>true</isActive>
+    <version>1</version>
+    <target>CustomApplication</target>
+</UIBundle>
+`);
+  return readdirSync(src).length;
+}
+
 export async function main() {
-  console.log(`Built ${path.relative(ROOT, BUNDLE)} (${build()} files)`);
+
+  if (process.argv.includes('--service')) console.log(`Built ${path.relative(ROOT, SERVICE_BUNDLE)} (${buildService()} files)`);
+  else console.log(`Built ${path.relative(ROOT, BUNDLE)} (${build()} files)`);
+
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -83,6 +83,16 @@ add('topbar.theme-menu', demo(), (p) => click(p, '#theme .theme-btn'));
 add('route.service-hash', demo('#service'));
 add('route.mode-cycle', demo(), async (p) => { for (const m of ['dashboard', 'limits', 'console']) await click(p, `#mode button[data-m="${m}"]`); });
 
+// OM Service Console is a separate application, with its own navigation and action screens.
+for (const theme of [undefined, 'slds-light', 'slds-dark']) for (const viewport of [WIDE, NARROW]) {
+  const label = `${theme || 'standard'}.${viewport === WIDE ? 'wide' : 'narrow'}`;
+  add(`service-center.find.${label}`, '/service/?demo=1', async () => {}, { theme, viewport, ready: '#q, #fq' });
+  for (const action of ['edit', 'cancel', 'adjust', 'return']) {
+    const order = action === 'return' ? 'DOS000000000012' : 'DOS000000000007';
+    add(`service-center.${action}.${label}`, `/service/?demo=1#/c/DACC00000000001/o/${order}/${action}`, async () => {}, { theme, viewport, ready: 'select[aria-label="Reason"]' });
+  }
+}
+
 // ---------- what a page looks like to the check ----------
 // Runs in the page. One line per element and per text run: the element's tag and attributes (sorted; long values hashed), a mark
 // where focus is, and `#s=` a hash of its computed style and box. `keys` are a few readable properties for explaining a diff.

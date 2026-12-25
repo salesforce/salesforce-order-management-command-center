@@ -1,0 +1,142 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026, Salesforce, Inc.
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizons · OM Service Console design study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="designs.css">
+<style>
+/* Horizons: the same customer at three distances. What needs doing today gets the most room and the brightest surface;
+   the last 90 days are context; all time is the relationship, kept short. The agent reads left to right and stops early. */
+.idbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 32px;background:var(--surface);border-bottom:1.5px solid var(--rule)}
+.idbar .ini{width:44px;height:44px;font-size:16px;background:var(--teal)}
+.idbar h1{margin:0;font-size:22px}
+.idbar .facts{display:flex;gap:16px;flex-wrap:wrap;color:var(--ink-2);font-size:15px}
+.idbar .acts{margin-left:auto;display:flex;gap:10px;align-items:center}
+.cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,.78fr);min-height:calc(100vh - 122px)}
+.col{padding:26px 28px 60px;border-right:1.5px solid var(--rule)}
+.col:last-child{border-right:0}
+.col > header{margin-bottom:20px}
+.col h2{margin:0;font-size:24px;letter-spacing:-.01em}
+.col > header p{margin:2px 0 0;color:var(--ink-2);font-size:15px}
+.now{background:var(--surface);box-shadow:inset 0 4px 0 var(--ink)}
+.recent{background:var(--porcelain)}
+.always{background:var(--sunk)}
+/* right now: each thing that needs doing, with the action that does it */
+.task{border-top:1.5px solid var(--rule);padding:18px 0 20px}
+.task:first-of-type{border-top:0;padding-top:0}
+.task .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.task h3{margin:0;font-size:18px}
+.task .sum{margin:4px 0 0;color:var(--ink-2);font-size:15.5px;max-width:60ch}
+.task .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.task .acts .btn{padding:7px 13px}
+.task.warn h3::before,.task.case h3::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;vertical-align:2px}
+.task.warn h3::before{background:var(--amber)}
+.task.case h3::before{background:var(--violet)}
+.amt{font-weight:700;white-space:nowrap}
+/* where an order is: five steps, named, with the current one marked */
+.track{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:14px}
+.track div{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink-3)}
+.track i{height:6px;border-radius:3px;background:var(--rule)}
+.track .done i{background:var(--ink-2)}
+.track .here{color:var(--ink);font-weight:700}
+.track .here i{background:var(--ink)}
+.track.stuck .here{color:#7A4900}
+.track.stuck .here i{background:var(--amber)}
+.items{margin:12px 0 0;padding:0;list-style:none;font-size:15px;color:var(--ink-2)}
+/* last 90 days: a compact log */
+.recent h3,.always h3{font-size:16px;margin:22px 0 8px}
+.col > header + h3{margin-top:0}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.log li:last-child{border-bottom:0}
+.log b{font-weight:600}
+.log span{font-size:14px;color:var(--ink-3)}
+.log .r{text-align:right}
+/* all time: the relationship in a few numbers */
+.always dl{display:grid;grid-template-columns:1fr 1fr;gap:14px 14px;margin:0}
+.always dt{font-size:13.5px;color:var(--ink-3)}
+.always dd{margin:0;font-size:20px;font-weight:700}
+.years{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.years li{display:grid;grid-template-columns:38px 1fr 64px;gap:8px;align-items:center;font-size:13.5px}
+.years i{height:10px;border-radius:2px;background:var(--ink-3)}
+.years li:last-child i{background:var(--ink)}
+.years .r{text-align:right;color:var(--ink-2)}
+.always p{margin:0;font-size:15px;color:var(--ink-2)}
+@media (max-width:1180px){.cols{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.always{grid-column:1/3;border-top:1.5px solid var(--rule)}}
+@media (max-width:760px){.cols{grid-template-columns:1fr}.always{grid-column:auto}.col{border-right:0;border-bottom:1.5px solid var(--rule);padding:22px 18px 30px}.idbar{padding:14px 18px}}
+</style>
+</head>
+<body>
+<header id="study" class="study"></header>
+<div class="idbar" id="idbar"></div>
+<main class="cols">
+  <section class="col now" id="now" aria-labelledby="h-now"></section>
+  <section class="col recent" id="recent" aria-labelledby="h-recent"></section>
+  <section class="col always" id="always" aria-labelledby="h-always"></section>
+</main>
+<script type="module">
+import { h, mount } from '../ui.js';
+import { frame } from './study.js';
+import { avery as a, orders, STAGES, cases, exceptions, conversations, money, count, ago, day } from './data.js';
+frame();
+const $ = (s) => document.querySelector(s), DAY = 864e5, within = (iso, d) => Date.now() - new Date(iso) <= d * DAY;
+
+mount($('#idbar'), h('div', { class: 'ini' }, 'AC'), h('h1', a.name),
+  h('div', { class: 'facts' }, h('span', `${a.tier} member`), h('span', `${a.city}, ${a.state} ${a.zip}`), h('span', a.email), h('span', a.phone)),
+  h('div', { class: 'acts' }, h('span', { class: 'chip teal' }, 'Identity confirmed with ZIP and last order'), h('button', { class: 'btn go' }, 'New order')));
+
+// ---------- right now ----------
+const track = (o) => h('div', { class: ['track', o.exception && 'stuck'], role: 'img', 'aria-label': `${STAGES[o.stage]}${o.exception ? ', stuck' : ''}, step ${o.stage + 1} of ${STAGES.length}` },
+  STAGES.map((s, i) => h('div', { class: i < o.stage ? 'done' : i === o.stage ? 'here' : null }, h('i'), i === o.stage && o.exception ? 'Stuck' : s)));
+const kase = cases.find((c) => c.open), inflight = orders.filter((o) => o.open), lower = (t) => t[0].toLowerCase() + t.slice(1);
+const tasks = [
+  h('article', { class: 'task case' }, h('div', { class: 'top' }, h('h3', `Case ${kase.number}: ${kase.subject.toLowerCase()}`), h('span', { class: 'chip' }, kase.status)),
+    h('p', { class: 'sum' }, `${kase.note} Opened ${ago(kase.at)}, ${kase.priority.toLowerCase()} priority, with ${kase.owner}.`),
+    h('div', { class: 'acts' }, h('button', { class: 'btn go' }, `Change the ship-to on ${kase.order}`), h('button', { class: 'btn' }, 'Open case'))),
+  ...inflight.map((o) => h('article', { class: ['task', o.exception && 'warn'] },
+    h('div', { class: 'top' }, h('h3', `Order ${o.number}`), h('span', { class: 'amt' }, money(o.total))),
+    h('p', { class: 'sum' }, o.exception ? `${o.exception}. Placed ${ago(o.at)}, ${lower(o.ship)}.` : `Placed ${ago(o.at)}, ${lower(o.ship)}.${o.number === kase.order ? ` The case above is about this order.` : ''}`),
+    track(o),
+    h('ul', { class: 'items' }, h('li', o.items.join(', '))),
+    h('div', { class: 'acts' }, o.exception ? [h('button', { class: 'btn go' }, 'See why it’s stuck'), h('button', { class: 'btn' }, 'Retry')] : null,
+      h('button', { class: 'btn' }, 'Edit'), h('button', { class: 'btn' }, 'Cancel'), h('button', { class: 'btn' }, 'Adjust price')))),
+];
+mount($('#now'), h('header', h('h2', { id: 'h-now' }, 'Right now'), h('p', `${tasks.length} things open. Start at the top.`)), tasks);
+
+// ---------- last 90 days ----------
+const o90 = orders.filter((o) => within(o.at, 90)), c90 = conversations.filter((c) => within(c.at, 90) && c.kind !== 'case'), k90 = cases.filter((c) => !c.open && within(c.at, 90));
+mount($('#recent'), h('header', h('h2', { id: 'h-recent' }, 'Last 90 days'), h('p', `${o90.length} orders worth ${money(o90.reduce((s, o) => s + o.total, 0))}, ${c90.length} conversations`)),
+  h('h3', 'Orders'), h('ul', { class: 'log' }, o90.map((o) => h('li', h('b', o.number), h('b', { class: 'r' }, money(o.total)), h('span', `${day(o.at)}, ${o.status.toLowerCase()}`), h('span', { class: 'r' }, `${o.items.length} items`)))),
+  h('h3', 'Conversations'), h('ul', { class: 'log' }, c90.map((c) => h('li', h('b', c.title), h('span', { class: 'r' }, ago(c.at)), h('span', `${c.channel} with ${c.who === a.name ? 'the customer' : c.who}`)))),
+  h('h3', 'Closed cases'), h('ul', { class: 'log' }, k90.length ? k90.map((c) => h('li', h('b', c.subject), h('span', { class: 'r' }, day(c.at)), h('span', c.note))) : h('li', h('span', 'None in the last 90 days.'))));
+
+// ---------- all time ----------
+// Spend by year, Jul 2021 to date: adds up to the lifetime figure.
+const YEARS = [[2021, 3200], [2022, 9200], [2023, 13640], [2024, 14000], [2025, 12000], [2026, 9800]], top = Math.max(...YEARS.map((y) => y[1]));
+mount($('#always'), h('header', h('h2', { id: 'h-always' }, 'All time'), h('p', `Customer since ${new Date(a.since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`)),
+  h('dl', [['Lifetime', money(a.spend, 0)], ['Orders', count(a.orders)], ['Average order', money(a.aov, 0)], ['Return rate', `${Math.round(a.returnRate * 1000) / 10}%`]].map(([k, v]) => h('div', h('dt', k), h('dd', v)))),
+  h('h3', 'Spend by year'), h('ul', { class: 'years' }, YEARS.map(([y, v]) => h('li', h('span', y), h('i', { style: { width: `${(v / top) * 100}%` } }), h('span', { class: 'r' }, money(v, 0))))),
+  h('h3', 'Loyalty'), h('p', `${a.tier} in ${a.program}, ${count(a.points)} points. The ${a.rankSpend}th highest spender of ${count(a.of)} this year.`),
+  h('h3', 'Returns'), h('p', `Rarely returns. When they do, it’s usually the wrong size.`));
+</script>
+</body>
+</html>

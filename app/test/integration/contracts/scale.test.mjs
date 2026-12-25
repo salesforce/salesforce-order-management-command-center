@@ -19,7 +19,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from "../../support/source-view.mjs";
 import labels from '../../../public/operations-console/i18n-en.js';
-import { createCore } from "../../../public/operations-console/data/core.js";
+import { createCore } from "../../../public/composition/om-core.js";
 import { fakeOrg, SCHEMA } from "../../support/fake-org.mjs";
 
 const rows = (n) => Array.from({ length: n }, (_, i) => ({ s: `k${i}`, c: 1 }));

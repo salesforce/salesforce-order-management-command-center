@@ -37,7 +37,7 @@ function baselineSource(source, patches = []) {
   return source;
 }
 test('every unmixed UI, action, rule, read, style and asset keeps its baseline implementation', () => {
-  assert.ok(Object.keys(baseline.files).length > 30);
+  assert.ok(Object.keys(baseline.files).length > 100);
   for (const [old, { source, sha256 }] of Object.entries(baseline.files)) {
     const data = fs.readFileSync(new URL('../../public/' + source, import.meta.url));
     if (localization[old]) {
@@ -66,7 +66,7 @@ test('every unmixed UI, action, rule, read, style and asset keeps its baseline i
   }
 });
 test('Sonar compatibility patches are explicit and cannot hide unrelated source changes', () => {
-  assert.equal(Object.keys(sonarPatches).length, 4);
+  assert.equal(Object.keys(sonarPatches).length, 11);
   for (const [old, entry] of Object.entries(sonarPatches)) {
     assert.ok(baseline.files[old], old);
     assert.match(entry.rule, /^javascript:S(2189|6324|5852)$/);

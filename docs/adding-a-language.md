@@ -6,8 +6,8 @@ This guide is for open-source contributors and AI coding assistants adding a **n
 
 | Console | Pack languages shipped today | Scope |
 | --- | --- | --- |
-| Command / Operations Console | English (`en`), Spanish (`es`), French (`fr`) | Map, Dashboard (including Service analytics), Limits, drawers, Data map, sign-in and Agentforce controls |
-| Standalone OM Service Console | English (`en`), Spanish (`es`), French (`fr`) | App-owned text in the customer, order and service workflows, including action forms and Agentforce controls |
+| Command / Operations Console | English plus Core standard-label packs: `da`, `de`, `es`, `es-MX`, `fi`, `fr`, `it`, `ja`, `ko`, `nl`, `no`, `pt`, `pt-BR`, `pt-PT`, `ru`, `sv`, `th`, `zh-CN`, `zh-TW` | Map, Dashboard (including Service analytics), Limits, drawers, Data map, sign-in and Agentforce controls |
+| Standalone OM Service Console | The same English and Core standard-label packs | App-owned text in the customer, order and service workflows, including action forms and Agentforce controls |
 
 Command Console and the standalone OM Service Console each have their own keys and translations. Add the language pack to each app you want to support.
 
@@ -19,7 +19,7 @@ Selection works as follows:
 2. Without the override, connected sessions use the Salesforce user's language and locale. Both apps remember language and locale in `omc.lang` local storage, display the remembered selection on return visits and refresh settings in the background. An initial settings read is awaited when no selection is remembered.
 3. Demo mode uses the browser language; the browser is also the fallback when user settings are unavailable. A failed settings read leaves the current selection in place.
 
-The shared engine selects a pack by the lowercase **base language** before `_` or `-`: `fr_CA` and `fr-CA` use `fr`. If the base has no registered pack, or its dynamic import fails, labels use English. A missing key in a loaded pack also falls back to that key's English text. This runtime safety net is not complete language support: the contribution must translate every English key.
+The shared engine normalizes Salesforce `_` keys and BCP-47 tags, then selects an exact registered locale before its base language: `es_MX` uses `es-MX`, while `fr_CA` and `fr-CA` use `fr`. `zh`, `zh-Hans` and `zh-Hant` map to Core's Simplified, Simplified and Traditional Chinese packs. If neither an exact nor base/default pack is registered, or its dynamic import fails, labels use English. A missing key in a loaded pack also falls back to that key's English text. This runtime safety net is not complete language support: the contribution must translate every English key.
 
 Formatting can still follow an unsupported language's valid locale even when labels fall back to English. `?lang=fr-CA` selects French labels and Canadian French formats; a separate `?locale=` parameter is ignored by both pages. With no override, a user can have Spanish labels and US English formats from separate Salesforce settings. Formatting does not change currency selection, convert money or change existing time-zone behavior.
 
@@ -44,7 +44,7 @@ In the combined source repository, read the translate workflow and glossary at `
 
 State which console(s) you will support, the base code, the intended regional coverage, terminology and reviewer. The example below uses German, `de`; it is **not shipped today**. Substitute your code and language name everywhere, including tests and URLs.
 
-Use a lowercase base language key such as `de`, not `de-DE`, for registration and filenames. The current `packFor()` implementation cannot select a regional-only or script-specific dictionary: registering `pt-BR` or `zh-Hant` does not make that pack selectable. `toTag()` handles basic language/region tags, not full script-sensitive selection. Distinct regional/script packs require a separately designed engine change and tests; do not claim that support from a filename alone.
+Use Core's canonical pack key for registration and filenames: a base key where Core has one (`de`), or a regional key where it ships a distinct resource tree (`es-MX`, `pt-BR`, `pt-PT`, `zh-CN`, `zh-TW`). The engine selects exact registered regional packs before base fallbacks. Add a new regional/script fallback only with an explicit mapping and tests; do not claim support from a filename alone.
 
 For a right-to-left language, this is also a layout contribution. The engine sets the HTML `lang` attribute but does not set `dir` or mirror layouts. Plan direction handling, logical CSS properties, mixed-direction IDs/numbers and keyboard/screen-reader review, using design tokens. A translated pack alone does not prove right-to-left support.
 

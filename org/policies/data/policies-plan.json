@@ -1,0 +1,5 @@
+[
+  { "sobject": "SOM_Return_Policy__c", "saveRefs": true, "resolveRefs": false, "files": ["SOM_Return_Policy__c.json"] },
+  { "sobject": "SOM_Cancel_Policy__c", "saveRefs": true, "resolveRefs": false, "files": ["SOM_Cancel_Policy__c.json"] },
+  { "sobject": "SOM_Adjustment_Policy__c", "saveRefs": true, "resolveRefs": false, "files": ["SOM_Adjustment_Policy__c.json"] }
+]

@@ -14,13 +14,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Regression coverage for the reported unbounded regex uses in the console and shared code (the others were in OM Service
-// Console, which this release doesn't ship).
+// Regression coverage for the seven reported unbounded regex uses.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CSV_NUMBER, csvCell } from '../../../public/operations-console/console-csv.js';
 import { plainText, parseTranscript } from '../../../public/shared/data/om-core-util.js';
+import { parseDirectives } from '../../../public/service-center/agent-fill.js';
 
 const patches = JSON.parse(fs.readFileSync(new URL('../../architecture/sonar-compatibility-patches.json', import.meta.url)));
 const read = (file) => fs.readFileSync(new URL('../../../' + file, import.meta.url), 'utf8');
@@ -31,8 +31,18 @@ function original(file, source) {
   }
   return source;
 }
+function helper(source, name, next) {
+  const start = source.indexOf('function ' + name + '('), end = source.indexOf(next, start);
+  assert.ok(start >= 0 && end > start);
+  return new Function(source.slice(start, end) + '\nreturn ' + name)();
+}
 const utilSource = original('om-core-util.js', read('public/shared/data/om-core-util.js'));
 const previousUtil = new Function('ID_RE', utilSource.replace(/^import .*;$/gm, '').replace(/^export /gm, '') + '\nreturn { plainText, parseTranscript };')(/^[a-zA-Z0-9]{15,18}$/);
+const sentenceEnd = helper(read('public/service-center/actions/om-actions-returns.js'), 'sentenceEnd', 'export function returnOps');
+const subjectText = helper(read('public/service-center/tracker.js'), 'subjectText', '// Service: open cases');
+const cleanReplyLines = helper(read('public/service-center/agent-fill.js'), 'cleanReplyLines', 'export function parseDirectives');
+const why = new RegExp(read('tools/shared/agent-check.mjs').match(/const WHY = \/(.+)\/i;/)[1], 'i');
+const oldWhy = /polic|window|within \d|\d+ (hours?|days?)\b/i;
 function* combinations(alphabet, maximum, prefix = '') {
   yield prefix;
   if (prefix.length < maximum) for (const char of alphabet) yield* combinations(alphabet, maximum, prefix + char);
@@ -48,6 +58,25 @@ test('CSV numbers retain decimal and exponent syntax and reject formula text on 
   assert.equal(CSV_NUMBER.test('-' + digits + 'x'), false);
   assert.equal(CSV_NUMBER.test(digits + 'e'), false);
   assert.ok(csvCell('-' + digits + 'x').startsWith('"\''));
+});
+
+test('error punctuation, subject suffixes and reply whitespace retain their exact output', () => {
+  for (const text of combinations(['a', '.', ' ', '\n', '\t', '\r'], 5)) {
+    assert.equal(sentenceEnd(text), text.replace(/\.?\s*$/, '.'));
+    assert.equal(subjectText(text), text.replace(/[.\s]+$/, ''));
+    assert.equal(cleanReplyLines(text), text.replace(/[ \t]+\n/g, '\n'));
+  }
+  for (const char of ['\u00a0', '\u1680', '\u2000', '\u2028', '\u202f', '\u3000', '\ufeff', '\u200b', '😀']) {
+    const text = 'text.' + char + '.' + char;
+    assert.equal(sentenceEnd(text), text.replace(/\.?\s*$/, '.'));
+    assert.equal(subjectText(text), text.replace(/[.\s]+$/, ''));
+    assert.equal(cleanReplyLines('a' + char + '\n'), ('a' + char + '\n').replace(/[ \t]+\n/g, '\n'));
+  }
+  assert.equal(parseDirectives('First \t\n\n[[som:go {"to":"orders"}]]\nSecond  ').text, 'First\n\nSecond');
+  const whitespace = ' \t'.repeat(100000);
+  assert.equal(sentenceEnd('text' + whitespace), 'text.');
+  assert.equal(subjectText('subject' + ('.' + whitespace).repeat(2)), 'subject');
+  assert.equal(cleanReplyLines('text' + whitespace + '\n' + whitespace), 'text\n' + whitespace);
 });
 
 test('HTML and transcript parsing match the original on malformed tags, whitespace and buttons', () => {
@@ -68,4 +97,17 @@ test('HTML and transcript parsing match the original on malformed tags, whitespa
   assert.deepEqual(parseTranscript('(' + ' '.repeat(200000) + ') Name: hello'), [{ kind: 'message', at: ' ', who: 'Name', text: 'hello' }]);
   const noColon = '(4s) ' + 'name '.repeat(40000);
   assert.deepEqual(parseTranscript(noColon), [{ kind: 'system', text: noColon.trim() }]);
+});
+
+test('Agentforce policy scoring retains boolean matches without backtracking over long digit runs', () => {
+  for (const prefix of ['', 'foo', 'within ', 'policy ', 'window ', 'not ']) {
+    for (const digits of ['', '0', '12345']) {
+      for (const unit of [' hour', ' hours', ' day', ' days', ' days!', ' daysx', ' DAYS', ' minutes', '']) {
+        const text = prefix + digits + unit;
+        assert.equal(why.test(text), oldWhy.test(text), text);
+      }
+    }
+  }
+  assert.equal(why.test('9'.repeat(200000) + ' minutes'), false);
+  assert.equal(why.test('9'.repeat(200000) + ' hours'), true);
 });

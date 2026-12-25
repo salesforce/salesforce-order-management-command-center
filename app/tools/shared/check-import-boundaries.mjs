@@ -30,7 +30,7 @@ const METADATA = 'app/public/source-layout.js';
 // Exact exceptions, rather than granting every future composition file cross-app access.
 // Shared browser dependencies are permitted for these browser-safe facades too.
 const COMPOSITION = {
-  'app/server.mjs': ['app/node/shared/host.mjs', 'app/public/operations-console/data/core.js', 'app/public/composition/om-core.js', 'app/public/service-center/actions/om-actions.js'],
+  'app/server.mjs': ['app/node/shared/host.mjs', 'app/public/composition/om-core.js', 'app/public/service-center/actions/om-actions.js'],
   'app/public/composition/browser.js': ['app/public/composition/om-core.js', 'app/public/service-center/actions/om-actions.js'],
   'app/public/composition/platform.js': ['app/public/composition/om-core.js', 'app/public/service-center/actions/om-actions.js'],
   'app/public/composition/om-core-console.js': ['app/public/operations-console/data/console-reads.js'],
@@ -260,7 +260,7 @@ export function checkImportBoundaries(root = ROOT) {
       else if (/\.(?:m?js|html|css)$/.test(file)) files.push(file);
     }
   };
-  for (const folder of ROOTS) if (fs.existsSync(path.join(root, folder))) walk(folder);
+  for (const folder of ROOTS) walk(folder);
   if (fs.existsSync(path.join(root, 'app/public/composition'))) walk('app/public/composition');
   if (fs.existsSync(path.join(root, 'app/server.mjs'))) files.push('app/server.mjs');
   if (fs.existsSync(path.join(root, METADATA))) files.push(METADATA);

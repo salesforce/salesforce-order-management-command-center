@@ -16,6 +16,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -67,11 +68,18 @@ test('the public CLI produces uploadable entries and keeps the deployment config
   const f = fixture(t), config = fs.readFileSync(new URL('shared/transport/om-config.js', PUBLIC), 'utf8');
   const result = spawnSync(process.execPath, [CLI, f.output], { cwd: f.source, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  for (const file of ['index.html', 'design/index.html', 'tokens.css']) {
+  const serviceAssets = ['archivo.css', 'archivo.woff2', 'archivo-latin-ext.woff2', 'archivo-vietnamese.woff2', 'archivo-OFL.txt'];
+  for (const file of ['index.html', 'service/index.html', 'design/index.html', 'tokens.css', ...serviceAssets.map((asset) => 'service/' + asset)]) {
     assert.ok(fs.statSync(path.join(f.output, file)).isFile(), file);
   }
-  for (const dir of ['service', 'service-center', 'composition']) assert.equal(fs.existsSync(path.join(f.output, dir)), false, dir);
   assert.match(fs.readFileSync(path.join(f.output, 'index.html'), 'utf8'), /operations-console\/transport\/browser.js/);
+  const servicePage = fs.readFileSync(path.join(f.output, 'service/index.html'), 'utf8');
+  assert.match(servicePage, /<meta http-equiv="Content-Security-Policy"[^>]+script-src 'self'/);
+  const inline = servicePage.match(/<style>([\s\S]*?)<\/style>/);
+  assert.ok(inline, 'the deployed page carries the Service stylesheet');
+  const digest = createHash('sha256').update(inline[1]).digest('base64');
+  assert.ok(servicePage.includes(`style-src 'self' 'sha256-${digest}';`), 'the style policy authorizes the deployed stylesheet by digest');
+  assert.match(servicePage, /<link rel="stylesheet" href="archivo\.css">/);
   assert.equal(fs.readFileSync(path.join(f.output, 'shared/transport/om-config.js'), 'utf8'), config);
   assert.equal(fs.readFileSync(new URL('shared/transport/om-config.js', PUBLIC), 'utf8'), config);
   assert.equal(fs.existsSync(new URL('index.html', PUBLIC)), false, 'no generated entry is written into public/');
