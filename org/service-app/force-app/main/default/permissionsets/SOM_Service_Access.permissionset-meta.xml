@@ -17,7 +17,7 @@
 -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>OM Service Console Access</label>
-    <description>Opens OM Service Console: reads through SomConsoleRead, order actions through SomServiceActions, as the user. Grants access to the relay and the per-user credential. Users also need what the org&apos;s order flows need. Kept apart from read-only SOM_Console_Access.</description>
+    <description>Opens OM Service Console: reads through SomConsoleRead, order actions through SomServiceActions, as the user. Grants relay and per-user credential access. Users also need what the org&apos;s order flows need. Kept apart from read-only SOM_Console_Access.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <applicationVisibilities>
         <application>SOM_Service</application>

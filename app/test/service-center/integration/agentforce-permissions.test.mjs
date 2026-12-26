@@ -27,6 +27,14 @@ const permission = (project, name) => readFileSync(new URL(
 const enabledClasses = (xml) => [...xml.matchAll(/<classAccesses>\s*<apexClass>([^<]+)<\/apexClass>\s*<enabled>true<\/enabled>\s*<\/classAccesses>/g)]
   .map(([, name]) => name);
 
+test('the Service permission set description fits the Salesforce metadata limit', () => {
+  const xml = permission('service-app', 'SOM_Service_Access');
+  const description = xml.match(/<description>([^<]+)<\/description>/)?.[1];
+  assert.ok(description, 'Missing permission set description');
+  const length = description.replace(/&(?:amp|apos|gt|lt|quot|#[0-9]+|#x[0-9a-f]+);/gi, 'x').length;
+  assert.ok(length <= 255, `Permission set description is ${length} characters (maximum 255)`);
+});
+
 test('the opt-in Service Agentforce permission grants only the existing chat relay', () => {
   const relay = permission('service-app', 'SOM_Service_Agentforce_Access');
   assert.deepEqual(enabledClasses(relay), ['SomConsoleAgent']);
